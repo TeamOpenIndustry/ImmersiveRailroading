@@ -95,6 +95,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	@TagField("stockTag")
 	private String stockTag;
 	private EntityMoveableRollingStock overhead;
+	private int overheadTick = 0;
 	@TagField("pushPull")
 	private boolean pushPull = true;
 	@TagField("powered")
@@ -675,11 +676,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			return;
 		}
 
-		if (overhead != null && ticksExisted % 5 == 0) {
-			SimulationState state = overhead.getCurrentState();
-			if (state == null || !state.trackToUpdate.contains(getPos())) {
-				overhead = null;
-			}
+		if (overhead != null && ticksExisted - overheadTick > 10) {
+		    overhead = null;
 		}
 
 		if (this.ticksExisted % 20 == 0) {
@@ -1254,5 +1252,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
     public void stockOverhead(EntityMoveableRollingStock stock) {
 		this.overhead = stock;
+		this.overheadTick = this.ticksExisted;
     }
 }
