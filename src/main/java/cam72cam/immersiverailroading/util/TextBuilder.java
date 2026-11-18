@@ -78,17 +78,19 @@ public class TextBuilder {
                 double charWidth = font.getCharWidthPx(c) * pixelSizeX;
                 double charHeight = font.getCharHeightPx(c) * pixelSizeY;
 
-                Pair<Vec2f, Vec2f> uvs = font.getUV(c);
+
+                Vec2f UVTop = font.getUVTop(c);
+                Vec2f UVBottom = font.getUVBottom(c);
 
                 Vec3d p0 = cursor;
                 Vec3d p1 = cursor.add(xAxisN.scale(charWidth));
                 Vec3d p2 = p1.add(yAxisN.scale(charHeight));
                 Vec3d p3 = cursor.add(yAxisN.scale(charHeight));
 
-                float u0 = uvs.getLeft().x;
-                float v0 = uvs.getLeft().y;
-                float u1 = uvs.getRight().x;
-                float v1 = uvs.getRight().y;
+                float u0 = UVTop.x;
+                float v0 = UVTop.y;
+                float u1 = UVBottom.x;
+                float v1 = UVBottom.y;
 
                 builder.addVertex(p2, u1, v1, currentColor);
                 builder.addVertex(p1, u1, v0, currentColor);
