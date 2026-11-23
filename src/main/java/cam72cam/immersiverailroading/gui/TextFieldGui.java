@@ -36,6 +36,8 @@ public class TextFieldGui implements IScreen {
 
     private String selectedTextField;
     private TextFieldConfig config;
+    private TextFieldConfig.State lastSentState;
+    private long lastSentTime;
 
     @Override
     public void init(IScreenBuilder screen) {
@@ -63,6 +65,7 @@ public class TextFieldGui implements IScreen {
 
         TextFieldConfig.State state = config.getState(stock);
         TextFieldConfig.Definition definition = config.getDefinition();
+        lastSentState = new TextFieldConfig.State(state);
 
         availableFonts = new ArrayList<>(definition.availableFonts);
         if (availableFonts.isEmpty()) {
@@ -173,6 +176,7 @@ public class TextFieldGui implements IScreen {
             @Override
             public void onClick(Identifier option) {
                 selectedFont = option;
+                config.getState(stock).setFont(option);
                 fontButton.setText(new File(option.getPath()).getName());
                 this.setVisible(!this.isVisible());
             }
@@ -186,7 +190,9 @@ public class TextFieldGui implements IScreen {
                 availableTextFields.stream().collect(Collectors.toMap(Function.identity(), Function.identity()))) {
             @Override
             public void onClick(String option) {
+                sendPendingUpdate(true);
                 selectedTextField = option;
+                config = null;
                 TextFieldGui.this.init(screen);
             }
         };
@@ -199,6 +205,25 @@ public class TextFieldGui implements IScreen {
 
     @Override
     public void onClose() {
+        sendPendingUpdate(true);
+    }
+
+    private void sendPendingUpdate(boolean force) {
+        if (stock == null || config == null) {
+            return;
+        }
+
+        TextFieldConfig.State state = config.getState(stock);
+        if (!force && System.nanoTime() - lastSentTime < 250_000_000L) {
+            return;
+        }
+        if (lastSentState != null && state.equalsState(lastSentState)) {
+            return;
+        }
+
+        new EntityRollingStock.TextFieldServerSync(stock, selectedTextField, state).sendToServer();
+        lastSentState = new TextFieldConfig.State(state);
+        lastSentTime = System.nanoTime();
     }
 
     @Override
@@ -238,7 +263,7 @@ public class TextFieldGui implements IScreen {
             configState.setText(input.getText());
         }
 
-        new EntityRollingStock.TextFieldServerSync(stock, selectedTextField, configState).sendToServer();
+        sendPendingUpdate(false);
 
         StockModel<?, ?> model = stock.getDefinition().getModel();
 

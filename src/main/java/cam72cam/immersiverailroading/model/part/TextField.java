@@ -11,10 +11,8 @@ import cam72cam.immersiverailroading.model.components.ModelComponent;
 import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
 import cam72cam.immersiverailroading.util.TextBuilder;
 import cam72cam.mod.model.common.mesh.Model;
-import cam72cam.mod.net.Packet;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.VBO;
-import cam72cam.mod.serialization.TagField;
 
 import java.util.HashMap;
 import java.util.List;
@@ -28,6 +26,7 @@ public class TextField<ENTITY extends EntityMoveableRollingStock> {
     public final String name;
     public final TextFieldConfig config;
     public Map<UUID, VBO> model;
+    private final Map<UUID, Long> renderedRevisions = new HashMap<>();
     private final TextBuilder builder;
 
     public static <T extends EntityMoveableRollingStock> List<TextField<T>> get(EntityRollingStockDefinition def, ComponentProvider provider, ModelComponentType type, Model model) {
@@ -62,12 +61,11 @@ public class TextField<ENTITY extends EntityMoveableRollingStock> {
     public void render(ENTITY stock, RenderState state, float partialTicks) {
         TextFieldConfig.State content = stock.textfieldData.get(name);
         VBO vbo = model.get(stock.getUUID());
-        if (content.dirty || vbo == null) {
-            update(stock);
+        long revision = stock.getTextFieldRevision(name);
+        if (vbo == null || renderedRevisions.getOrDefault(stock.getUUID(), -1L) != revision) {
             vbo = builder.build(content);
             model.put(stock.getUUID(), vbo);
-            content.setDirty(false);
-            new DirtyPackage(stock, name, false).sendToServer();
+            renderedRevisions.put(stock.getUUID(), revision);
         }
 
         try (VBO.Binding binding = vbo.bind(state.texture(FontManager.getTexture()))) {
@@ -75,35 +73,4 @@ public class TextField<ENTITY extends EntityMoveableRollingStock> {
         }
     }
 
-    private void update(ENTITY stock) {
-        EntityRollingStockDefinition stockDefinition = stock.getDefinition();
-        TextFieldConfig.Definition definition = config.getDefinition();
-        TextFieldConfig.State state  = config.getState(stock);
-
-        for (String textField : definition.linked) {
-            stockDefinition.textFieldConfig.get(textField).getState(stock).copyState(state);
-        }
-    }
-
-    public static class DirtyPackage extends Packet {
-        @TagField
-        public boolean dirty;
-        @TagField
-        public EntityRollingStock stock;
-        @TagField
-        public String name;
-
-        public DirtyPackage() {}
-
-        public DirtyPackage(EntityRollingStock stock, String name, boolean dirty) {
-            this.dirty = dirty;
-            this.stock = stock;
-            this.name = name;
-        }
-
-        @Override
-        protected void handle() {
-            stock.textfieldData.get(name).setDirty(dirty);
-        }
-    }
 }

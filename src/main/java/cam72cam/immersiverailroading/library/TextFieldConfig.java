@@ -105,10 +105,12 @@ public class TextFieldConfig {
         public int offset;
         @TagField
         public float scale;
-        @TagField
-        public boolean dirty = false;
 
         public State() {}
+
+        public State(State other) {
+            copyFrom(other);
+        }
 
         public State(String color, String text, Align align, VerticalAlign verticalAlign, Identifier font, int gap, int offset, float scale) {
             this.color = color;
@@ -123,60 +125,57 @@ public class TextFieldConfig {
 
         public State setColor(String color) {
             this.color = color;
-            this.dirty = true;
             return this;
         }
 
         public State setText(String text) {
             this.text = text;
-            this.dirty = true;
             return this;
         }
 
         public State setAlign(Align align) {
             this.align = align;
-            this.dirty = true;
             return this;
         }
 
         public State setVerticalAlign(VerticalAlign verticalAlign) {
             this.verticalAlign = verticalAlign;
-            this.dirty = true;
             return this;
         }
 
         public State setFont(Identifier font) {
             this.font = font;
-            this.dirty = true;
             return this;
         }
 
         public State setGap(int gap) {
             this.gap = gap;
-            this.dirty = true;
             return this;
         }
 
         public State setOffset(int offset) {
             this.offset = offset;
-            this.dirty = true;
             return this;
         }
 
         public State setScale(float scale) {
             this.scale = scale;
-            this.dirty = true;
             return this;
         }
 
-        public State setDirty(boolean dirty) {
-            this.dirty = dirty;
-            return this;
+        public boolean equalsState(State other) {
+            return other != null
+                    && java.util.Objects.equals(color, other.color)
+                    && java.util.Objects.equals(text, other.text)
+                    && align == other.align
+                    && verticalAlign == other.verticalAlign
+                    && java.util.Objects.equals(font, other.font)
+                    && gap == other.gap
+                    && offset == other.offset
+                    && Float.compare(scale, other.scale) == 0;
         }
 
-
-
-        public void copyState(State other) {
+        public void copyFrom(State other) {
             this.color = other.color;
             this.text = other.text;
             this.align = other.align;
@@ -185,7 +184,6 @@ public class TextFieldConfig {
             this.gap = other.gap;
             this.offset = other.offset;
             this.scale = other.scale;
-            this.dirty = true;
         }
     }
 

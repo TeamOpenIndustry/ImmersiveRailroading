@@ -96,7 +96,6 @@ public class ImmersiveRailroading extends ModCore.Mod {
 				Packet.register(RemoteControlServerPacket::new, PacketDirection.ServerToClient);
 				Packet.register(RemoteControlClientPacket::new, PacketDirection.ClientToServer);
 				Packet.register(RemoteControlActivePacket::new, PacketDirection.ClientToServer);
-				Packet.register(TextField.DirtyPackage::new, PacketDirection.ClientToServer);
 				Packet.register(EntityRollingStock.TextFieldClientSync::new, PacketDirection.ServerToClient);
 				Packet.register(EntityRollingStock.TextFieldServerSync::new, PacketDirection.ClientToServer);
 

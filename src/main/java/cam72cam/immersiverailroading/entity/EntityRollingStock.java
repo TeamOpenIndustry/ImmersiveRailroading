@@ -58,13 +58,17 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 	// @TagSync
 	@TagField(mapper = TextFieldMapper.class)
 	public Map<String, TextFieldConfig.State> textfieldData = new HashMap<>();
+	private final Map<String, Long> textfieldRevisions = new HashMap<>();
 
 	public void setup(EntityRollingStockDefinition def, Gauge gauge, String texture) {
 		this.defID = def.defID;
 		this.gauge = gauge;
 		this.texture = texture;
 		def.cgDefaults.forEach(this::setControlPosition);
-		def.textFieldConfig.forEach((name, config) -> textfieldData.put(name, config.defaultState()));
+		def.textFieldConfig.forEach((name, config) -> {
+			textfieldData.put(name, config.defaultState());
+			textfieldRevisions.put(name, 0L);
+		});
 	}
 
 	public boolean isImmuneToFire() {
@@ -124,13 +128,6 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 			}
 		}
 
-		if (getWorld().isServer) {
-			for (var e : textfieldData.entrySet()) {
-				if (e.getValue().dirty) {
-					// new TextFieldClientSync(this, e.getKey(), e.getValue()).sendToAll();
-				}
-			}
-		}
 	}
 
 	/*
@@ -411,6 +408,23 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		}
 	}
 
+	public long getTextFieldRevision(String name) {
+		return textfieldRevisions.getOrDefault(name, 0L);
+	}
+
+	private long applyTextFieldState(String name, TextFieldConfig.State update) {
+		TextFieldConfig.State current = textfieldData.get(name);
+		if (current == null) {
+			current = getDefinition().textFieldConfig.get(name).defaultState();
+			textfieldData.put(name, current);
+		}
+		current.copyFrom(update);
+
+		long revision = getTextFieldRevision(name) + 1;
+		textfieldRevisions.put(name, revision);
+		return revision;
+	}
+
 	public static class TextFieldServerSync extends Packet {
 		@TagField
 		public EntityRollingStock stock;
@@ -419,17 +433,32 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		@TagField
 		public TextFieldConfig.State state;
 
+		public TextFieldServerSync() {}
+
 		public TextFieldServerSync(EntityRollingStock stock, String name, TextFieldConfig.State state) {
+			this.stock = stock;
 			this.name = name;
 			this.state = state;
-			this.stock = stock;
 		}
-
-		public TextFieldServerSync() {}
 
 		@Override
 		protected void handle() {
-			stock.textfieldData.put(name, state);
+			TextFieldConfig config = stock.getDefinition().textFieldConfig.get(name);
+			if (config == null || state == null) {
+				return;
+			}
+
+			long revision = stock.applyTextFieldState(name, state);
+			new TextFieldClientSync(stock, name, stock.textfieldData.get(name), revision).sendToAll();
+
+			for (String linkedName : config.getDefinition().linked) {
+				TextFieldConfig linkedConfig = stock.getDefinition().textFieldConfig.get(linkedName);
+				if (linkedConfig == null) {
+					continue;
+				}
+				long linkedRevision = stock.applyTextFieldState(linkedName, stock.textfieldData.get(name));
+				new TextFieldClientSync(stock, linkedName, stock.textfieldData.get(linkedName), linkedRevision).sendToAll();
+			}
 		}
 	}
 
@@ -440,18 +469,31 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		public String name;
 		@TagField
 		public TextFieldConfig.State state;
-
-		public TextFieldClientSync(EntityRollingStock stock, String name, TextFieldConfig.State state) {
-			this.name = name;
-			this.state = state;
-			this.stock = stock;
-		}
+		@TagField
+		public long revision;
 
 		public TextFieldClientSync() {}
 
+		public TextFieldClientSync(EntityRollingStock stock, String name, TextFieldConfig.State state, long revision) {
+			this.stock = stock;
+			this.name = name;
+			this.state = state;
+			this.revision = revision;
+		}
+
 		@Override
 		protected void handle() {
-			stock.textfieldData.put(name, state);
+			TextFieldConfig.State current = stock.textfieldData.get(name);
+			if (current == null) {
+				TextFieldConfig config = stock.getDefinition().textFieldConfig.get(name);
+				if (config == null) {
+					return;
+				}
+				current = config.defaultState();
+				stock.textfieldData.put(name, current);
+			}
+			current.copyFrom(state);
+			stock.textfieldRevisions.put(name, revision);
 		}
 	}
 }
