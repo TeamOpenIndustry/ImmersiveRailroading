@@ -1,6 +1,8 @@
 package cam72cam.immersiverailroading.font;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
+import cam72cam.mod.Config;
+import cam72cam.mod.ModCore;
 import cam72cam.mod.model.common.util.ImageUtils;
 import cam72cam.mod.render.obj.OBJTextureSheet;
 import cam72cam.mod.render.opengl.Texture;
@@ -121,6 +123,16 @@ public class FontManager {
         }
         graphics2D.dispose();
 
+        if (Config.DebugTextureSheets || true) {
+            File cacheFile = ModCore.cacheFile(new Identifier(ImmersiveRailroading.MODID + "debug", "fonts_texture_atlas.png"));
+            ImmersiveRailroading.info("Writing font texture atlas to: " + cacheFile);
+            try {
+                ImageIO.write(atlas, "png", cacheFile);
+            } catch (IOException e) {
+                ModCore.catching(e);
+            }
+        }
+
         Supplier<ResourceCache.GenericByteBuffer> getBuffer = () -> new ResourceCache.GenericByteBuffer(ImageUtils.toRGBA(atlas));
 
         textureSheet = new OBJTextureSheet(atlasWidth, atlasHeight, getBuffer, 30);
@@ -150,5 +162,9 @@ public class FontManager {
 
     public static Texture getTexture() {
         return textureSheet.synchronous(true);
+    }
+
+    public static Set<Identifier> getLoadedFonts() {
+        return availableFonts.keySet();
     }
 }

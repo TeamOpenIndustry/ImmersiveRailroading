@@ -69,7 +69,7 @@ public class TextFieldGui implements IScreen {
 
         availableFonts = new ArrayList<>(definition.availableFonts);
         if (availableFonts.isEmpty()) {
-            availableFonts.add(FontManager.DEFAULT);
+            availableFonts.addAll(FontManager.getLoadedFonts());
         }
 
         selectedFont = state.font;
