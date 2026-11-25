@@ -12,7 +12,6 @@ import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagMapper;
-import nonapi.io.github.classgraph.json.Id;
 
 import java.util.ArrayList;
 import java.util.Collections;

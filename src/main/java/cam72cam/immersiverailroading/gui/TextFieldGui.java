@@ -84,7 +84,7 @@ public class TextFieldGui implements IScreen {
         yTop += spacingHeight;
 
         input = new TextField(screen, xTop + 62, yTop, width - 54, height);
-        input.setText(state.text);
+        input.setText(state.text.replace("\n", "\\n"));
         input.setFocused(true);
         // TODO
         Predicate<String> validator = s -> true;
@@ -260,7 +260,8 @@ public class TextFieldGui implements IScreen {
         }
 
         if (!input.getText().equals(configState.text)) {
-            configState.setText(input.getText());
+            String newText = input.getText().replace("\\n", "\n");
+            configState.setText(newText);
         }
 
         sendPendingUpdate(false);

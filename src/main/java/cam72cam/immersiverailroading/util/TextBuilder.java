@@ -60,7 +60,7 @@ public class TextBuilder {
 
         for (int i = 0, linesSize = lines.size(); i < linesSize; i++) {
             TextLine line = lines.get(i);
-            Vec3d xOffset = xAxisN.scale((config.resolutionX * content.scale - line.width()) * pixelSizeX * alignMultpl);
+            Vec3d xOffset = xAxisN.scale((config.resolutionX - (line.width() * content.scale)) * config.renderData.pixelSizeX() * alignMultpl);
             Vec3d cursor = lineCursor.add(xOffset);
             Color currentColor = color;
             int charIndex = 0;
