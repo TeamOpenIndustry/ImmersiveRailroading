@@ -412,7 +412,7 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		return textfieldRevisions.getOrDefault(name, 0L);
 	}
 
-	private long applyTextFieldState(String name, TextFieldConfig.State update) {
+	protected long applyTextFieldState(String name, TextFieldConfig.State update) {
 		TextFieldConfig.State current = textfieldData.get(name);
 		if (current == null) {
 			current = getDefinition().textFieldConfig.get(name).defaultState();
@@ -448,16 +448,34 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 				return;
 			}
 
-			long revision = stock.applyTextFieldState(name, state);
-			new TextFieldClientSync(stock, name, stock.textfieldData.get(name), revision).sendToAll();
+			if (config.getDefinition().global) {
+				handleGlobal(name);
+			} else {
+				long revision = stock.applyTextFieldState(name, state);
+				new TextFieldClientSync(stock, name, stock.textfieldData.get(name), revision).sendToAll();
+			}
 
 			for (String linkedName : config.getDefinition().linked) {
 				TextFieldConfig linkedConfig = stock.getDefinition().textFieldConfig.get(linkedName);
 				if (linkedConfig == null) {
 					continue;
 				}
-				long linkedRevision = stock.applyTextFieldState(linkedName, stock.textfieldData.get(name));
-				new TextFieldClientSync(stock, linkedName, stock.textfieldData.get(linkedName), linkedRevision).sendToAll();
+
+				if (config.getDefinition().global) {
+					handleGlobal(linkedName);
+				} else {
+					long linkedRevision = stock.applyTextFieldState(linkedName, stock.textfieldData.get(linkedName));
+					new TextFieldClientSync(stock, linkedName, stock.textfieldData.get(linkedName), linkedRevision).sendToAll();
+				}
+			}
+		}
+
+		private void handleGlobal(String textField) {
+			if (stock instanceof EntityCoupleableRollingStock coupleable) {
+				coupleable.mapTrain(coupleable, false, s -> {
+					long revision = s.applyTextFieldState(textField, state);
+					new TextFieldClientSync(s, textField, s.textfieldData.get(textField), revision).sendToAll();
+				});
 			}
 		}
 	}
