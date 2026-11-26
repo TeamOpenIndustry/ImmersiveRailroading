@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.entity.EntityRollingStock;
 import cam72cam.immersiverailroading.font.FontManager;
 import cam72cam.immersiverailroading.gui.components.ArrowSelector;
 import cam72cam.immersiverailroading.gui.components.DynamicListSelector;
+import cam72cam.immersiverailroading.library.GuiTypes;
 import cam72cam.immersiverailroading.library.TextFieldConfig;
 import cam72cam.immersiverailroading.model.StockModel;
 import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
@@ -38,6 +39,15 @@ public class TextFieldGui implements IScreen {
     private TextFieldConfig config;
     private TextFieldConfig.State lastSentState;
     private long lastSentTime;
+    private Button objectButton;
+    private ArrowSelector scale;
+    private Button alignButton;
+    private Button verticalAlign;
+    private ArrowSelector gap;
+    private ArrowSelector offset;
+    private TextFieldConfig.State state;
+    private TextFieldConfig.Definition definition;
+    private List<String> availableTextFields;
 
     @Override
     public void init(IScreenBuilder screen) {
@@ -54,7 +64,7 @@ public class TextFieldGui implements IScreen {
         stock = ent.as(EntityRollingStock.class);
         EntityRollingStockDefinition stockDefinition = stock.getDefinition();
 
-        List<String> availableTextFields = stockDefinition.textFieldConfig.entrySet().stream().filter(e -> e.getValue().getDefinition().selectable).map(Map.Entry::getKey).toList();
+        availableTextFields = stockDefinition.textFieldConfig.entrySet().stream().filter(e -> e.getValue().getDefinition().selectable).map(Map.Entry::getKey).toList();
         if (selectedTextField == null) {
             selectedTextField = availableTextFields.getFirst();
         }
@@ -63,18 +73,9 @@ public class TextFieldGui implements IScreen {
             config = stockDefinition.textFieldConfig.get(selectedTextField);
         }
 
-        TextFieldConfig.State state = config.getState(stock);
-        TextFieldConfig.Definition definition = config.getDefinition();
-        lastSentState = new TextFieldConfig.State(state);
+        loadTextField();
 
-        availableFonts = new ArrayList<>(definition.availableFonts);
-        if (availableFonts.isEmpty()) {
-            availableFonts.addAll(FontManager.getLoadedFonts());
-        }
-
-        selectedFont = state.font;
-
-        Button objectButton = new Button(screen, xTop + 145 / 4, yTop, width - 55, height, selectedTextField) {
+        objectButton = new Button(screen, xTop + 145 / 4, yTop, width - 55, height, selectedTextField) {
             @Override
             public void onClick(Player.Hand hand) {
                 objectSelector.setVisible(!objectSelector.isVisible());
@@ -111,7 +112,7 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight;
 
-        Button alignButton = new Button(screen, xTop + 60, yTop, width - 145, height, state.align.name()) {
+        alignButton = new Button(screen, xTop + 60, yTop, width - 145, height, state.align.name()) {
             @Override
             public void onClick(Player.Hand hand) {
                 TextFieldConfig.Align next = state.align.next();
@@ -122,7 +123,7 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight;
 
-        Button verticalAlign = new Button(screen, xTop + 60, yTop, width - 145, height, state.verticalAlign.name()) {
+        verticalAlign = new Button(screen, xTop + 60, yTop, width - 145, height, state.verticalAlign.name()) {
             @Override
             public void onClick(Player.Hand hand) {
                 TextFieldConfig.VerticalAlign next = state.verticalAlign.next();
@@ -133,7 +134,7 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight + 1;
 
-        ArrowSelector gap = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.gap, 0, 15) {
+        gap = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.gap, 0, 15) {
             @Override
             public void onUpdate(float val) {
                 state.setGap((int) val);
@@ -142,7 +143,7 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight + 1;
 
-        ArrowSelector offset = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.offset, 0, 15) {
+        offset = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.offset, 0, 15) {
             @Override
             public void onUpdate(float val) {
                 state.setOffset((int) val);
@@ -151,7 +152,7 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight + 1;
 
-        ArrowSelector scale = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.scale, 0, 8, 0.5f) {
+        scale = new ArrowSelector(screen, xTop + 60, yTop, width - 145, height, state.scale, 0, 8, 0.5f) {
             @Override
             public void onUpdate(float val) {
                 state.setScale(val);
@@ -191,11 +192,45 @@ public class TextFieldGui implements IScreen {
             @Override
             public void onClick(String option) {
                 sendPendingUpdate(true);
-                selectedTextField = option;
-                config = null;
-                TextFieldGui.this.init(screen);
+                changeTextField(option);
+                this.setVisible(false);
             }
         };
+    }
+
+    private void changeTextField(String newField) {
+        selectedTextField = newField;
+        config = stock.getDefinition().textFieldConfig.get(newField);
+        loadTextField();
+
+        objectButton.setText(newField);
+        input.setText(state.text.replace("\n", "\\n"));
+        fontButton.setText(new File(selectedFont.getPath()).getName());
+        color.setText(state.color);
+        alignButton.setText(state.align.toString());
+        verticalAlign.setText(state.verticalAlign.toString());
+        gap.updateVal(state.gap);
+        offset.updateVal(state.offset);
+        scale.updateVal(state.scale);
+
+        fontSelector.update(state.font, availableFonts.stream().collect(Collectors.toMap(i -> new File(i.getPath()).getName(), g -> g, (u, v) -> u, LinkedHashMap::new)));
+        objectSelector.update(newField, availableTextFields.stream().collect(Collectors.toMap(Function.identity(), Function.identity())));
+
+        objectSelector.setVisible(false);
+        fontSelector.setVisible(false);
+    }
+
+    private void loadTextField() {
+        state = config.getState(stock);
+        definition = config.getDefinition();
+        lastSentState = new TextFieldConfig.State(state);
+
+        availableFonts = new ArrayList<>(definition.availableFonts);
+        if (availableFonts.isEmpty()) {
+            availableFonts.addAll(FontManager.getLoadedFonts());
+        }
+
+        selectedFont = state.font;
     }
 
     @Override
