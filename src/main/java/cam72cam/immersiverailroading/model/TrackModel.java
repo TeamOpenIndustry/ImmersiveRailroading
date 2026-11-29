@@ -176,7 +176,7 @@ public class TrackModel {
             renderPiece(info, data.get(i), builder, groups);
         }
 
-        return builder.buildVBO();
+        return builder.buildVBOChunked();
     }
 
     private VBO renderTable(RailInfo info, List<VecYPR> data, ModelSetBuilder builder) {
@@ -186,10 +186,17 @@ public class TrackModel {
             renderPiece(info, piece, builder, groupNames);
         }
 
-        return builder.buildVBO();
+        return builder.buildVBOChunked();
     }
 
     private void renderPiece(RailInfo info, VecYPR piece, ModelSetBuilder builder, Map<TrackModelPart, List<String>> groupNames) {
+        boolean chunkOwner = !builder.hasOpenChunk();
+        if (chunkOwner) {
+            // Sample light at the rendered piece origin instead of the mesh bounds center,
+            // which can end up inside the ground on sloped or offset pieces.
+            builder.beginChunk(new Vec3d(piece.x, piece.y + 1, piece.z));
+        }
+
         Matrix4 matrix = new Matrix4();
         matrix.translate(piece.x, piece.y, piece.z);
 
@@ -231,6 +238,10 @@ public class TrackModel {
             for(VecYPR vec : piece.getChildren()){
                 renderPiece(info, vec, builder, groupNames);
             }
+        }
+
+        if (chunkOwner) {
+            builder.endChunk();
         }
     }
 

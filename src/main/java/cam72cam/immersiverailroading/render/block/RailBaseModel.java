@@ -15,6 +15,7 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.render.StandardModel;
 import cam72cam.mod.render.cutter.BlockCutHelper;
 import cam72cam.mod.math.Plane;
+import cam72cam.mod.math.Vec3d;
 import util.Matrix4;
 
 public class RailBaseModel {
@@ -47,13 +48,15 @@ public class RailBaseModel {
 							info = info.with(b -> b.itemHeld = true);
 						}
 					}
-					RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition));
+					Vec3d worldOrigin = new Vec3d(te.getPos()).add(info.placementInfo.placementPosition);
+					RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition), te.getWorld(), worldOrigin);
 				});
 				if (((TileRail) te).info.settings.type == TrackItems.SWITCH && ((TileRail) te).subInfos != null && !((TileRail) te).subInfos.isEmpty()) {
 					model.addCustom((state, pt) -> {
 						RailInfo info = ((TileRail) te).subInfos.getFirst();
 						Vec3i delta = ((TileRail) te).subInfoPos.getFirst().subtract(te.getPos());
-						RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition.add(delta)));
+						Vec3d worldOrigin = new Vec3d(te.getPos()).add(info.placementInfo.placementPosition).add(delta);
+						RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition.add(delta)), te.getWorld(), worldOrigin);
 					});
 				}
 				if (((TileRail) te).info.settings.type == TrackItems.MULTISWITCH && ((TileRail) te).subInfos != null && !((TileRail) te).subInfos.isEmpty()) {
@@ -62,7 +65,8 @@ public class RailBaseModel {
 						model.addCustom((state, pt) -> {
 							RailInfo info = ((TileRail) te).subInfos.get(finlalI);
 							Vec3i delta = ((TileRail) te).subInfoPos.get(finlalI).subtract(te.getPos());
-							RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition.add(delta)));
+							Vec3d worldOrigin = new Vec3d(te.getPos()).add(info.placementInfo.placementPosition).add(delta);
+							RailRender.get(info).renderRailModel(state.translate(info.placementInfo.placementPosition.add(delta)), te.getWorld(), worldOrigin);
 						});
 					}
 				}

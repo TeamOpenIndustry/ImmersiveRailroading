@@ -57,6 +57,10 @@ public class RailRender {
 		isLoading = false;
 	}
 	public void renderRailModel(RenderState state) {
+		renderRailModel(state, null, null);
+	}
+
+	public void renderRailModel(RenderState state, World world, Vec3d worldOrigin) {
 		if (info.settings.type.isTable()) {
 			load();
 		}
@@ -64,7 +68,7 @@ public class RailRender {
 		if (!isLoaded) {
 			startLoad();
 		} else {
-			RailBuilderRender.renderRailBuilder(info, renderData, state);
+			RailBuilderRender.renderRailBuilder(info, renderData, state, world, worldOrigin);
 		}
 	}
 
