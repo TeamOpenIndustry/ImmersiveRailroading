@@ -102,7 +102,8 @@ public class Simulation {
         stateMaps = new ArrayList<>();
         blocksAlreadyBroken = new ArrayList<>();
 
-        for (int i = 0; i < Config.ConfigDebug.physicsFutureTicks; i++) {
+        int futureTicks = ServerChronoState.getPhysicsFutureTicks(world);
+        for (int i = 0; i < futureTicks; i++) {
             stateMaps.add(new HashMap<>());
         }
 
@@ -111,7 +112,7 @@ public class Simulation {
         }
 
         long now = world.getTicks();
-        boolean lowFreqDue = now % (Config.ConfigDebug.physicsFutureTicks / 2) == 0;
+        boolean lowFreqDue = now % Math.max(1, futureTicks / 2) == 0;
         boolean anyMovingTable = loaded != null && loaded.stream()
                 .anyMatch(s -> now < s.onMovingTableUntilTick);
 
