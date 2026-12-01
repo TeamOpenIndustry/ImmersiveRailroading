@@ -1111,7 +1111,7 @@ public abstract class EntityRollingStockDefinition {
      * @return Stock Weight in Kg
      */
     public int getWeight(Gauge gauge) {
-        return (int) Math.ceil(gauge.scale() * this.weight);
+        return (int) Math.ceil(gauge.scaleCubic() * this.weight);
     }
 
     public double getHeight(Gauge gauge) {

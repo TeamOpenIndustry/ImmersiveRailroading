@@ -544,9 +544,9 @@ public class SimulationState {
         // TODO This is kinda directional?
         double blockResistanceNewtons = interferingResistance * 1000 * Config.ConfigDamage.blockHardness;
         // r = 60 / angle -> R ~= 0.012 [0.005] * angle * c * N
-        double curveResistanceNewtons = 0.005f * config.angle * config.curveResistanceCoefficient * defaultNewtons;
+        double curveResistanceNewtons = 0.005f * config.angle * config.gauge.scale() * config.curveResistanceCoefficient * defaultNewtons;
         // R = 0.5 * Cd * rho * A * v^2 = 0.5 * Cd * 1.25 * gauge / 1.435 * 10 * v^2 = 4.355 * Cd * gauge * v^2 [^1.6]
-        double dragResistanceNewtons = 4.355f * config.dragCoefficient * config.gauge.value() * Math.pow(Math.abs(Speed.fromMinecraft(velocity).metric()), config.dragExponent);
+        double dragResistanceNewtons = 0.5f * config.dragCoefficient * 1.25f * (config.gauge.scaleSquare() * 10) * Math.pow(Math.abs(Speed.fromMinecraft(velocity).metric()), config.dragExponent);
 
         float brakePressure = calculateBrakePressure();
         double brakeCylinderNewtons = Math.max(config.designAdhesionNewtons * brakePressure, config.handBrakeNewtons);

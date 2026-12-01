@@ -167,7 +167,7 @@ public enum ItemComponentType {
 		
 		// Approximate
 		double size = comp.width() * comp.height() * 2 + comp.length() * comp.height() * 2 + comp.width() * comp.height() * 2;
-		size *= Math.pow(gauge.scale(), 3);
+		size *= gauge.scaleCubic();
 		size /= 4;
 		
 		return (int) Math.ceil(size * mult);
@@ -193,13 +193,13 @@ public enum ItemComponentType {
 		}
 		ModelComponent comp = getExampleComponent(definition);
 		double densityGues = 0.6;
-		return (int) Math.ceil(comp.width() * comp.height() * comp.length() * densityGues * Math.pow(gauge.scale(), 3));
+		return (int) Math.ceil(comp.width() * comp.height() * comp.length() * densityGues * gauge.scaleCubic());
 	}
 
 	public int getWoodCost(Gauge gauge, EntityRollingStockDefinition definition) {
 		ModelComponent comp = getExampleComponent(definition);
 		double densityGues = 0.5;
-		return (int) Math.ceil(comp.width() * comp.height() * comp.length() * densityGues * Math.pow(gauge.scale(), 3));
+		return (int) Math.ceil(comp.width() * comp.height() * comp.length() * densityGues * gauge.scaleCubic());
 	}
 	
 	public boolean isWooden(EntityRollingStockDefinition definition) {
