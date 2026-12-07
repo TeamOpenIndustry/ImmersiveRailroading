@@ -408,6 +408,43 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		}
 	}
 
+	public void updateTextField(String textField, TextFieldConfig.State update) {
+		TextFieldConfig config = getDefinition().textFieldConfig.get(textField);
+
+		handleLinked(textField, config, update);
+
+		if (config.getDefinition().global) {
+			handleGlobal(textField, update);
+		} else {
+			sendTextFieldToClient(this, textField, update);
+		}
+	}
+
+	private void handleGlobal(String textField, TextFieldConfig.State state) {
+		if (this instanceof EntityCoupleableRollingStock coupleable) {
+			coupleable.mapTrain(coupleable, false, s -> {
+				sendTextFieldToClient(s, textField, state);
+			});
+		}
+	}
+
+	private void handleLinked(String textField, TextFieldConfig config, TextFieldConfig.State state) {
+		EntityRollingStockDefinition definition = getDefinition();
+		for (String linked : config.getDefinition().linked) {
+			TextFieldConfig linkedConfig = definition.textFieldConfig.get(linked);
+			if (linkedConfig.getDefinition().global) {
+				handleGlobal(linked, state);
+			} else {
+				sendTextFieldToClient(this, linked, state);
+			}
+		}
+	}
+
+	private void sendTextFieldToClient(EntityRollingStock stock, String textField, TextFieldConfig.State update) {
+		long revision = stock.applyTextFieldState(textField, update);
+		new TextFieldClientSync(stock, textField, update, revision).sendToAll();
+	}
+
 	public long getTextFieldRevision(String name) {
 		return textfieldRevisions.getOrDefault(name, 0L);
 	}
@@ -443,40 +480,11 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 
 		@Override
 		protected void handle() {
-			TextFieldConfig config = stock.getDefinition().textFieldConfig.get(name);
-			if (config == null || state == null) {
+			if (name == null || state == null) {
 				return;
 			}
 
-			if (config.getDefinition().global) {
-				handleGlobal(name);
-			} else {
-				long revision = stock.applyTextFieldState(name, state);
-				new TextFieldClientSync(stock, name, stock.textfieldData.get(name), revision).sendToAll();
-			}
-
-			for (String linkedName : config.getDefinition().linked) {
-				TextFieldConfig linkedConfig = stock.getDefinition().textFieldConfig.get(linkedName);
-				if (linkedConfig == null) {
-					continue;
-				}
-
-				if (config.getDefinition().global) {
-					handleGlobal(linkedName);
-				} else {
-					long linkedRevision = stock.applyTextFieldState(linkedName, stock.textfieldData.get(linkedName));
-					new TextFieldClientSync(stock, linkedName, stock.textfieldData.get(linkedName), linkedRevision).sendToAll();
-				}
-			}
-		}
-
-		private void handleGlobal(String textField) {
-			if (stock instanceof EntityCoupleableRollingStock coupleable) {
-				coupleable.mapTrain(coupleable, false, s -> {
-					long revision = s.applyTextFieldState(textField, state);
-					new TextFieldClientSync(s, textField, s.textfieldData.get(textField), revision).sendToAll();
-				});
-			}
+			stock.updateTextField(name, state);
 		}
 	}
 
