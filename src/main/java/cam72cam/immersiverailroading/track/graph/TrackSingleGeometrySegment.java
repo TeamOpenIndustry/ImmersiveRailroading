@@ -39,8 +39,11 @@ public class TrackSingleGeometrySegment {
     public HashSet<Vec3i> positionsCache;
     public List<VecYPR> pointsCache;
 
+    private volatile SampleDistances sampleDistances;
     private BuilderCubicCurve builderCache;
     private World builderWorldCache;
+
+    private record SampleDistances(List<VecYPR> points, double[] prefix) {}
 
     public TrackSingleGeometrySegment(TileRail trackBlock, World world, int switchIndex, Gauge gauge) {
         if(trackBlock.info.settings.type == TrackItems.SWITCH && switchIndex == 1) {
@@ -139,6 +142,26 @@ public class TrackSingleGeometrySegment {
 
         this.positionsCache = builderCache.positionsCache;
         this.pointsCache = builderCache.getPath(0.25 * gauge.scale());
+        this.sampleDistances = null;
+    }
+
+    double distanceBetweenSamples(int fromIndex, int toIndex) {
+        List<VecYPR> points = pointsCache;
+        int lo = Math.max(0, Math.min(fromIndex, toIndex));
+        int hi = Math.min(points.size() - 1, Math.max(fromIndex, toIndex));
+        if (hi <= lo) return 0;
+
+        SampleDistances distances = sampleDistances;
+        // Geometry changes replace the sample list. Keep each prefix tied to its source list.
+        if (distances == null || distances.points() != points) {
+            double[] prefix = new double[points.size()];
+            for (int i = 1; i < prefix.length; i++) {
+                prefix[i] = prefix[i - 1] + points.get(i - 1).distanceTo(points.get(i));
+            }
+            distances = new SampleDistances(points, prefix);
+            sampleDistances = distances;
+        }
+        return distances.prefix()[hi] - distances.prefix()[lo];
     }
 
     public Vec3i getAbsPos() {

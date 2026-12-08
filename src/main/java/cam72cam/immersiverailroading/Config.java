@@ -272,8 +272,8 @@ public class Config {
 		public static double playerRadius = 256;
 
 		@Comment("Ticks an unneeded region stays loaded before being unloaded (cooldown to avoid thrashing)")
-		@Range(min = 100, max = 60000)
-		public static int unloadDelayTicks = 600;
+		@Range(min = 100, max = 6000000)
+		public static int unloadDelayTicks = 60000;
 
 		@Comment("Debug option, do not change this if you don't know what you are doing")
 		public static boolean clientBuildTopo = false;
