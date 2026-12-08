@@ -296,14 +296,10 @@ public class OffWorldMovementTrack {
 
         List<VecYPR> points = exit.trackSingleGeometrySegment.pointsCache;
         int step = Integer.compare(entry.index, exit.index);
-        if (step == 0 || exit.index < 0 || exit.index >= points.size()) return null;
-        VecYPR end = points.get(exit.index);
-        for (int index = exit.index + step; index >= 0 && index < points.size(); index += step) {
-            Vec3d direction = tangent(points.get(index), end);
-            if (direction != null) return direction;
-            if (index == entry.index) break;
-        }
-        return null;
+        int previousIndex = exit.index + step;
+        if (step == 0 || exit.index < 0 || exit.index >= points.size()
+                || previousIndex < 0 || previousIndex >= points.size()) return null;
+        return tangent(points.get(previousIndex), points.get(exit.index));
     }
 
     private static TrackEdge pickNextEdgeFrom(WorldData data, TrackEdge incoming, TrackNodeId endNodeId,
