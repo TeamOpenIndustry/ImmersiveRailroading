@@ -5,6 +5,7 @@ import cam72cam.mod.ModCore;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.world.World;
 import cam72cam.mod.serialization.TagCompound;
 import net.jpountz.lz4.LZ4Compressor;
 import net.jpountz.lz4.LZ4Factory;
@@ -15,11 +16,33 @@ import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongConsumer;
 
 public class TrackRegionUtil {
+    static TrackRegion readRegion(File file, long regionId, World world) throws IOException {
+        ByteBuffer buffer = readBuffer(file);
+        TrackRegion region = new TrackRegion(regionId, buffer, world);
+        region.readCircuitMarkers(buffer);
+        return region;
+    }
+
+    static void writeRegion(File file, TrackRegion region) throws IOException {
+        Path target = file.toPath();
+        Path temporary = target.resolveSibling(file.getName() + ".tmp");
+        writeBuffer(temporary.toFile(), region.writeForDisk());
+        try {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     // Copied from UMC
     static void writeBuffer(File file, ByteBuffer buffer) throws IOException {
         buffer.position(0);
@@ -35,10 +58,11 @@ public class TrackRegionUtil {
                 // Write number of input bytes
                 ByteBuffer prefix = ByteBuffer.allocate(Integer.BYTES);
                 prefix.asIntBuffer().put(input.length);
-                channel.write(prefix);
+                while (prefix.hasRemaining()) channel.write(prefix);
 
                 // Write the compressed data
-                channel.write(ByteBuffer.wrap(output));
+                ByteBuffer compressed = ByteBuffer.wrap(output);
+                while (compressed.hasRemaining()) channel.write(compressed);
             } catch (NullPointerException e) {
                 ModCore.error("Hit an exception while compressing cache data!  If you are using Java OpenJ9, please use a different JVM as there are known memory corruption bugs.");
                 throw e;

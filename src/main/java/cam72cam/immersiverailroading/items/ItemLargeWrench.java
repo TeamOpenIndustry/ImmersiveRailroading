@@ -48,8 +48,9 @@ public class ItemLargeWrench extends CustomItem {
 	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
 		if (BlockUtil.isIRRail(world, pos)) {
 			boolean removeCircuitMarker = player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK);
-			if (world.isServer && removeCircuitMarker && ItemTrackCircuitMarker.removeMarker(player, world, pos, hit)) {
-				return ClickResult.ACCEPTED;
+			if (world.isServer && removeCircuitMarker) {
+				ClickResult circuitResult = ItemTrackCircuitMarker.removeMarker(player, world, pos, hit);
+				if (circuitResult != ClickResult.PASS) return circuitResult;
 			}
 			TileRailBase te = world.getBlockEntity(pos, TileRailBase.class);
 			if (te != null) {

@@ -10,6 +10,8 @@ import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
 import cam72cam.immersiverailroading.track.TrackBase;
+import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Attachment;
+import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
 import cam72cam.immersiverailroading.track.graph.TrackMultiGeometrySegment;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.immersiverailroading.util.MathUtil;
@@ -24,9 +26,16 @@ import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagMapper;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class TileRail extends TileRailBase {
+	private static final int CIRCUIT_SYNC_RETRY_TICKS = 20;
+	@TagField(value = "circuitAttachments", mapper = CircuitAttachmentsMapper.class)
+	private Set<Attachment> circuitAttachments = Set.of();
+	private long nextCircuitSyncTick = Long.MAX_VALUE;
+
 	@TagField("info")
 	public RailInfo info;
 
@@ -135,6 +144,32 @@ public class TileRail extends TileRailBase {
 		return buildTimeMs;
 	}
 
+	public Set<Attachment> getCircuitAttachments() {
+		return circuitAttachments;
+	}
+
+	public void setCircuitAttachments(Set<Attachment> attachments) {
+		if (getWorld() == null || !getWorld().isServer) {
+			throw new IllegalStateException("Track circuit attachments can only be changed on the server");
+		}
+		if (circuitAttachments.equals(attachments)) return;
+		circuitAttachments = Set.copyOf(attachments);
+		markDirty();
+	}
+
+	private void syncCircuitAttachments() {
+		if (nextCircuitSyncTick == Long.MAX_VALUE || !getWorld().isServer) return;
+		long tick = getWorld().getTicks();
+		if (tick < nextCircuitSyncTick) return;
+
+		WorldData data = WorldData.get(getWorld());
+		if (info != null && data != null && data.syncCircuitAttachments(this)) {
+			nextCircuitSyncTick = Long.MAX_VALUE;
+		} else {
+			nextCircuitSyncTick = tick + CIRCUIT_SYNC_RETRY_TICKS;
+		}
+	}
+
 	@Override
 	public void update() {
 		super.update();
@@ -233,9 +268,7 @@ public class TileRail extends TileRailBase {
 			}
 		}
 
-		if(getWorld().isServer) {
-			int a  =1 ;
-		}
+		syncCircuitAttachments();
 	}
 
 	private static class DropsMapper implements TagMapper<List<ItemStack>> {
@@ -360,9 +393,11 @@ public class TileRail extends TileRailBase {
 
 	@Override
 	public void onBreak() {
+		WorldData data = WorldData.get(getWorld());
+		if (data != null && getWorld().isServer) data.removeCircuitAttachments(this);
 		this.spawnDrops();
 		super.onBreak();
-		WorldData.get(getWorld()).removeTrackBlock(getPos());
+		if (data != null) data.removeTrackBlock(getPos());
 	}
 
     @Override
@@ -400,16 +435,61 @@ public class TileRail extends TileRailBase {
 	@Override
 	public void load(TagCompound nbt) {
 		super.load(nbt);
+		nextCircuitSyncTick = getWorld() == null || getWorld().isServer ? 0 : Long.MAX_VALUE;
 		if (getWorld() == null) {
 			ImmersiveRailroading.error("Can't get umc world while loading TileRail at %s!", getPos());
 			return;
 		}
 		if (getWorld().isServer) {
-			if(WorldData.get(getWorld()) != null && WorldData.get(getWorld()).getTrackBlockEnsured(getPos()) == null && info.switchBranchIndex <= 1) {
+			if(info != null && info.switchBranchIndex <= 1 && WorldData.get(getWorld()) != null && WorldData.get(getWorld()).getTrackBlockEnsured(getPos()) == null) {
 				if(buildTimeMs == 0) setBuildTimeMs(System.currentTimeMillis());
 				TrackMultiGeometrySegment trackBlock = new TrackMultiGeometrySegment(this, getWorld());
 				WorldData.get(getWorld()).setTrackBlock(getPos(), trackBlock);
 			}
+		}
+	}
+
+	private static class CircuitAttachmentsMapper implements TagMapper<Set<Attachment>> {
+		@Override
+		public TagAccessor<Set<Attachment>> apply(Class<Set<Attachment>> type, String fieldName, TagField tag) {
+			return new TagAccessor<Set<Attachment>>(
+					(nbt, attachments) -> {
+						if (attachments.isEmpty()) {
+							nbt.remove(fieldName);
+							return;
+						}
+						nbt.setList(fieldName, List.copyOf(attachments), attachment -> new TagCompound()
+								.setDouble("gauge", attachment.gauge())
+								.setInteger("sampleIndex", attachment.sampleIndex())
+								.setString("kind", attachment.kind().id())
+								.setInteger("side", attachment.side()));
+					},
+					nbt -> {
+						List<TagCompound> entries = nbt.getList(fieldName, entry -> entry);
+						if (entries == null || entries.isEmpty()) return Set.of();
+
+						Set<Attachment> attachments = new HashSet<>();
+						for (TagCompound entry : entries) {
+							Double gauge = entry.getDouble("gauge");
+							Integer sampleIndex = entry.getInteger("sampleIndex");
+							Integer side = entry.getInteger("side");
+							try {
+								if (gauge == null || sampleIndex == null || side == null) {
+									throw new IllegalArgumentException("Missing attachment data");
+								}
+								attachments.add(new Attachment(gauge, sampleIndex, Kind.fromId(entry.getString("kind")), side));
+							} catch (IllegalArgumentException ex) {
+								ImmersiveRailroading.warn("Invalid circuit attachment in %s: %s", fieldName, ex.getMessage());
+							}
+						}
+						return Set.copyOf(attachments);
+					}
+			) {
+				@Override
+				public boolean applyIfMissing() {
+					return true;
+				}
+			};
 		}
 	}
 

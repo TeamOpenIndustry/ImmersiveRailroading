@@ -55,6 +55,11 @@ public class ItemTrackCircuitMarker extends CustomItem {
             return ClickResult.REJECTED;
         }
 
+        if (!data.syncCircuitAttachments(anchor.path())) {
+            player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "unavailable"));
+            return ClickResult.REJECTED;
+        }
+
         TrackCircuitMarker existing = data.getCircuitMarker(anchor, kind);
         if (existing != null) {
             if (kind == Kind.RECEIVER) {
@@ -89,14 +94,18 @@ public class ItemTrackCircuitMarker extends CustomItem {
                 || stack.is(IRItems.ITEM_TRACK_CIRCUIT_INSULATOR);
     }
 
-    static boolean removeMarker(Player player, World world, Vec3i pos, Vec3d hit) {
+    static ClickResult removeMarker(Player player, World world, Vec3i pos, Vec3d hit) {
         WorldData data = WorldData.get(world);
-        if (data == null) return false;
-        TrackCircuitMarker removed = data.removeNearestCircuitMarker(pos, hit, REMOVAL_RADIUS);
-        if (removed == null) return false;
+        if (data == null) return ClickResult.PASS;
+        WorldData.CircuitMarkerRemoval removal = data.tryRemoveNearestCircuitMarker(pos, hit, REMOVAL_RADIUS);
+        if (removal == null) return ClickResult.PASS;
+        if (!removal.removed()) {
+            player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "diagnostic.missing_geometry"));
+            return ClickResult.REJECTED;
+        }
 
         if (!player.isCreative()) {
-            ItemTrackCircuitMarker item = switch (removed.kind()) {
+            ItemTrackCircuitMarker item = switch (removal.marker().kind()) {
                 case RECEIVER -> IRItems.ITEM_TRACK_CIRCUIT_RECEIVER;
                 case TRANSMITTER -> IRItems.ITEM_TRACK_CIRCUIT_TRANSMITTER;
                 case INSULATOR -> IRItems.ITEM_TRACK_CIRCUIT_INSULATOR;
@@ -111,6 +120,6 @@ public class ItemTrackCircuitMarker extends CustomItem {
             }
         }
         player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "removed"));
-        return true;
+        return ClickResult.ACCEPTED;
     }
 }

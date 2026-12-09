@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.net.offline.TrackRegionDeltaPacket.DeltaOp;
+import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.math.Vec3d;
@@ -44,7 +45,7 @@ public class WorldData {
         this.directory = worldDirectory;
         this.regions = new HashMap<>();
         this.regionSync = new TrackRegionSync(this, world);
-        this.trackCircuits = new TrackCircuitData(this, world, worldDirectory, circuitOverlay);
+        this.trackCircuits = new TrackCircuitData(this, world, circuitOverlay);
         this.topology = new TrackTopology(this, world, trackCircuits);
 
         if (worldDirectory != null && worldDirectory.exists()) {
@@ -64,7 +65,7 @@ public class WorldData {
                         int x = Integer.parseInt(parts[1]);
                         int z = Integer.parseInt(parts[2]);
                         long id = ((long) x << 32) | (z & 0xFFFFFFFFL);
-                        TrackRegion region = new TrackRegion(id, TrackRegionUtil.readBuffer(file), world);
+                        TrackRegion region = TrackRegionUtil.readRegion(file, id, world);
                         synchronized (regions) {
                             regions.put(id, region);
                         }
@@ -80,6 +81,7 @@ public class WorldData {
         }
 
         for (TrackRegion region : regions.values()) {
+            trackCircuits.loadRegionMarkers(region);
             for (Map.Entry<Vec3i, TrackMultiGeometrySegment> e : region.trackBlocks.entrySet()) {
                 Vec3i parentAbs = region.toBlockPos(e.getKey());
                 addTrackBlockToParents(parentAbs, e.getValue());
@@ -194,8 +196,7 @@ public class WorldData {
         TrackRegion region = getRegionById(regionId, true);
 
         TrackMultiGeometrySegment old = region.getTrackBlock(pos);
-        Map<TrackCircuitMarker, Vec3d> previousSamples = world.isServer
-                ? trackCircuits.beforeTrackChange(pos, old, block) : Map.of();
+        if (world.isServer) trackCircuits.beforeTrackChange(pos, old);
         if (old != null) {
             topology.disconnectTrack(pos, old);
             removeTrackBlockFromParents(pos, old);
@@ -211,7 +212,7 @@ public class WorldData {
         }
 
         if (world.isServer) {
-            trackCircuits.afterTrackChange(pos, block, previousSamples);
+            trackCircuits.afterTrackChange(region, pos, old, block);
             regionSync.queueDelta(regionId, DeltaOp.put(TrackRegionUtil.toRegionBlockPos(pos), block));
         }
     }
@@ -224,7 +225,7 @@ public class WorldData {
         TrackMultiGeometrySegment old = region.getTrackBlock(pos);
         if (!region.removeTrackBlock(pos)) return false;
 
-        if (world.isServer) trackCircuits.trackRemoved(pos, old);
+        if (world.isServer) trackCircuits.trackRemoved(region, pos, old);
         if (old != null) {
             topology.disconnectTrack(pos, old);
             removeTrackBlockFromParents(pos, old);
@@ -346,8 +347,22 @@ public class WorldData {
         return trackCircuits.placeMarker(marker);
     }
 
-    public TrackCircuitMarker removeNearestCircuitMarker(Vec3i clickedBlock, Vec3d hit, double radius) {
+    public record CircuitMarkerRemoval(TrackCircuitMarker marker, boolean removed) {}
+
+    public CircuitMarkerRemoval tryRemoveNearestCircuitMarker(Vec3i clickedBlock, Vec3d hit, double radius) {
         return trackCircuits.removeNearestMarker(clickedBlock, hit, radius);
+    }
+
+    public boolean syncCircuitAttachments(TrackCircuitMarker.Path path) {
+        return trackCircuits.syncAttachments(path);
+    }
+
+    public boolean syncCircuitAttachments(TileRail tile) {
+        return world.isServer && trackCircuits.syncAttachments(tile);
+    }
+
+    public void removeCircuitAttachments(TileRail tile) {
+        if (world.isServer) trackCircuits.removeAttachments(tile);
     }
 
     public void updateClientOccupiedCircuitLines(List<CircuitLine> lines) {
@@ -371,12 +386,7 @@ public class WorldData {
     }
 
     public TrackSingleGeometrySegment getCircuitSegment(TrackCircuitMarker.Path path) {
-        TrackMultiGeometrySegment block = getTrackBlockLoaded(path.trackPos());
-        if (block == null || path.pathIndex() >= block.paths.size()) return null;
-        for (TrackSingleGeometrySegment segment : block.paths.get(path.pathIndex()).values()) {
-            if (segment.gauge.value() == path.gauge()) return segment;
-        }
-        return null;
+        return TrackCircuitData.findSegment(getTrackBlockLoaded(path.trackPos()), path);
     }
 
     Vec3d getCircuitSamplePosition(TrackCircuitMarker.Anchor anchor) {
@@ -396,13 +406,6 @@ public class WorldData {
         if (!directory.isDirectory()) {
             throw new RuntimeException(String.format(
                     "Expected ImmersiveRailroading data directory %s is not a directory!", directory));
-        }
-
-        try {
-            trackCircuits.save();
-        } catch (IOException ex) {
-            ImmersiveRailroading.error("Could not save track circuit data in %s", directory);
-            ImmersiveRailroading.catching(ex);
         }
 
         synchronized (regions) {
@@ -426,18 +429,7 @@ public class WorldData {
                 }
 
                 try {
-                    File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
-                    TrackRegionUtil.writeBuffer(tmpFile, region.write());
-
-                    try {
-                        java.nio.file.Files.move(tmpFile.toPath(), file.toPath(),
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                        java.nio.file.Files.move(tmpFile.toPath(), file.toPath(),
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    }
-
+                    TrackRegionUtil.writeRegion(file, region);
                     region.clearDirty();
                 } catch (IOException e) {
                     throw new RuntimeException(e);
@@ -457,13 +449,14 @@ public class WorldData {
         }
 
         try {
-            TrackRegion region = new TrackRegion(r, TrackRegionUtil.readBuffer(f), world);
+            TrackRegion region = TrackRegionUtil.readRegion(f, r, world);
             synchronized (regions) {
                 regions.put(r, region);
                 regionCooldown.put(r, Config.ConfigRegion.unloadDelayTicks);
                 ImmersiveRailroading.info("loading chunk " + TrackRegionUtil.regionX(r) + ", " + TrackRegionUtil.regionZ(r));
             }
 
+            trackCircuits.loadRegionMarkers(region);
             for (Map.Entry<Vec3i, TrackMultiGeometrySegment> e : region.trackBlocks.entrySet()) {
                 Vec3i parentAbs = region.toBlockPos(e.getKey());
                 addTrackBlockToParents(parentAbs, e.getValue());
@@ -481,9 +474,6 @@ public class WorldData {
         TrackRegion region = regions.get(r);
         if (region == null) return;
 
-        clearRegionIndexes(region);
-        regionSync.discardPending(r);
-
         if (region.needsWriteToDisk() && directory != null) {
             try {
                 if (!directory.exists()) {
@@ -499,7 +489,7 @@ public class WorldData {
                         ImmersiveRailroading.warn("Unable to delete empty region file %s", file);
                     }
                 } else {
-                    TrackRegionUtil.writeBuffer(file, region.write());
+                    TrackRegionUtil.writeRegion(file, region);
                     region.clearDirty();
                 }
             } catch (IOException e) {
@@ -507,6 +497,8 @@ public class WorldData {
             }
         }
 
+        clearRegionIndexes(region);
+        regionSync.discardPending(r);
         regions.remove(r);
     }
 

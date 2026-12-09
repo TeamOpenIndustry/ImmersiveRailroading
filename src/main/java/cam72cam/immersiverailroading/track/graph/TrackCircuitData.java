@@ -4,8 +4,11 @@ import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock;
 import cam72cam.immersiverailroading.library.Gauge;
+import cam72cam.immersiverailroading.track.graph.WorldData.CircuitMarkerRemoval;
 import cam72cam.immersiverailroading.track.graph.WorldData.TrackCircuitState;
+import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Anchor;
+import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Attachment;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Path;
 import cam72cam.immersiverailroading.util.TrackSnapUtil;
@@ -16,26 +19,18 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 import static cam72cam.immersiverailroading.track.graph.TrackRegionUtil.vecToRegion;
 
 final class TrackCircuitData {
-    private static final int VERSION = 1;
     private static final int SEARCH_BUDGET = 128;
 
     private final WorldData data;
     private final World world;
     private final TrackCircuitOverlay overlay;
 
-    private final File file;
     private final Map<Path, Set<TrackEdge>> circuitGapEdges = new HashMap<>();
     private final Map<Path, Set<Long>> circuitPathRegions = new HashMap<>();
     private final Map<Long, Set<Long>> circuitRegionOwners = new HashMap<>();
@@ -58,63 +53,24 @@ final class TrackCircuitData {
     private TrackCircuitMarker currentReceiver;
     private TrackCircuitNetwork.Search search;
     private double currentLimit = -1;
-    private boolean dirty;
-    private boolean readFailed;
 
-    TrackCircuitData(WorldData data, World world, File directory, TrackCircuitOverlay overlay) {
+    TrackCircuitData(WorldData data, World world, TrackCircuitOverlay overlay) {
         this.data = data;
         this.world = world;
         this.overlay = overlay;
-        file = directory == null ? null : new File(directory, "track_circuits.dat");
-        if (file == null || !file.exists()) return;
-        try (DataInputStream input = new DataInputStream(Files.newInputStream(file.toPath()))) {
-            if (input.readInt() != VERSION) throw new IOException("Unknown track circuit data version");
-            int count = input.readInt();
-            if (count < 0 || count > file.length() / 30) throw new IOException("Invalid marker count");
-            for (int i = 0; i < count; i++) {
-                Anchor anchor = new Anchor(new Vec3i(input.readInt(), input.readInt(), input.readInt()),
-                        input.readInt(), input.readDouble(), input.readInt());
-                TrackCircuitMarker marker = new TrackCircuitMarker(anchor, Kind.fromId(input.readUTF()), input.readByte());
-                add(marker);
-            }
-            dirty = false;
-        } catch (IOException | IllegalArgumentException ex) {
-            markers.clear();
-            pathsByTrack.clear();
-            receivers.clear();
-            pending.clear();
-            readFailed = true;
-            ImmersiveRailroading.error("Could not read track circuit data %s", file);
-            ImmersiveRailroading.catching(ex);
-        }
     }
 
-    void save() throws IOException {
-        if (!dirty || file == null) return;
-        java.nio.file.Path temporary = file.toPath().resolveSibling(file.getName() + ".tmp");
-        try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(temporary))) {
-            output.writeInt(VERSION);
-            output.writeInt(markers.values().stream().mapToInt(Set::size).sum());
-            for (Set<TrackCircuitMarker> entries : markers.values()) {
-                for (TrackCircuitMarker marker : entries) {
-                    Anchor anchor = marker.anchor();
-                    output.writeInt(anchor.trackPos().x);
-                    output.writeInt(anchor.trackPos().y);
-                    output.writeInt(anchor.trackPos().z);
-                    output.writeInt(anchor.pathIndex());
-                    output.writeDouble(anchor.gauge());
-                    output.writeInt(anchor.sampleIndex());
-                    output.writeUTF(marker.kind().id());
-                    output.writeByte(marker.side());
-                }
-            }
+    void loadRegionMarkers(TrackRegion region) {
+        Map<Path, Set<TrackCircuitMarker>> byPath = new HashMap<>();
+        for (TrackCircuitMarker marker : region.circuitMarkers()) {
+            byPath.computeIfAbsent(marker.anchor().path(), ignored -> new HashSet<>()).add(marker);
         }
-        try {
-            Files.move(temporary, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException ex) {
-            Files.move(temporary, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        for (Vec3i relative : region.trackBlocks.keySet()) {
+            Set<Path> previous = pathsByTrack.get(region.toBlockPos(relative));
+            if (previous == null) continue;
+            for (Path path : previous) byPath.putIfAbsent(path, Set.of());
         }
-        dirty = false;
+        byPath.forEach(this::replaceIndexedMarkers);
     }
 
     Collection<TrackCircuitMarker> markers(Path path) {
@@ -136,38 +92,36 @@ final class TrackCircuitData {
         return null;
     }
 
-    boolean add(TrackCircuitMarker marker) {
-        if (readFailed || get(marker.anchor(), marker.kind()) != null) return false;
-        Path path = marker.anchor().path();
-        markers.computeIfAbsent(path, ignored -> new HashSet<>()).add(marker);
-        pathsByTrack.computeIfAbsent(path.trackPos(), ignored -> new HashSet<>()).add(path);
-        if (marker.kind() == Kind.RECEIVER) {
-            receivers.add(marker);
-            pending.add(marker);
-        }
-        invalidate(path.trackPos());
-        dirty = true;
-        return true;
-    }
+    private void replaceIndexedMarkers(Path path, Set<TrackCircuitMarker> next) {
+        Set<TrackCircuitMarker> previous = markers.getOrDefault(path, Set.of());
+        if (previous.equals(next)) return;
 
-    void remove(TrackCircuitMarker marker) {
-        Path path = marker.anchor().path();
-        Set<TrackCircuitMarker> entries = markers.get(path);
-        if (entries == null || !entries.remove(marker)) return;
-        if (entries.isEmpty()) {
+        for (TrackCircuitMarker marker : previous) {
+            if (!next.contains(marker)) {
+                receivers.remove(marker);
+                pending.remove(marker);
+            }
+        }
+        if (next.isEmpty()) {
             markers.remove(path);
             Set<Path> paths = pathsByTrack.get(path.trackPos());
             paths.remove(path);
             if (paths.isEmpty()) pathsByTrack.remove(path.trackPos());
+        } else {
+            markers.put(path, Set.copyOf(next));
+            pathsByTrack.computeIfAbsent(path.trackPos(), ignored -> new HashSet<>()).add(path);
+            for (TrackCircuitMarker marker : next) {
+                if (marker.kind() == Kind.RECEIVER && receivers.add(marker)) pending.add(marker);
+            }
         }
-        receivers.remove(marker);
-        pending.remove(marker);
         invalidate(path.trackPos());
-        dirty = true;
     }
 
-    void removeTrack(Vec3i trackPos) {
-        for (TrackCircuitMarker marker : markers(trackPos)) remove(marker);
+    private void publish(TrackRegion region, Path path, Set<TrackCircuitMarker> next) {
+        region.setCircuitMarkers(path, next);
+        if (markers(path).equals(next)) return;
+        replaceIndexedMarkers(path, next);
+        refreshCircuitViews(path.trackPos());
     }
 
     void invalidate(Vec3i trackPos) {
@@ -218,8 +172,9 @@ final class TrackCircuitData {
             iterator.remove();
             search = new TrackCircuitNetwork.Search(currentReceiver, limit);
         }
-        TrackCircuitNetwork.Result result = search.step(access, SEARCH_BUDGET);
-        if (result == null) return;
+        TrackCircuitNetwork.Search active = search;
+        TrackCircuitNetwork.Result result = active.step(access, SEARCH_BUDGET);
+        if (search != active || result == null) return;
 
         Set<TrackCircuitMarker> outputs = new HashSet<>();
         outputs.add(currentReceiver);
@@ -354,26 +309,115 @@ final class TrackCircuitData {
         return state(receiver);
     }
 
-    boolean placeMarker(TrackCircuitMarker marker) {
-        if (!world.isServer) return false;
-        TrackSingleGeometrySegment segment = data.getCircuitSegment(marker.anchor().path());
-        if (segment == null) return false;
+    private static Path tilePath(TileRail tile) {
+        if (tile.info == null) return null;
+        int branch = tile.info.switchBranchIndex;
+        Vec3i parent = branch > 1 ? tile.getParentWithoutDamage() : tile.getPos();
+        return parent == null ? null : new Path(parent, Math.max(0, branch - 1), tile.info.settings.gauge.value());
+    }
+
+    private TileRail loadedOwner(Path path, TrackSingleGeometrySegment segment) {
+        Vec3i position = segment.getAbsPos();
+        if (!world.isBlockLoaded(position)) return null;
+        TileRail tile = world.getBlockEntity(position, TileRail.class);
+        return tile != null && path.equals(tilePath(tile)) ? tile : null;
+    }
+
+    private static boolean fits(TrackCircuitMarker marker, TrackSingleGeometrySegment segment) {
         int index = marker.anchor().sampleIndex();
         int last = segment.pointsCache.size() - 1;
-        if (last < 1 || index > last) return false;
-        if (marker.side() != 0 && (index == 0 && marker.side() < 0 || index == last && marker.side() > 0)) return false;
-        if (!add(marker)) return false;
-        refreshCircuitViews(marker.anchor().trackPos());
+        return last >= 1 && index <= last
+                && !(index == 0 && marker.side() < 0 || index == last && marker.side() > 0);
+    }
+
+    private static Set<TrackCircuitMarker> projectAttachments(Path path, TrackSingleGeometrySegment segment,
+                                                             Set<Attachment> attachments) {
+        Set<TrackCircuitMarker> projected = new HashSet<>();
+        for (Attachment attachment : attachments) {
+            if (attachment.gauge() != path.gauge()) continue;
+            TrackCircuitMarker marker = attachment.at(path.trackPos(), path.pathIndex());
+            if (fits(marker, segment)) projected.add(marker);
+        }
+        return projected;
+    }
+
+    boolean syncAttachments(Path path) {
+        if (!world.isServer) return false;
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
+        if (segment == null) return false;
+        TileRail owner = loadedOwner(path, segment);
+        if (owner == null) return false;
+        publish(data.getRegions().get(vecToRegion(path.trackPos())), path,
+                projectAttachments(path, segment, owner.getCircuitAttachments()));
         return true;
     }
 
-    TrackCircuitMarker removeNearestMarker(Vec3i clickedBlock, Vec3d hit, double radius) {
+    boolean syncAttachments(TileRail tile) {
+        Path path = tilePath(tile);
+        if (path == null) return false;
+        long regionId = vecToRegion(path.trackPos());
+        data.ensureRegionLoaded(regionId);
+        TrackMultiGeometrySegment block = data.getTrackBlockLoaded(path.trackPos());
+        if (block == null) {
+            if (path.pathIndex() != 0) return false;
+            data.setTrackBlock(path.trackPos(), new TrackMultiGeometrySegment(tile, world));
+        }
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
+        if (segment == null) return false;
+        // A switch continuation can have its own tile without owning this path's samples.
+        if (!segment.getAbsPos().equals(tile.getPos())) return true;
+        publish(data.getRegions().get(regionId), path, projectAttachments(path, segment, tile.getCircuitAttachments()));
+        return true;
+    }
+
+    void removeAttachments(TileRail tile) {
+        Path path = tilePath(tile);
+        if (path == null) return;
+        long regionId = vecToRegion(path.trackPos());
+        data.ensureRegionLoaded(regionId);
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
+        if (segment != null && segment.getAbsPos().equals(tile.getPos())) {
+            publish(data.getRegions().get(regionId), path, Set.of());
+        }
+    }
+
+    boolean placeMarker(TrackCircuitMarker marker) {
+        if (!world.isServer) return false;
+        Path path = marker.anchor().path();
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
+        if (segment == null || !fits(marker, segment)) return false;
+        TileRail owner = loadedOwner(path, segment);
+        if (owner == null) return false;
+
+        Set<Attachment> attachments = new HashSet<>(owner.getCircuitAttachments());
+        for (Attachment attachment : attachments) {
+            if (attachment.gauge() == path.gauge() && attachment.sampleIndex() == marker.anchor().sampleIndex()
+                    && attachment.kind() == marker.kind()) return false;
+        }
+        attachments.add(marker.attachment());
+        commitAttachments(owner, path, segment, attachments);
+        return true;
+    }
+
+    private void commitAttachments(TileRail owner, Path path, TrackSingleGeometrySegment segment, Set<Attachment> attachments) {
+        TrackRegion region = data.getRegions().get(vecToRegion(path.trackPos()));
+        Set<TrackCircuitMarker> projected = projectAttachments(path, segment, attachments);
+        owner.setCircuitAttachments(attachments);
+        publish(region, path, projected);
+    }
+
+    CircuitMarkerRemoval removeNearestMarker(Vec3i clickedBlock, Vec3d hit, double radius) {
         if (!world.isServer) return null;
         Vec3d target = new Vec3d(clickedBlock).add(hit);
         Set<Vec3i> parents = TrackSnapUtil.getTrackParentsNear(data, clickedBlock, (int) Math.ceil(radius));
         TrackCircuitMarker nearest = null;
         double best = radius * radius;
         for (Vec3i pos : parents) {
+            TrackMultiGeometrySegment block = data.getTrackBlockLoaded(pos);
+            if (block == null) continue;
+            for (Map<Gauge, TrackSingleGeometrySegment> branch : block.paths) {
+                for (TrackSingleGeometrySegment segment : branch.values()) syncAttachments(pathOf(segment));
+            }
             for (TrackCircuitMarker marker : markers(pos)) {
                 Vec3d position = data.getCircuitSamplePosition(marker.anchor());
                 if (position == null) continue;
@@ -384,11 +428,16 @@ final class TrackCircuitData {
                 }
             }
         }
-        if (nearest != null) {
-            remove(nearest);
-            refreshCircuitViews(nearest.anchor().trackPos());
-        }
-        return nearest;
+        if (nearest == null) return null;
+        Path path = nearest.anchor().path();
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
+        TileRail owner = segment == null ? null : loadedOwner(path, segment);
+        if (owner == null) return new CircuitMarkerRemoval(nearest, false);
+
+        Set<Attachment> attachments = new HashSet<>(owner.getCircuitAttachments());
+        if (!attachments.remove(nearest.attachment())) return new CircuitMarkerRemoval(nearest, false);
+        commitAttachments(owner, path, segment, attachments);
+        return new CircuitMarkerRemoval(nearest, true);
     }
 
     static int compareCircuitMarkers(TrackCircuitMarker first, TrackCircuitMarker second) {
@@ -403,37 +452,40 @@ final class TrackCircuitData {
         return cmp == 0 ? first.kind().compareTo(second.kind()) : cmp;
     }
 
-    Map<TrackCircuitMarker, Vec3d> beforeTrackChange(Vec3i pos, TrackMultiGeometrySegment old, TrackMultiGeometrySegment replacement) {
+    void beforeTrackChange(Vec3i pos, TrackMultiGeometrySegment old) {
         overlay.invalidateGeometry();
         invalidateTrack(pos, old);
-        if (old == null || old == replacement) return Map.of();
-
-        Map<TrackCircuitMarker, Vec3d> previousSamples = new HashMap<>();
-        for (TrackCircuitMarker marker : markers(pos)) {
-            previousSamples.put(marker, data.getCircuitSamplePosition(marker.anchor()));
-        }
-        return previousSamples;
     }
 
-    void afterTrackChange(Vec3i pos, TrackMultiGeometrySegment block, Map<TrackCircuitMarker, Vec3d> previousSamples) {
-        for (Map<Gauge, TrackSingleGeometrySegment> branch : block.paths) {
-            for (TrackSingleGeometrySegment segment : branch.values()) {
-                for (long region : circuitPathRegions.getOrDefault(pathOf(segment), Set.of())) invalidateRegion(region);
+    void afterTrackChange(TrackRegion region, Vec3i pos, TrackMultiGeometrySegment old, TrackMultiGeometrySegment block) {
+        Set<Path> previousPaths = Set.copyOf(pathsByTrack.getOrDefault(pos, Set.of()));
+        for (Path path : previousPaths) {
+            TrackSingleGeometrySegment previous = findSegment(old, path);
+            TrackSingleGeometrySegment current = findSegment(block, path);
+            if (current == null || previous != null && !current.getAbsPos().equals(previous.getAbsPos())) {
+                publish(region, path, Set.of());
             }
         }
-        for (Map.Entry<TrackCircuitMarker, Vec3d> entry : previousSamples.entrySet()) {
-            TrackCircuitMarker marker = entry.getKey();
-            Vec3d previous = entry.getValue();
-            Vec3d current = data.getCircuitSamplePosition(marker.anchor());
-            if (previous == null || current == null || previous.distanceToSquared(current) > 1e-8) remove(marker);
+        for (Map<Gauge, TrackSingleGeometrySegment> branch : block.paths) {
+            for (TrackSingleGeometrySegment segment : branch.values()) {
+                Path path = pathOf(segment);
+                for (long dependency : circuitPathRegions.getOrDefault(path, Set.of())) invalidateRegion(dependency);
+                if (old == block || syncAttachments(path)) continue;
+                if (!markers(path).isEmpty()) {
+                    Set<TrackCircuitMarker> valid = new HashSet<>(markers(path));
+                    valid.removeIf(marker -> !fits(marker, segment));
+                    publish(region, path, valid);
+                }
+            }
         }
         for (Vec3i neighbor : block.getConnectedMultiPositions()) invalidate(neighbor);
         refreshCircuitViews(pos);
     }
 
-    void trackRemoved(Vec3i pos, TrackMultiGeometrySegment old) {
+    void trackRemoved(TrackRegion region, Vec3i pos, TrackMultiGeometrySegment old) {
         overlay.invalidateGeometry();
-        removeTrack(pos);
+        region.removeCircuitMarkers(pos);
+        for (Path path : Set.copyOf(pathsByTrack.getOrDefault(pos, Set.of()))) replaceIndexedMarkers(path, Set.of());
         refreshCircuitViews(pos);
         invalidateTrack(pos, old);
     }
@@ -453,6 +505,14 @@ final class TrackCircuitData {
 
     void regionLoaded() {
         circuitOccupancyDirty = true;
+    }
+
+    static TrackSingleGeometrySegment findSegment(TrackMultiGeometrySegment block, Path path) {
+        if (block == null || path.pathIndex() >= block.paths.size()) return null;
+        for (TrackSingleGeometrySegment segment : block.paths.get(path.pathIndex()).values()) {
+            if (segment.gauge.value() == path.gauge()) return segment;
+        }
+        return null;
     }
 
     private static Path pathOf(TrackSingleGeometrySegment segment) {
