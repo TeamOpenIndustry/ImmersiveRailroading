@@ -1,8 +1,6 @@
 package cam72cam.immersiverailroading.model.part;
 
-import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.EntityMoveableRollingStock;
-import cam72cam.immersiverailroading.entity.EntityRollingStock;
 import cam72cam.immersiverailroading.font.FontManager;
 import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.TextFieldConfig;
@@ -63,6 +61,7 @@ public class TextField<ENTITY extends EntityMoveableRollingStock> {
         VBO vbo = model.get(stock.getUUID());
         long revision = stock.getTextFieldRevision(name);
         if (vbo == null || renderedRevisions.getOrDefault(stock.getUUID(), -1L) != revision) {
+            if (vbo != null) vbo.free();
             vbo = builder.build(content);
             model.put(stock.getUUID(), vbo);
             renderedRevisions.put(stock.getUUID(), revision);
@@ -73,4 +72,8 @@ public class TextField<ENTITY extends EntityMoveableRollingStock> {
         }
     }
 
+
+    public void removed(ENTITY stock) {
+        model.remove(stock.getUUID()).free();
+    }
 }

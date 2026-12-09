@@ -307,6 +307,7 @@ public class StockModel<ENTITY extends EntityMoveableRollingStock, DEFINITION ex
         sway.removed(stock);
 
         customSounds.forEach(s -> s.removed(stock));
+        textFields.forEach(t -> t.removed(stock));
     }
 
     private int lod_level = LOD_LARGE;
