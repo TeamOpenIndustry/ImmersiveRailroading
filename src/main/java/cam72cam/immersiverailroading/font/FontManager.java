@@ -123,7 +123,7 @@ public class FontManager {
         }
         graphics2D.dispose();
 
-        if (Config.DebugTextureSheets || true) {
+        if (Config.DebugTextureSheets) {
             File cacheFile = ModCore.cacheFile(new Identifier(ImmersiveRailroading.MODID + "debug", "fonts_texture_atlas.png"));
             ImmersiveRailroading.info("Writing font texture atlas to: " + cacheFile);
             try {
