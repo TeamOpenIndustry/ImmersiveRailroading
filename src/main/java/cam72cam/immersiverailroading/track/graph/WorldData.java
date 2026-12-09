@@ -4,8 +4,7 @@ import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.SwitchState;
-import cam72cam.immersiverailroading.net.offline.TrackRegionDeltaPacket;
-import cam72cam.immersiverailroading.net.offline.TrackRegionPacket;
+import cam72cam.immersiverailroading.net.offline.TrackRegionDeltaPacket.DeltaOp;
 import cam72cam.immersiverailroading.net.offline.VehicleSyncPacket;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.mod.entity.Player;
@@ -15,7 +14,6 @@ import cam72cam.mod.world.World;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.*;
 
 import static cam72cam.immersiverailroading.track.graph.TrackRegionUtil.vecToRegion;
@@ -45,13 +43,7 @@ public class WorldData {
     private final Map<Long, Integer> regionCooldown = new HashMap<>();
     private int regionRefreshCounter = 0;
 
-    // region delta sync
-    private final Map<Long, Map<Vec3i, DeltaOp>> pendingDeltas = new HashMap<>();
-    private final Set<Long> pendingFullSync = new HashSet<>();
-
-    // player subscribe
-    private final Map<Player, Set<Long>> playerRegionMap = new HashMap<>();
-    private final Map<Player, Map<Long, Long>> playerMapViewRegions = new HashMap<>();
+    private final TrackRegionSync regionSync;
 
     // trains
     private final Map<UUID, VehicleRef> vehicleRefs = new HashMap<>();
@@ -60,46 +52,6 @@ public class WorldData {
     public static final double CIRCUIT_MARKER_VIEW_RADIUS = TrackCircuitOverlay.VIEW_RADIUS;
     private final TrackCircuitOverlay circuitOverlay = new TrackCircuitOverlay();
     private final TrackCircuitData trackCircuits;
-
-    // internal class
-    public static class DeltaOp {
-        public enum Kind { PUT, REMOVE, SWITCH_STATE }
-
-        public final Kind kind;
-        public final Vec3i regionBlockPos;
-
-        public final TrackMultiGeometrySegment block;
-
-        public final SwitchState switchState;
-        public final boolean offline;
-        public final long currentTime;
-
-        private DeltaOp(Kind kind, Vec3i pos,
-                        TrackMultiGeometrySegment block,
-                        SwitchState switchState, boolean offline, long currentTime) {
-            this.kind = kind;
-            this.regionBlockPos = pos;
-            this.block = block;
-            this.switchState = switchState;
-            this.offline = offline;
-            this.currentTime = currentTime;
-        }
-
-        public static DeltaOp put(Vec3i regionBlockPos, TrackMultiGeometrySegment block) {
-            return new DeltaOp(Kind.PUT, regionBlockPos, block, null, false, 0);
-        }
-
-        public static DeltaOp remove(Vec3i regionBlockPos) {
-            return new DeltaOp(Kind.REMOVE, regionBlockPos, null, null, false, 0);
-        }
-
-        public static DeltaOp switchState(Vec3i regionBlockPos,
-                                          SwitchState switchState,
-                                          boolean offline,
-                                          long currentTime) {
-            return new DeltaOp(Kind.SWITCH_STATE, regionBlockPos, null, switchState, offline, currentTime);
-        }
-    }
 
     public static class VehicleRef {
         public final Vec3d pos;
@@ -158,6 +110,7 @@ public class WorldData {
         this.world = world;
         this.directory = worldDirectory;
         this.regions = new HashMap<>();
+        this.regionSync = new TrackRegionSync(this, world);
         this.trackCircuits = new TrackCircuitData(this, world, worldDirectory, circuitOverlay);
 
         if (worldDirectory != null && worldDirectory.exists()) {
@@ -253,70 +206,6 @@ public class WorldData {
         }
     }
 
-    // delta operation packet serialize/deserialize
-    public static byte[] serializeDeltaOps(List<DeltaOp> ops) {
-        int size = Integer.BYTES;
-        for (DeltaOp op : ops) {
-            size += Byte.BYTES + 3 * Integer.BYTES;
-            switch (op.kind) {
-                case PUT:          size += op.block.sizeBytes(); break;
-                case SWITCH_STATE: size += Integer.BYTES + Byte.BYTES + Long.BYTES; break;
-                case REMOVE:       break;
-            }
-        }
-        ByteBuffer buf = ByteBuffer.allocate(size);
-        buf.putInt(ops.size());
-        for (DeltaOp op : ops) {
-            buf.put((byte) op.kind.ordinal());
-            buf.putInt(op.regionBlockPos.x);
-            buf.putInt(op.regionBlockPos.y);
-            buf.putInt(op.regionBlockPos.z);
-            switch (op.kind) {
-                case PUT:
-                    op.block.write(buf);
-                    break;
-                case SWITCH_STATE:
-                    buf.putInt(op.switchState.ordinal());
-                    buf.put((byte) (op.offline ? 1 : 0));
-                    buf.putLong(op.currentTime);
-                    break;
-                case REMOVE:
-                    break;
-            }
-        }
-        return buf.array();
-    }
-
-    public static List<DeltaOp> deserializeDeltaOps(byte[] raw, World world, long regionId) {
-        ByteBuffer buf = ByteBuffer.wrap(raw);
-        int count = buf.getInt();
-        List<DeltaOp> ops = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            DeltaOp.Kind kind = DeltaOp.Kind.values()[buf.get() & 0xFF];
-            Vec3i pos = new Vec3i(buf.getInt(), buf.getInt(), buf.getInt());
-            switch (kind) {
-                case PUT: {
-                    TrackMultiGeometrySegment block =
-                            new TrackMultiGeometrySegment(buf, world, regionId, pos);
-                    ops.add(DeltaOp.put(pos, block));
-                    break;
-                }
-                case SWITCH_STATE: {
-                    SwitchState state = SwitchState.values()[buf.getInt()];
-                    boolean offline = buf.get() != 0;
-                    long currentTime = buf.getLong();
-                    ops.add(DeltaOp.switchState(pos, state, offline, currentTime));
-                    break;
-                }
-                case REMOVE: {
-                    ops.add(DeltaOp.remove(pos));
-                    break;
-                }
-            }
-        }
-        return ops;
-    }
-
     // region getter
     public Map<Long, TrackRegion> getRegions() {
         return regions;
@@ -400,7 +289,7 @@ public class WorldData {
 
         if (world.isServer) {
             trackCircuits.afterTrackChange(pos, block, previousSamples);
-            queueDelta(regionId, DeltaOp.put(TrackRegionUtil.toRegionBlockPos(pos), block));
+            regionSync.queueDelta(regionId, DeltaOp.put(TrackRegionUtil.toRegionBlockPos(pos), block));
         }
     }
 
@@ -431,7 +320,7 @@ public class WorldData {
         removeTopologyFor(regionId, TrackRegionUtil.toRegionBlockPos(pos));
 
         if (world.isServer) {
-            queueDelta(regionId, DeltaOp.remove(TrackRegionUtil.toRegionBlockPos(pos)));
+            regionSync.queueDelta(regionId, DeltaOp.remove(TrackRegionUtil.toRegionBlockPos(pos)));
         }
         return true;
     }
@@ -449,7 +338,7 @@ public class WorldData {
         }
 
         if (world.isServer) {
-            queueDelta(regionId, DeltaOp.switchState(TrackRegionUtil.toRegionBlockPos(pos), switchState, offline, currentTime));
+            regionSync.queueDelta(regionId, DeltaOp.switchState(TrackRegionUtil.toRegionBlockPos(pos), switchState, offline, currentTime));
         }
     }
 
@@ -669,10 +558,7 @@ public class WorldData {
                 if (world != null && world.isServer) trackCircuits.refreshCircuitViews(parentAbs);
             }
 
-            for (Map.Entry<Vec3i, TrackMultiGeometrySegment> e : region.trackBlocks.entrySet()) {
-                buildTopologyFor(e.getValue());
-            }
-
+            buildTopologyForRegion(region);
             researchCrossRegionNeighbors(region);
             trackCircuits.regionLoaded();
         } catch (IOException e) {
@@ -684,19 +570,8 @@ public class WorldData {
         TrackRegion region = regions.get(r);
         if (region == null) return;
 
-        clearTopologyInRegion(r);
-
-        for (Map.Entry<Vec3i, TrackMultiGeometrySegment> e : region.trackBlocks.entrySet()) {
-            Vec3i parentAbs = region.toBlockPos(e.getKey());
-            removeTrackBlockFromParents(parentAbs, e.getValue());
-        }
-
-        synchronized (pendingDeltas) {
-            pendingDeltas.remove(r);
-        }
-        synchronized (pendingFullSync) {
-            pendingFullSync.remove(r);
-        }
+        clearRegionIndexes(region);
+        regionSync.discardPending(r);
 
         if (region.needsWriteToDisk() && directory != null) {
             try {
@@ -724,21 +599,26 @@ public class WorldData {
         regions.remove(r);
     }
 
+    private void clearRegionIndexes(TrackRegion region) {
+        clearTopologyInRegion(region.regionPos);
+        for (Map.Entry<Vec3i, TrackMultiGeometrySegment> entry : region.trackBlocks.entrySet()) {
+            removeTrackBlockFromParents(region.toBlockPos(entry.getKey()), entry.getValue());
+        }
+    }
+
     public void clientUnloadRegion(long id) {
         synchronized (regions) {
-            if (!regions.containsKey(id)) return;
-            clearTopologyInRegion(id);
-            trackBlockParentsByRegion.remove(id);
+            TrackRegion region = regions.get(id);
+            if (region == null) return;
+            clearRegionIndexes(region);
             regions.remove(id);
         }
     }
 
     public void clientLoadRegion(long id, TrackRegion region) {
         synchronized (regions) {
-            if (regions.containsKey(id)) {
-                clearTopologyInRegion(id);
-                trackBlockParentsByRegion.remove(id);
-            }
+            TrackRegion previous = regions.get(id);
+            if (previous != null) clearRegionIndexes(previous);
             regions.put(id, region);
         }
 
@@ -746,16 +626,13 @@ public class WorldData {
             addTrackBlockToParents(region.toBlockPos(e.getKey()), e.getValue());
         }
 
-        if(!Config.ConfigRegion.clientBuildTopo) return;
+        if (!Config.ConfigRegion.clientBuildTopo) return;
 
-        for (Map.Entry<Vec3i, TrackMultiGeometrySegment> e : region.trackBlocks.entrySet()) {
-            buildTopologyFor(e.getValue());
-        }
-
+        buildTopologyForRegion(region);
         researchCrossRegionNeighbors(region);
     }
 
-    // server tick（subscribe / delta sending / region life refresh）
+    // server tick
     private void tick() {
         if (!world.isServer) {
             return;
@@ -763,114 +640,15 @@ public class WorldData {
 
         List<Player> players = world.getEntities(Player.class);
 
-        List<Player> removedPlayers = new ArrayList<>(playerRegionMap.keySet());
-        removedPlayers.removeAll(players);
-        for (Player removedPlayer : removedPlayers) {
-            playerRegionMap.remove(removedPlayer);
-            playerMapViewRegions.remove(removedPlayer);
-        }
-
-        for (Player player : players) {
-            Set<Long> sentRegions = playerRegionMap.computeIfAbsent(player, p -> new HashSet<>());
-            Set<Long> trackingRegions = new HashSet<>();
-            int radius = 16;
-            for (int x = -radius; x <= radius; x++) {
-                for (int z = -radius; z <= radius; z++) {
-                    trackingRegions.add(vecToRegion(new Vec3i(player.getPosition()).add(x * 16, 0, z * 16)));
-                }
-            }
-
-            Map<Long, Long> mapView = activeMapView(player);
-            if (mapView != null) {
-                trackingRegions.addAll(mapView.keySet());
-            }
-
-            Set<Long> leftRegions = new HashSet<>(sentRegions);
-            leftRegions.removeAll(trackingRegions);
-            for (Long leftRegion : leftRegions) {
-                sentRegions.remove(leftRegion);
-                new TrackRegionPacket(world, leftRegion, null).sendToPlayer(player);
-            }
-
-            for (Long trackingRegion : trackingRegions) {
-                TrackRegion region = regions.get(trackingRegion);
-
-                if (region == null && mapView != null && mapView.containsKey(trackingRegion)) {
-                    ensureRegionLoaded(trackingRegion);
-                    region = regions.get(trackingRegion);
-                }
-
-                if (region == null) {
-                    if (sentRegions.contains(trackingRegion)) {
-                        sentRegions.remove(trackingRegion);
-                        new TrackRegionPacket(world, trackingRegion, null).sendToPlayer(player);
-                    }
-                    continue;
-                }
-
-                if (!sentRegions.contains(trackingRegion)) {
-                    sentRegions.add(trackingRegion);
-                    new TrackRegionPacket(world, trackingRegion, region).sendToPlayer(player);
-                }
-            }
-        }
+        regionSync.updateSubscriptions(players);
 
         trackCircuits.tick();
         circuitOverlay.syncCircuitViews(this, world, players, trackCircuits);
-        flushDeltas();
-        flushFullSyncRequests();
+        regionSync.flushUpdates();
 
         if (++regionRefreshCounter >= Config.ConfigRegion.refreshIntervalTicks) {
             regionRefreshCounter = 0;
             refreshRegions();
-        }
-    }
-
-    private void flushDeltas() {
-        Map<Long, Map<Vec3i, DeltaOp>> snapshot;
-        synchronized (pendingDeltas) {
-            if (pendingDeltas.isEmpty()) {
-                return;
-            }
-            snapshot = new HashMap<>(pendingDeltas);
-            pendingDeltas.clear();
-        }
-
-        for (Map.Entry<Long, Map<Vec3i, DeltaOp>> entry : snapshot.entrySet()) {
-            long regionId = entry.getKey();
-            Map<Vec3i, DeltaOp> ops = entry.getValue();
-            if (ops.isEmpty()) continue;
-
-            if (!regions.containsKey(regionId)) continue;
-
-            List<DeltaOp> opList = new ArrayList<>(ops.values());
-
-            for (Map.Entry<Player, Set<Long>> e : playerRegionMap.entrySet()) {
-                if (e.getValue().contains(regionId)) {
-                    new TrackRegionDeltaPacket(world, regionId, opList).sendToPlayer(e.getKey());
-                }
-            }
-        }
-    }
-
-    private void flushFullSyncRequests() {
-        Set<Long> copy;
-        synchronized (pendingFullSync) {
-            if (pendingFullSync.isEmpty()) {
-                return;
-            }
-            copy = new HashSet<>(pendingFullSync);
-            pendingFullSync.clear();
-        }
-
-        for (Long fullSyncId : copy) {
-            TrackRegion region = regions.get(fullSyncId);
-            if (region == null) continue;
-            for (Map.Entry<Player, Set<Long>> e : playerRegionMap.entrySet()) {
-                if (e.getValue().contains(fullSyncId)) {
-                    new TrackRegionPacket(world, fullSyncId, region).sendToPlayer(e.getKey());
-                }
-            }
         }
     }
 
@@ -902,10 +680,7 @@ public class WorldData {
         for (Player player : world.getEntities(Player.class)) {
             required.addAll(TrackRegionUtil.regionsInRadius(player.getPosition(), Config.ConfigRegion.playerRadius));
 
-            Map<Long, Long> mapView = activeMapView(player);
-            if (mapView != null) {
-                required.addAll(mapView.keySet());
-            }
+            required.addAll(regionSync.activeMapRegions(player));
         }
 
         for (VehicleRef ref : vehicleRefs.values()) {
@@ -1421,48 +1196,18 @@ public class WorldData {
         researchBlocks(nearbyBlocks);
     }
 
-    // delta sync queue
     public void requestFullSync(long regionId) {
-        synchronized (pendingFullSync) {
-            pendingFullSync.add(regionId);
-        }
-    }
-
-    private void queueDelta(long regionId, DeltaOp op) {
-        synchronized (pendingDeltas) {
-            pendingDeltas.computeIfAbsent(regionId, k -> new HashMap<>())
-                    .put(op.regionBlockPos, op);
-        }
-    }
-
-    // vehicle / map subscribe
-    public void updateVehicleRefs(Map<UUID, VehicleRef> refs) {
-        vehicleRefs.clear();
-        vehicleRefs.putAll(refs);
+        regionSync.requestFullSync(regionId);
     }
 
     public void handleClientMapRequest(Player player, List<Long> requestRegions) {
-        if (!world.isServer) return;
-
-        if (requestRegions == null || requestRegions.isEmpty()) {
-            playerMapViewRegions.remove(player);
-            return;
-        }
-
-        long currentTick = world.getTicks();
-        Map<Long, Long> viewRegions = playerMapViewRegions.computeIfAbsent(player, p -> new HashMap<>());
-        for (Long id : requestRegions) {
-            viewRegions.put(id, currentTick + Config.ConfigRegion.unloadDelayTicks);
-        }
-        viewRegions.entrySet().removeIf(e -> e.getValue() < currentTick);
+        if (world.isServer) regionSync.updateMapView(player, requestRegions);
     }
 
-    private Map<Long, Long> activeMapView(Player player) {
-        long currentTick = world.getTicks();
-        Map<Long, Long> mapView = playerMapViewRegions.get(player);
-        if (mapView == null) return null;
-        mapView.entrySet().removeIf(e -> e.getValue() < currentTick);
-        return mapView.isEmpty() ? null : mapView;
+    // vehicle / map sync
+    public void updateVehicleRefs(Map<UUID, VehicleRef> refs) {
+        vehicleRefs.clear();
+        vehicleRefs.putAll(refs);
     }
 
     public void updateClientVehicles(List<MapVehicle> vehicles) {
