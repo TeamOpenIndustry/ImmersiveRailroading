@@ -455,3 +455,22 @@ immersiverailroading:entity.freight.waycar=Waycar
 immersiverailroading:entity.tank.kamx_t=Kamx T
 immersiverailroading:entity.tank.slag_car_1=Slag Car 1
 immersiverailroading:entity.tank.tank_us2=Tank US 2
+
+item.immersiverailroading:item_track_circuit_receiver.name=Track Circuit Receiver
+item.immersiverailroading:item_track_circuit_transmitter.name=Track Circuit Transmitter
+item.immersiverailroading:item_track_circuit_insulator.name=Track Circuit Insulator
+
+chat.immersiverailroading:track_circuit.no_sample=No nearby track sample
+chat.immersiverailroading:track_circuit.already_placed=This track sample already has that marker
+chat.immersiverailroading:track_circuit.unavailable=This marker could not be placed
+chat.immersiverailroading:track_circuit.placed=Placed track circuit marker
+chat.immersiverailroading:track_circuit.removed=Removed track circuit marker
+chat.immersiverailroading:track_circuit.status.clear=Track circuit clear
+chat.immersiverailroading:track_circuit.status.occupied=Track circuit occupied
+chat.immersiverailroading:track_circuit.status.unknown=Track circuit state unknown
+chat.immersiverailroading:track_circuit.diagnostic.no_transmitter=Track circuit has no connected transmitter
+chat.immersiverailroading:track_circuit.diagnostic.multiple_transmitters=Track circuit has multiple connected transmitters
+chat.immersiverailroading:track_circuit.diagnostic.distance_limit=Track circuit exceeds its range
+chat.immersiverailroading:track_circuit.diagnostic.missing_geometry=Track circuit geometry is unavailable
+chat.immersiverailroading:track_circuit.diagnostic.invalid_marker=Track circuit has an invalid marker
+chat.immersiverailroading:track_circuit.diagnostic.ambiguous_gap=Insulator is on an ambiguous junction

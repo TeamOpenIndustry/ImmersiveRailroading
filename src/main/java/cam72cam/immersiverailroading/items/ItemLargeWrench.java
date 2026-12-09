@@ -47,11 +47,17 @@ public class ItemLargeWrench extends CustomItem {
 	@Override
 	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
 		if (BlockUtil.isIRRail(world, pos)) {
+			boolean removeCircuitMarker = player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK);
+			if (world.isServer && removeCircuitMarker && ItemTrackCircuitMarker.removeMarker(player, world, pos, hit)) {
+				return ClickResult.ACCEPTED;
+			}
 			TileRailBase te = world.getBlockEntity(pos, TileRailBase.class);
 			if (te != null) {
 				Augment augment = te.getAugment();
 				if (augment != null) {
-					te.setAugment(null);
+					if (world.isServer || !removeCircuitMarker) {
+						te.setAugment(null);
+					}
 
 					if(world.isServer && player.hasPermission(Permissions.AUGMENT_TRACK)) {
 						ItemStack stack = new ItemStack(IRItems.ITEM_AUGMENT, 1);

@@ -446,3 +446,22 @@ immersiverailroading:entity.freight.waycar=守车
 immersiverailroading:entity.tank.kamx_t=Kamx T
 immersiverailroading:entity.tank.slag_car_1=Slag Car 1
 immersiverailroading:entity.tank.tank_us2=Tank US 2
+
+item.immersiverailroading:item_track_circuit_receiver.name=轨道电路接收器
+item.immersiverailroading:item_track_circuit_transmitter.name=轨道电路发射器
+item.immersiverailroading:item_track_circuit_insulator.name=轨道电路绝缘节
+
+chat.immersiverailroading:track_circuit.no_sample=附近没有轨道采样点
+chat.immersiverailroading:track_circuit.already_placed=该采样点已安装此类设备
+chat.immersiverailroading:track_circuit.unavailable=无法在此处安装该设备
+chat.immersiverailroading:track_circuit.placed=已安装轨道电路设备
+chat.immersiverailroading:track_circuit.removed=已拆除轨道电路设备
+chat.immersiverailroading:track_circuit.status.clear=轨道电路空闲
+chat.immersiverailroading:track_circuit.status.occupied=轨道电路占用
+chat.immersiverailroading:track_circuit.status.unknown=轨道电路状态未知
+chat.immersiverailroading:track_circuit.diagnostic.no_transmitter=轨道电路没有连通的发射器
+chat.immersiverailroading:track_circuit.diagnostic.multiple_transmitters=轨道电路连通了多个发射器
+chat.immersiverailroading:track_circuit.diagnostic.distance_limit=轨道电路超过最大距离
+chat.immersiverailroading:track_circuit.diagnostic.missing_geometry=轨道电路的轨道数据不可用
+chat.immersiverailroading:track_circuit.diagnostic.invalid_marker=轨道电路存在无效标记
+chat.immersiverailroading:track_circuit.diagnostic.ambiguous_gap=无法确定绝缘节处的支线接在哪一侧

@@ -114,6 +114,8 @@ public class ImmersiveRailroading extends ModCore.Mod {
 				Packet.register(RemoteControlClientPacket::new, PacketDirection.ClientToServer);
 				Packet.register(RemoteControlActivePacket::new, PacketDirection.ClientToServer);
 				Packet.register(TrackRegionPacket::new, PacketDirection.ServerToClient);
+				Packet.register(TrackCircuitMarkersPacket::new, PacketDirection.ServerToClient);
+				Packet.register(TrackCircuitOccupancyPacket::new, PacketDirection.ServerToClient);
 				Packet.register(TrackRegionDeltaPacket::new, PacketDirection.ServerToClient);
 				Packet.register(TrackRegionRequestPacket::new, PacketDirection.ClientToServer);
 				Packet.register(VehicleRequestPacket::new, PacketDirection.ClientToServer);
@@ -215,6 +217,9 @@ public class ImmersiveRailroading extends ModCore.Mod {
 				ItemRender.register(IRItems.ITEM_PAINT_BRUSH, ObjItemRender.getModelFor(new Identifier(MODID, "models/item/paint_brush.obj"), new Vec3d(0.5, 0.25, 0.5), 3));
 				ItemRender.register(IRItems.ITEM_RADIO_CONTROL_CARD, new Identifier(MODID, "items/radio_card"));
 				ItemRender.register(IRItems.ITEM_MANUAL, new Identifier(MODID, "items/engineerslexicon"));
+				ItemRender.register(IRItems.ITEM_TRACK_CIRCUIT_RECEIVER, new Identifier("minecraft", "items/comparator"));
+				ItemRender.register(IRItems.ITEM_TRACK_CIRCUIT_TRANSMITTER, new Identifier("minecraft", "items/repeater"));
+				ItemRender.register(IRItems.ITEM_TRACK_CIRCUIT_INSULATOR, new Identifier("minecraft", "items/quartz"));
 				ItemRender.register(IRItems.ITEM_TRACK_EXCHANGER, new TrackExchangerModel());
 				ItemRender.register(IRItems.ITEM_WIRELESS_REMOTECONTROL, ObjItemRender.getModelFor(new Identifier(MODID, "models/item/wireless_remotecontrol/wireless_remotecontrol.obj"), new Vec3d(0.5, 0.5, 0.5), 1));
 
@@ -275,6 +280,7 @@ public class ImmersiveRailroading extends ModCore.Mod {
 			case SETUP:
 				GlobalRender.registerItemMouseover(IRItems.ITEM_TRACK_BLUEPRINT, TrackBlueprintItemModel::renderMouseover);
 				GlobalRender.registerItemMouseover(IRItems.ITEM_MANUAL, MBBlueprintRender::renderMouseover);
+				GlobalRender.registerRender(VolumetricCurveRenderer::renderCircuitMarkers);
 				GlobalRender.registerRender((state, pt) -> {
 					if(MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY).is(IRItems.ITEM_GOLDEN_SPIKE) ||
 							MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY).is(IRItems.ITEM_LARGE_WRENCH) ||

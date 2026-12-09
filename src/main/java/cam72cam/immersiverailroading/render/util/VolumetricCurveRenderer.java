@@ -1,12 +1,18 @@
 package cam72cam.immersiverailroading.render.util;
 
 import cam72cam.immersiverailroading.ConfigGraphics;
+import cam72cam.immersiverailroading.IRItems;
+import cam72cam.immersiverailroading.items.ItemTrackCircuitMarker;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.track.BuilderCubicCurve;
 import cam72cam.immersiverailroading.track.CubicCurve;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.graph.*;
+import cam72cam.immersiverailroading.util.BlockUtil;
+import cam72cam.immersiverailroading.util.TrackSnapUtil;
 import cam72cam.mod.MinecraftClient;
+import cam72cam.mod.entity.Player;
+import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Matrix3;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
@@ -99,6 +105,130 @@ public class VolumetricCurveRenderer {
         }
 
         lines.draw(state.clone().translate(origin.x, origin.y, origin.z).blend(BLEND_ALPHA));
+    }
+
+    public static void renderCircuitMarkers(RenderState state, float partialTicks) {
+        Player player = MinecraftClient.getPlayer();
+        if (player == null) return;
+
+        ItemStack primary = player.getHeldItem(Player.Hand.PRIMARY);
+        ItemStack secondary = player.getHeldItem(Player.Hand.SECONDARY);
+        TrackCircuitMarker.Kind aimKind = heldCircuitMarker(primary);
+        if (aimKind == null && !primary.is(IRItems.ITEM_LARGE_WRENCH)) {
+            aimKind = heldCircuitMarker(secondary);
+        }
+        if (aimKind == null && !primary.is(IRItems.ITEM_LARGE_WRENCH) && !secondary.is(IRItems.ITEM_LARGE_WRENCH)) return;
+
+        WorldData data = WorldData.get(player.getWorld());
+        if (data == null) return;
+
+        Vec3d playerPosition = player.getPosition();
+        Vec3i origin = new Vec3i(playerPosition);
+        var installed = data.getVisibleCircuitMarkers(playerPosition, WorldData.CIRCUIT_MARKER_VIEW_RADIUS);
+        var occupied = data.getVisibleOccupiedCircuitLines();
+        WorldData.CircuitMarkerView preview = aimKind == null ? null : getCircuitMarkerPreview(player, data, aimKind);
+        if (installed.isEmpty() && occupied.isEmpty() && preview == null) return;
+
+        LineBatch lines = new LineBatch();
+        for (WorldData.CircuitLine line : occupied) {
+            appendOccupiedCircuitLine(lines, line, origin);
+        }
+        for (WorldData.CircuitMarkerView view : installed) {
+            appendCircuitMarker(lines, view, origin, false);
+            if (preview != null && view.marker().kind() == preview.marker().kind()
+                    && view.marker().anchor().equals(preview.marker().anchor())) {
+                preview = null;
+            }
+        }
+        if (preview != null) {
+            appendCircuitMarker(lines, preview, origin, true);
+        }
+
+        lines.draw(state.clone().translate(origin.x, origin.y, origin.z).blend(BLEND_ALPHA));
+    }
+
+    private static void appendOccupiedCircuitLine(LineBatch lines, WorldData.CircuitLine line, Vec3i origin) {
+        Vec3d start = line.start().subtract(origin).add(0, 0.07, 0);
+        Vec3d end = line.end().subtract(origin).add(0, 0.07, 0);
+        appendLine(lines, start, end, Color.RED);
+
+        Vec3d side = new Vec3d(start.z - end.z, 0, end.x - start.x).normalize().scale(0.10);
+        if (side.lengthSquared() > 0) {
+            appendLine(lines, start.add(side), end.add(side), Color.RED);
+            appendLine(lines, start.subtract(side), end.subtract(side), Color.RED);
+        }
+    }
+
+    private static TrackCircuitMarker.Kind heldCircuitMarker(ItemStack stack) {
+        if (stack.is(IRItems.ITEM_TRACK_CIRCUIT_RECEIVER)) return TrackCircuitMarker.Kind.RECEIVER;
+        if (stack.is(IRItems.ITEM_TRACK_CIRCUIT_TRANSMITTER)) return TrackCircuitMarker.Kind.TRANSMITTER;
+        if (stack.is(IRItems.ITEM_TRACK_CIRCUIT_INSULATOR)) return TrackCircuitMarker.Kind.INSULATOR;
+        return null;
+    }
+
+    private static WorldData.CircuitMarkerView getCircuitMarkerPreview(Player player, WorldData data, TrackCircuitMarker.Kind kind) {
+        World world = player.getWorld();
+        Vec3i block = MinecraftClient.getBlockMouseOver();
+        Vec3d hit = MinecraftClient.getPosMouseOver();
+        if (block == null || hit == null || !BlockUtil.isIRRail(world, block)) return null;
+
+        TrackCircuitMarker.Anchor anchor = TrackSnapUtil.getNearestCircuitSample(world, block, hit.subtract(block),
+                ItemTrackCircuitMarker.PLACEMENT_RADIUS);
+        if (anchor == null) return null;
+
+        int side = kind == TrackCircuitMarker.Kind.INSULATOR ? 0
+                : TrackSnapUtil.getCircuitSampleSide(data, world, anchor, player.getYawHead());
+        if (kind != TrackCircuitMarker.Kind.INSULATOR && side == 0) return null;
+
+        return data.getCircuitMarkerView(new TrackCircuitMarker(anchor, kind, side));
+    }
+
+    private static void appendCircuitMarker(LineBatch lines, WorldData.CircuitMarkerView view, Vec3i origin, boolean preview) {
+        Vec3d center = view.position().subtract(origin);
+        Vec3d forward = view.direction();
+        Vec3d side = new Vec3d(-forward.z, 0, forward.x).normalize();
+        if (side.lengthSquared() < 1e-6) {
+            side = new Vec3d(1, 0, 0);
+        }
+        TrackCircuitMarker.Kind kind = view.marker().kind();
+        Color color = switch (kind) {
+            case INSULATOR -> Color.MAGENTA;
+            case TRANSMITTER -> Color.ORANGE;
+            case RECEIVER -> Color.CYAN;
+        };
+        if (preview) {
+            color = new Color(color.r(), color.g(), color.b(), 0.45);
+        }
+
+        if (kind == TrackCircuitMarker.Kind.INSULATOR) {
+            double halfWidth = Math.max(0.25, Math.min(0.85, view.marker().anchor().gauge() * 0.55));
+            Vec3d crossbar = side.scale(halfWidth);
+            Vec3d seam = forward.scale(0.065);
+            center = center.add(0, 0.10, 0);
+            appendLine(lines, center.subtract(seam).subtract(crossbar), center.subtract(seam).add(crossbar), color);
+            appendLine(lines, center.add(seam).subtract(crossbar), center.add(seam).add(crossbar), color);
+            return;
+        }
+
+        Vec3d head = center.add(0, kind == TrackCircuitMarker.Kind.RECEIVER ? 0.45 : 0.28, 0);
+        appendLine(lines, center, head, color);
+        Vec3d tip = head.add(forward.scale(0.28));
+        Vec3d arrowBase = head.add(forward.scale(0.12));
+        Vec3d wing = side.scale(0.10);
+        appendLine(lines, head, tip, color);
+        appendLine(lines, arrowBase.add(wing), tip, color);
+        appendLine(lines, arrowBase.subtract(wing), tip, color);
+        if (kind == TrackCircuitMarker.Kind.RECEIVER) {
+            appendBlockWireFrame(lines, new VecYPR(head, 0), color, 0.17);
+            if (!preview) {
+                Color lamp = switch (view.state()) {
+                    case CLEAR -> Color.LIME;
+                    case OCCUPIED -> Color.RED;
+                    case UNKNOWN -> Color.YELLOW;
+                };
+                appendBlockWireFrame(lines, new VecYPR(head.add(0, 0.14, 0), 45), lamp, 0.13);
+            }
+        }
     }
 
     private static void appendBlockWireFrame(LineBatch lines, VecYPR pos, Color color, double size) {

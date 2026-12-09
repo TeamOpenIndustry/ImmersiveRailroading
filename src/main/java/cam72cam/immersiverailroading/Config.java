@@ -275,6 +275,10 @@ public class Config {
 		@Range(min = 100, max = 6000000)
 		public static int unloadDelayTicks = 60000;
 
+		@Comment("Maximum track-circuit reach along the rails, in blocks")
+		@Range(min = 1, max = 10000)
+		public static int trackCircuitRange = 2000;
+
 		@Comment("Debug option, do not change this if you don't know what you are doing")
 		public static boolean clientBuildTopo = false;
 	}
