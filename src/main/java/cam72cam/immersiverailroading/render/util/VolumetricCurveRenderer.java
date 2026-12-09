@@ -151,12 +151,6 @@ public class VolumetricCurveRenderer {
         Vec3d start = line.start().subtract(origin).add(0, 0.07, 0);
         Vec3d end = line.end().subtract(origin).add(0, 0.07, 0);
         appendLine(lines, start, end, Color.RED);
-
-        Vec3d side = new Vec3d(start.z - end.z, 0, end.x - start.x).normalize().scale(0.10);
-        if (side.lengthSquared() > 0) {
-            appendLine(lines, start.add(side), end.add(side), Color.RED);
-            appendLine(lines, start.subtract(side), end.subtract(side), Color.RED);
-        }
     }
 
     private static TrackCircuitMarker.Kind heldCircuitMarker(ItemStack stack) {
