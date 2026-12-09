@@ -563,8 +563,8 @@ final class TrackCircuitData {
             }
             Set<TrackCircuitNetwork.Gap> gaps = new HashSet<>();
             for (TrackEdge edge : circuitGapEdges.getOrDefault(path, Set.of())) {
-                TrackNode from = data.nodes.get(edge.from);
-                TrackNode to = data.nodes.get(edge.to);
+                TrackNode from = data.topology.getNode(edge.from);
+                TrackNode to = data.topology.getNode(edge.to);
                 if (from == null || to == null) return null;
                 gaps.add(gapBetween(from, to));
             }
@@ -624,9 +624,9 @@ final class TrackCircuitData {
     }
 
     private BogieSample observeCircuitBogie(TrackEdge edge, double t) {
-        if (edge == null || !Double.isFinite(t) || t < 0 || t > 1 || !data.edges.contains(edge)) return null;
-        TrackNode from = data.nodes.get(edge.from);
-        TrackNode to = data.nodes.get(edge.to);
+        if (edge == null || !Double.isFinite(t) || t < 0 || t > 1 || !data.topology.containsEdge(edge)) return null;
+        TrackNode from = data.topology.getNode(edge.from);
+        TrackNode to = data.topology.getNode(edge.to);
         if (from == null || to == null) return null;
         if (edge.edgeType == TrackEdge.EdgeType.GAP) {
             occupy(gapBetween(from, to));

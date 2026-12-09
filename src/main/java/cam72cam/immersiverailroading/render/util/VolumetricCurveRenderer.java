@@ -76,11 +76,11 @@ public class VolumetricCurveRenderer {
             }
         }
 
-        for (TrackEdge edge : data.edges) {
+        for (TrackEdge edge : data.getTrackEdges()) {
             if (edge.edgeType != TrackEdge.EdgeType.GAP) continue;
 
-            TrackNode from = data.nodes.get(edge.from);
-            TrackNode to = data.nodes.get(edge.to);
+            TrackNode from = data.getTrackNode(edge.from);
+            TrackNode to = data.getTrackNode(edge.to);
             if (from == null || to == null) continue;
 
             Vec3d f = new Vec3d(from.point.x - origin.x, from.point.y - origin.y, from.point.z - origin.z).add(GAP_Y_OFFSET);

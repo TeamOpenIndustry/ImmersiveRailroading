@@ -51,8 +51,8 @@ public class OffWorldMovementTrack {
             TrackEdge edge = current.getTopoEdge();
             if (edge == null) return;
 
-            TrackNode from = data.nodes.get(edge.from);
-            TrackNode to = data.nodes.get(edge.to);
+            TrackNode from = data.topology.getNode(edge.from);
+            TrackNode to = data.topology.getNode(edge.to);
             if (from == null || to == null) return;
 
             double edgeDist = edgeDistance(edge, from, to);
@@ -98,8 +98,8 @@ public class OffWorldMovementTrack {
             }
             if (next == null) return;
 
-            TrackNode nFrom = data.nodes.get(next.from);
-            TrackNode nTo = data.nodes.get(next.to);
+            TrackNode nFrom = data.topology.getNode(next.from);
+            TrackNode nTo = data.topology.getNode(next.to);
             if (nFrom == null || nTo == null) return;
 
             enteredAt = endNodeId;
@@ -228,13 +228,13 @@ public class OffWorldMovementTrack {
     private static Vec3d zeroLengthEdgeDirection(TrackNode from, TrackNode to, World world) {
         WorldData data = WorldData.get(world);
         if (data != null) {
-            WorldData.SwitchInfo si = data.switchByHub.get(from.id);
-            if (si == null) si = data.switchByHub.get(to.id);
+            TrackTopology.SwitchInfo si = data.topology.getSwitch(from.id);
+            if (si == null) si = data.topology.getSwitch(to.id);
             if (si != null) {
                 TrackNode turnStart = null;
-                if (si.turnStarts.contains(from.id)) {
+                if (si.turnStarts().contains(from.id)) {
                     turnStart = from;
-                } else if (si.turnStarts.contains(to.id)) {
+                } else if (si.turnStarts().contains(to.id)) {
                     turnStart = to;
                 }
                 if (turnStart != null) {
@@ -304,11 +304,11 @@ public class OffWorldMovementTrack {
 
     private static TrackEdge pickNextEdgeFrom(WorldData data, TrackEdge incoming, TrackNodeId endNodeId,
                                               Vec3d heading, boolean allowReverse, World world) {
-        WorldData.SwitchInfo si = data.switchByHub.get(endNodeId);
+        TrackTopology.SwitchInfo si = data.topology.getSwitch(endNodeId);
         if (si != null) return pickFromHub(data, incoming, endNodeId, si);
 
-        List<TrackEdge> candidates = data.outgoing.get(endNodeId);
-        if (candidates == null || candidates.isEmpty()) return null;
+        List<TrackEdge> candidates = data.topology.outgoingEdges(endNodeId);
+        if (candidates.isEmpty()) return null;
 
         TrackEdge best = null;
         TrackNodeId previousNode = incoming.to.equals(endNodeId) ? incoming.from : incoming.to;
@@ -318,8 +318,8 @@ public class OffWorldMovementTrack {
             if (e.equals(incoming)) continue;
             if (!allowReverse && e.to.equals(previousNode) && e.edgeType == incoming.edgeType) continue;
 
-            TrackNode eFrom = data.nodes.get(e.from);
-            TrackNode eTo = data.nodes.get(e.to);
+            TrackNode eFrom = data.topology.getNode(e.from);
+            TrackNode eTo = data.topology.getNode(e.to);
             if (eFrom == null || eTo == null) continue;
 
             // 零长度候选也直接由自身端点切线给出方向，不再递归跳到 inner。
@@ -342,10 +342,10 @@ public class OffWorldMovementTrack {
      *  - 车从外部 GAP 来 → 按 switchState 选分支
      */
     private static TrackEdge pickFromHub(WorldData data, TrackEdge incoming, TrackNodeId hubId,
-                                         WorldData.SwitchInfo si) {
+                                         TrackTopology.SwitchInfo si) {
         TrackNodeId cameFrom = incoming.to.equals(hubId) ? incoming.from : incoming.to;
 
-        boolean fromBranch = cameFrom.equals(si.straightEnd) || si.turnStarts.contains(cameFrom);
+        boolean fromBranch = cameFrom.equals(si.straightEnd()) || si.turnStarts().contains(cameFrom);
         if (fromBranch) {
             return pickExternalFromHub(data, hubId, incoming, si);
         }
@@ -353,17 +353,16 @@ public class OffWorldMovementTrack {
         SwitchState state = si.getState(data);
         TrackNodeId target;
         if (state == SwitchState.STRAIGHT || state == SwitchState.NONE) {
-            target = si.straightEnd;
+            target = si.straightEnd();
         } else {
             int idx = (state == SwitchState.TURN)
                     ? 0
                     : state.ordinal() - SwitchState.TURN.ordinal();
-            if (idx < 0 || idx >= si.turnStarts.size()) return null;
-            target = si.turnStarts.get(idx);
+            if (idx < 0 || idx >= si.turnStarts().size()) return null;
+            target = si.turnStarts().get(idx);
         }
 
-        List<TrackEdge> cands = data.outgoing.get(hubId);
-        if (cands == null) return null;
+        List<TrackEdge> cands = data.topology.outgoingEdges(hubId);
         for (TrackEdge e : cands) {
             if (e.equals(incoming)) continue;
             if (e.to.equals(target)) return e;
@@ -373,13 +372,12 @@ public class OffWorldMovementTrack {
 
     /* 车从分支来出外部：hub 的 outgoing 里，跳过 NORMAL 和 tie GAP，返回外部 GAP */
     private static TrackEdge pickExternalFromHub(WorldData data, TrackNodeId hubId,
-                                                 TrackEdge incoming, WorldData.SwitchInfo si) {
-        List<TrackEdge> cands = data.outgoing.get(hubId);
-        if (cands == null) return null;
+                                                 TrackEdge incoming, TrackTopology.SwitchInfo si) {
+        List<TrackEdge> cands = data.topology.outgoingEdges(hubId);
         for (TrackEdge e : cands) {
             if (e.equals(incoming)) continue;
             if (e.edgeType != TrackEdge.EdgeType.GAP) continue;
-            if (si.turnStarts.contains(e.to)) continue;
+            if (si.turnStarts().contains(e.to)) continue;
             return e;
         }
         return null;
@@ -417,8 +415,7 @@ public class OffWorldMovementTrack {
         }
 
         for (long r : regionsToCheck) {
-            Set<TrackEdge> list = data.edgesByRegion.get(r);
-            if (list != null) candidates.addAll(list);
+            data.topology.collectEdgesInRegion(r, candidates);
         }
 
         TrackEdge bestEdge = null;
@@ -426,8 +423,8 @@ public class OffWorldMovementTrack {
         double bestDistSq = Double.MAX_VALUE;
 
         for (TrackEdge edge : candidates) {
-            TrackNode from = data.nodes.get(edge.from);
-            TrackNode to = data.nodes.get(edge.to);
+            TrackNode from = data.topology.getNode(edge.from);
+            TrackNode to = data.topology.getNode(edge.to);
             if (from == null || to == null) continue;
 
             double t = projectOntoEdge(edge, pos, world);
@@ -449,8 +446,8 @@ public class OffWorldMovementTrack {
         if (bestEdge == null) return false;
         if (bestDistSq > maxRadiusSq) return false;
 
-        TrackNode from = data.nodes.get(bestEdge.from);
-        TrackNode to = data.nodes.get(bestEdge.to);
+        TrackNode from = data.topology.getNode(bestEdge.from);
+        TrackNode to = data.topology.getNode(bestEdge.to);
         if (from == null || to == null) return false;
 
         double[] out = new double[4];
@@ -463,8 +460,8 @@ public class OffWorldMovementTrack {
     public static double projectOntoEdge(TrackEdge edge, Vec3d pos, World world) {
         WorldData data = WorldData.get(world);
         if (data == null) return -1;
-        TrackNode from = data.nodes.get(edge.from);
-        TrackNode to = data.nodes.get(edge.to);
+        TrackNode from = data.topology.getNode(edge.from);
+        TrackNode to = data.topology.getNode(edge.to);
         if (from == null || to == null) return -1;
 
         double maxDist = Math.max(1.0, from.trackSingleGeometrySegment.gauge.value() * 2);
@@ -542,8 +539,8 @@ public class OffWorldMovementTrack {
     public static Vec3d positionOnEdge(TrackEdge edge, double t, World world) {
         WorldData data = WorldData.get(world);
         if (data == null) return Vec3d.ZERO;
-        TrackNode from = data.nodes.get(edge.from);
-        TrackNode to = data.nodes.get(edge.to);
+        TrackNode from = data.topology.getNode(edge.from);
+        TrackNode to = data.topology.getNode(edge.to);
         if (from == null || to == null) return Vec3d.ZERO;
         double[] out = new double[4];
         positionAt(edge, from, to, t, world, out);
