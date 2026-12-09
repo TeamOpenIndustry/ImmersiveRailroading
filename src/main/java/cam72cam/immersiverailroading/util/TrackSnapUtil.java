@@ -317,7 +317,7 @@ public class TrackSnapUtil {
         Vec3d worldHit = new Vec3d(pos).add(hit);
         double maxDistanceSquared = radius * radius;
         Set<Vec3i> clickedParents = new HashSet<>();
-        addCircuitParents(data, pos, clickedParents);
+        addParentsAt(data, pos, clickedParents);
         if (data.getTrackBlockLoaded(pos) != null) clickedParents.add(pos);
 
         TrackCircuitMarker.Anchor anchor = findCircuitSample(data, world, clickedParents, worldHit, maxDistanceSquared, gauge);
@@ -325,40 +325,41 @@ public class TrackSnapUtil {
 
         // Include adjacent blocks because the rail centerline can lie above its block footprint.
         int blockRadius = (int) Math.ceil(radius) + 1;
-        Set<Vec3i> nearbyParents = new HashSet<>();
-        for (int x = -blockRadius; x <= blockRadius; x++) {
-            for (int y = -blockRadius; y <= blockRadius; y++) {
-                for (int z = -blockRadius; z <= blockRadius; z++) {
-                    addCircuitParents(data, pos.add(x, y, z), nearbyParents);
-                }
-            }
-        }
+        Set<Vec3i> nearbyParents = getTrackParentsNear(data, pos, blockRadius);
         nearbyParents.removeAll(clickedParents);
         return findCircuitSample(data, world, nearbyParents, worldHit, maxDistanceSquared, gauge);
     }
 
-    public static Vec3d getCircuitSamplePosition(WorldData data, World world, TrackCircuitMarker.Anchor anchor) {
-        TrackSingleGeometrySegment segment = getCircuitSamplePath(data, anchor);
-        if (segment == null) return null;
-        return segment.pointsCache.get(anchor.sampleIndex()).add(circuitSampleOffset(world, segment));
-    }
+    public static int getCircuitSampleSide(WorldData data, TrackCircuitMarker.Anchor anchor, float playerYaw) {
+        TrackSingleGeometrySegment segment = data.getCircuitSegment(anchor.path());
+        if (segment == null) return 0;
 
-    public static int getCircuitSampleSide(WorldData data, World world, TrackCircuitMarker.Anchor anchor, float playerYaw) {
-        TrackSingleGeometrySegment segment = getCircuitSamplePath(data, anchor);
-        if (segment == null || segment.pointsCache.size() < 2) return 0;
-
+        List<VecYPR> points = segment.pointsCache;
         int index = anchor.sampleIndex();
+        if (points.size() < 2 || index >= points.size()) return 0;
         if (index == 0) return 1;
-        if (index == segment.pointsCache.size() - 1) return -1;
+        if (index == points.size() - 1) return -1;
 
         Vec3d forward = VecUtil.fromWrongYaw(1, playerYaw);
-        VecYPR point = segment.pointsCache.get(index);
-        double towardNext = horizontalAlignment(point, segment.pointsCache.get(index + 1), forward);
-        double towardPrevious = horizontalAlignment(point, segment.pointsCache.get(index - 1), forward);
+        VecYPR point = points.get(index);
+        double towardNext = horizontalAlignment(point, points.get(index + 1), forward);
+        double towardPrevious = horizontalAlignment(point, points.get(index - 1), forward);
         return towardNext >= towardPrevious ? 1 : -1;
     }
 
-    private static void addCircuitParents(WorldData data, Vec3i pos, Set<Vec3i> parents) {
+    public static Set<Vec3i> getTrackParentsNear(WorldData data, Vec3i center, int blockRadius) {
+        Set<Vec3i> parents = new HashSet<>();
+        for (int x = -blockRadius; x <= blockRadius; x++) {
+            for (int y = -blockRadius; y <= blockRadius; y++) {
+                for (int z = -blockRadius; z <= blockRadius; z++) {
+                    addParentsAt(data, center.add(x, y, z), parents);
+                }
+            }
+        }
+        return parents;
+    }
+
+    private static void addParentsAt(WorldData data, Vec3i pos, Set<Vec3i> parents) {
         List<Vec3i> atPosition = data.getParentsAt(pos);
         if (atPosition != null) parents.addAll(atPosition);
     }
@@ -382,7 +383,7 @@ public class TrackSnapUtil {
                 segments.sort(Comparator.comparingDouble(segment -> segment.gauge.value()));
                 for (TrackSingleGeometrySegment segment : segments) {
                     if (gauge > 0 && segment.gauge.value() != gauge) continue;
-                    Vec3d localHit = worldHit.subtract(circuitSampleOffset(world, segment));
+                    Vec3d localHit = worldHit.subtract(segment.getPhysicalSampleOffset(world));
                     List<VecYPR> points = segment.pointsCache;
                     for (int sampleIndex = 0; sampleIndex < points.size(); sampleIndex++) {
                         double distanceSquared = points.get(sampleIndex).distanceToSquared(localHit);
@@ -398,27 +399,6 @@ public class TrackSnapUtil {
             }
         }
         return bestParent == null ? null : new TrackCircuitMarker.Anchor(bestParent, bestPathIndex, bestGauge, bestSampleIndex);
-    }
-
-    private static TrackSingleGeometrySegment getCircuitSamplePath(WorldData data, TrackCircuitMarker.Anchor anchor) {
-        if (data == null) return null;
-        TrackMultiGeometrySegment track = data.getTrackBlockLoaded(anchor.trackPos());
-        if (track == null || anchor.pathIndex() < 0 || anchor.pathIndex() >= track.getPaths().size()) return null;
-
-        for (TrackSingleGeometrySegment segment : track.getPaths().get(anchor.pathIndex()).values()) {
-            if (Double.compare(segment.gauge.value(), anchor.gauge()) == 0
-                    && anchor.sampleIndex() >= 0 && anchor.sampleIndex() < segment.pointsCache.size()) {
-                return segment;
-            }
-        }
-        return null;
-    }
-
-    private static Vec3d circuitSampleOffset(World world, TrackSingleGeometrySegment segment) {
-        RailInfo info = segment.getAndUpdateBuilder(world).info;
-        return new Vec3d(segment.getAbsPos())
-                .add(info.placementInfo.placementPosition)
-                .add(0, info.getTrackHeight() * segment.gauge.scale(), 0);
     }
 
     private static double horizontalAlignment(VecYPR from, VecYPR to, Vec3d forward) {

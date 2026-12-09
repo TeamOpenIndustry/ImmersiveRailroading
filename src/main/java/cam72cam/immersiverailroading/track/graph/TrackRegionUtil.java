@@ -3,6 +3,7 @@ package cam72cam.immersiverailroading.track.graph;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagCompound;
 import net.jpountz.lz4.LZ4Compressor;
@@ -14,6 +15,9 @@ import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.LongConsumer;
 
 public class TrackRegionUtil {
     // Copied from UMC
@@ -115,6 +119,23 @@ public class TrackRegionUtil {
         long x = pos.x >> factor;
         long z = pos.z >> factor;
         return (x << 32) | (z & 0xFFFFFFFFL);
+    }
+
+    static Set<Long> regionsInRadius(Vec3d center, double radius) {
+        int blockRadius = (int) Math.ceil(radius);
+        int x = (int) Math.floor(center.x);
+        int z = (int) Math.floor(center.z);
+        Set<Long> regions = new HashSet<>();
+        forEachRegionInBounds(x - blockRadius, z - blockRadius, x + blockRadius, z + blockRadius, regions::add);
+        return regions;
+    }
+
+    static void forEachRegionInBounds(int minX, int minZ, int maxX, int maxZ, LongConsumer action) {
+        for (int x = minX >> 9; x <= maxX >> 9; x++) {
+            for (int z = minZ >> 9; z <= maxZ >> 9; z++) {
+                action.accept(((long) x << 32) | (z & 0xFFFFFFFFL));
+            }
+        }
     }
 
     public static int regionX(long region) {

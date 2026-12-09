@@ -177,7 +177,7 @@ public class VolumetricCurveRenderer {
         if (anchor == null) return null;
 
         int side = kind == TrackCircuitMarker.Kind.INSULATOR ? 0
-                : TrackSnapUtil.getCircuitSampleSide(data, world, anchor, player.getYawHead());
+                : TrackSnapUtil.getCircuitSampleSide(data, anchor, player.getYawHead());
         if (kind != TrackCircuitMarker.Kind.INSULATOR && side == 0) return null;
 
         return data.getCircuitMarkerView(new TrackCircuitMarker(anchor, kind, side));

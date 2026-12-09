@@ -36,10 +36,7 @@ public class TrackNode {
 
         this.trackSingleGeometrySegment = segment;
         this.index = index;
-        this.point = segment.pointsCache.get(index)
-                .add(new Vec3d(pos))
-                .add(segment.getAndUpdateBuilder(world).info.placementInfo.placementPosition)
-                .add(new Vec3d(0, segment.getAndUpdateBuilder(world).info.getTrackHeight() * segment.gauge.scale(), 0));
+        this.point = segment.pointsCache.get(index).add(segment.getPhysicalSampleOffset(world));
         this.id = new TrackNodeId(regionPos, regionBlockPos, trackSingleGeometrySegment.switchIdex, trackSingleGeometrySegment.gauge, index);
     }
 
@@ -99,11 +96,9 @@ public class TrackNode {
                                 double maxDist = seg.gauge.value();
                                 int lastIdx = points.size() - 1;
 
+                                Vec3d sampleOffset = seg.getPhysicalSampleOffset(world);
                                 for (int i = 0; i < points.size(); i++) {
-                                    VecYPR cand = points.get(i)
-                                            .add(new Vec3d(seg.getAbsPos()))
-                                            .add(seg.getAndUpdateBuilder(world).info.placementInfo.placementPosition)
-                                            .add(new Vec3d(0, seg.getAndUpdateBuilder(world).info.getTrackHeight() * seg.gauge.scale(), 0));
+                                    VecYPR cand = points.get(i).add(sampleOffset);
 
                                     // dist threshold
                                     double d = cand.distanceTo(this.point);

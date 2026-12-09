@@ -71,7 +71,7 @@ public class ItemTrackCircuitMarker extends CustomItem {
             return ClickResult.REJECTED;
         }
 
-        int side = kind == Kind.INSULATOR ? 0 : TrackSnapUtil.getCircuitSampleSide(data, world, anchor, player.getYawHead());
+        int side = kind == Kind.INSULATOR ? 0 : TrackSnapUtil.getCircuitSampleSide(data, anchor, player.getYawHead());
         if ((side == 0 && kind != Kind.INSULATOR) || !data.placeCircuitMarker(new TrackCircuitMarker(anchor, kind, side))) {
             player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "unavailable"));
             return ClickResult.REJECTED;

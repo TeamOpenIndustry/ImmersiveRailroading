@@ -164,6 +164,14 @@ public class TrackSingleGeometrySegment {
         return distances.prefix()[hi] - distances.prefix()[lo];
     }
 
+    public Vec3d getPhysicalSampleOffset(World world) {
+        RailInfo info = getAndUpdateBuilder(world).info;
+        return new Vec3d(absPos)
+                .add(info.placementInfo.placementPosition)
+                .add(0, info.getTrackHeight() * gauge.scale(), 0);
+    }
+
+
     public Vec3i getAbsPos() {
         return absPos;
     }
