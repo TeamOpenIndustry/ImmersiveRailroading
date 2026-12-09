@@ -1,5 +1,6 @@
 package cam72cam.immersiverailroading.net.offline;
 
+import cam72cam.immersiverailroading.track.graph.VehicleData.MapVehicle;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.net.Packet;
@@ -19,19 +20,19 @@ public class VehicleSyncPacket extends Packet {
 
     public VehicleSyncPacket() {}
 
-    public VehicleSyncPacket(World world, List<WorldData.MapVehicle> vehicles) {
+    public VehicleSyncPacket(World world, List<MapVehicle> vehicles) {
         this.world = world;
         if (vehicles == null || vehicles.isEmpty()) {
             this.raw = new byte[0];
         } else {
             ByteBuffer buf = ByteBuffer.allocate(vehicles.size() * ENTRY_BYTES);
-            for (WorldData.MapVehicle v : vehicles) {
-                buf.putLong(v.id.getMostSignificantBits());
-                buf.putLong(v.id.getLeastSignificantBits());
-                buf.putDouble(v.pos.x);
-                buf.putDouble(v.pos.y);
-                buf.putDouble(v.pos.z);
-                buf.put(v.locomotive ? (byte) 1 : (byte) 0);
+            for (MapVehicle v : vehicles) {
+                buf.putLong(v.id().getMostSignificantBits());
+                buf.putLong(v.id().getLeastSignificantBits());
+                buf.putDouble(v.pos().x);
+                buf.putDouble(v.pos().y);
+                buf.putDouble(v.pos().z);
+                buf.put(v.locomotive() ? (byte) 1 : (byte) 0);
             }
             this.raw = buf.array();
         }
@@ -40,20 +41,20 @@ public class VehicleSyncPacket extends Packet {
     @Override
     protected void handle() {
         WorldData data = WorldData.get(world);
-        if (data != null) {
+        if (data != null && world.isClient) {
             if (raw == null || raw.length == 0) {
-                data.updateClientVehicles(new ArrayList<>());
+                data.getVehicles().updateMapVehicles(List.of());
                 return;
             }
             int count = raw.length / ENTRY_BYTES;
-            List<WorldData.MapVehicle> vehicles = new ArrayList<>(count);
+            List<MapVehicle> vehicles = new ArrayList<>(count);
             ByteBuffer buf = ByteBuffer.wrap(raw);
             for (int i = 0; i < count; i++) {
                 UUID id = new UUID(buf.getLong(), buf.getLong());
                 Vec3d pos = new Vec3d(buf.getDouble(), buf.getDouble(), buf.getDouble());
-                vehicles.add(new WorldData.MapVehicle(id, pos, buf.get() != 0));
+                vehicles.add(new MapVehicle(id, pos, buf.get() != 0));
             }
-            data.updateClientVehicles(vehicles);
+            data.getVehicles().updateMapVehicles(vehicles);
         }
     }
 }

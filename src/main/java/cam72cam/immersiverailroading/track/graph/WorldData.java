@@ -5,7 +5,6 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.net.offline.TrackRegionDeltaPacket.DeltaOp;
-import cam72cam.immersiverailroading.net.offline.VehicleSyncPacket;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.math.Vec3d;
@@ -33,41 +32,11 @@ public class WorldData {
 
     private final TrackRegionSync regionSync;
 
-    // trains
-    private final Map<UUID, VehicleRef> vehicleRefs = new HashMap<>();
-    public List<MapVehicle> clientMapVehicles = new ArrayList<>();
+    private final VehicleData vehicles = new VehicleData();
 
     public static final double CIRCUIT_MARKER_VIEW_RADIUS = TrackCircuitOverlay.VIEW_RADIUS;
     private final TrackCircuitOverlay circuitOverlay = new TrackCircuitOverlay();
     private final TrackCircuitData trackCircuits;
-
-    public static class VehicleRef {
-        public final Vec3d pos;
-        public final Vec3d velocity;
-        public final TrackEdge lastFrontEdge;
-        public final TrackEdge lastRearEdge;
-        public final boolean locomotive;
-
-        public VehicleRef(Vec3d pos, Vec3d velocity, TrackEdge lastFrontEdge, TrackEdge lastRearEdge, boolean locomotive) {
-            this.pos = pos;
-            this.velocity = velocity;
-            this.lastFrontEdge = lastFrontEdge;
-            this.lastRearEdge = lastRearEdge;
-            this.locomotive = locomotive;
-        }
-    }
-
-    public static class MapVehicle {
-        public final UUID id;
-        public final Vec3d pos;
-        public final boolean locomotive;
-
-        public MapVehicle(UUID id, Vec3d pos, boolean locomotive) {
-            this.id = id;
-            this.pos = pos;
-            this.locomotive = locomotive;
-        }
-    }
 
     // construction
     private WorldData(World world, File worldDirectory) {
@@ -624,62 +593,8 @@ public class WorldData {
             required.addAll(regionSync.activeMapRegions(player));
         }
 
-        for (VehicleRef ref : vehicleRefs.values()) {
-            required.add(TrackRegionUtil.vecToRegion(new Vec3i(ref.pos)));
-        }
-
-        // 基于车辆所在的边，进行 N 层拓扑 BFS
-        int MAX_DEPTH = 2;
-        Queue<Vec3i> queue = new LinkedList<>();
-        Map<Vec3i, Integer> depths = new HashMap<>();
-
-        for (VehicleRef ref : vehicleRefs.values()) {
-            if (ref.lastFrontEdge != null) {
-                TrackNode fromNode = topology.getNode(ref.lastFrontEdge.from);
-                TrackNode toNode = topology.getNode(ref.lastFrontEdge.to);
-                if (fromNode != null && toNode != null) {
-                    addToBfs(fromNode.trackSingleGeometrySegment.parentAbsPos, queue, depths);
-                    addToBfs(toNode.trackSingleGeometrySegment.parentAbsPos, queue, depths);
-                }
-            }
-            if (ref.lastRearEdge != null) {
-                TrackNode fromNode = topology.getNode(ref.lastRearEdge.from);
-                TrackNode toNode = topology.getNode(ref.lastRearEdge.to);
-                if (fromNode != null && toNode != null) {
-                    addToBfs(fromNode.trackSingleGeometrySegment.parentAbsPos, queue, depths);
-                    addToBfs(toNode.trackSingleGeometrySegment.parentAbsPos, queue, depths);
-                }
-            }
-        }
-
-        while (!queue.isEmpty()) {
-            Vec3i multiPos = queue.poll();
-            int currentDepth = depths.get(multiPos);
-
-            // 把当前 multi 的 region 加入加载列表
-            required.add(TrackRegionUtil.vecToRegion(multiPos));
-
-            if (currentDepth >= MAX_DEPTH) continue;
-
-            TrackMultiGeometrySegment multi = getTrackBlockLoaded(multiPos);
-            if (multi != null) {
-                for (Vec3i neighbor : multi.getConnectedMultiPositions()) {
-                    if (!depths.containsKey(neighbor)) {
-                        depths.put(neighbor, currentDepth + 1);
-                        queue.add(neighbor);
-                    }
-                }
-            }
-        }
-
+        vehicles.addRequiredRegions(this, required);
         return required;
-    }
-
-    private void addToBfs(Vec3i pos, Queue<Vec3i> queue, Map<Vec3i, Integer> depths) {
-        if (!depths.containsKey(pos)) {
-            depths.put(pos, 0);
-            queue.add(pos);
-        }
     }
 
     public TrackNode getTrackNode(TrackNodeId id) {
@@ -705,28 +620,7 @@ public class WorldData {
         if (world.isServer) regionSync.updateMapView(player, requestRegions);
     }
 
-    // vehicle / map sync
-    public void updateVehicleRefs(Map<UUID, VehicleRef> refs) {
-        vehicleRefs.clear();
-        vehicleRefs.putAll(refs);
-    }
-
-    public void updateClientVehicles(List<MapVehicle> vehicles) {
-        if (!world.isClient) return;
-        this.clientMapVehicles.clear();
-        this.clientMapVehicles.addAll(vehicles);
-    }
-
-    public void handleVehicleRequest(Player player, int minX, int minZ, int maxX, int maxZ) {
-        if (!world.isServer) return;
-
-        List<MapVehicle> found = new ArrayList<>();
-        for (Map.Entry<UUID, VehicleRef> entry : vehicleRefs.entrySet()) {
-            VehicleRef ref = entry.getValue();
-            if (ref.pos.x >= minX && ref.pos.x <= maxX && ref.pos.z >= minZ && ref.pos.z <= maxZ) {
-                found.add(new MapVehicle(entry.getKey(), ref.pos, ref.locomotive));
-            }
-        }
-        new VehicleSyncPacket(world, found).sendToPlayer(player);
+    public VehicleData getVehicles() {
+        return vehicles;
     }
 }

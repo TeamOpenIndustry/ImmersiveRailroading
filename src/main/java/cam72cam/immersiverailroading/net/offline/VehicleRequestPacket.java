@@ -24,8 +24,9 @@ public class VehicleRequestPacket extends Packet {
     @Override
     protected void handle() {
         WorldData data = WorldData.get(world);
-        if (data != null) {
-            data.handleVehicleRequest(getPlayer(), minX, minZ, maxX, maxZ);
+        if (data != null && world.isServer) {
+            new VehicleSyncPacket(world, data.getVehicles().findMapVehicles(minX, minZ, maxX, maxZ))
+                    .sendToPlayer(getPlayer());
         }
     }
 }

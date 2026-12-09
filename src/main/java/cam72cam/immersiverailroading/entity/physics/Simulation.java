@@ -8,6 +8,7 @@ import cam72cam.immersiverailroading.entity.physics.chrono.ChronoState;
 import cam72cam.immersiverailroading.entity.physics.chrono.ServerChronoState;
 import cam72cam.immersiverailroading.net.MRSSyncPacket;
 import cam72cam.immersiverailroading.physics.TickPos;
+import cam72cam.immersiverailroading.track.graph.VehicleData.VehicleRef;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.mod.entity.CustomEntity;
 import cam72cam.mod.entity.EntityPool;
@@ -496,13 +497,13 @@ public class Simulation {
         // calculate new velocities
         Consist.iterate(stateMap, nextStateMap, blocksAlreadyBroken);
 
-        Map<UUID, WorldData.VehicleRef> refs = new HashMap<>();
+        Map<UUID, VehicleRef> refs = new HashMap<>();
         for (EntityCoupleableRollingStock stock : loaded) {
-            refs.put(stock.getUUID(), new WorldData.VehicleRef(
-                    stock.getPosition(), stock.getVelocity(), stock.lastFrontEdge, stock.lastRearEdge,
+            refs.put(stock.getUUID(), new VehicleRef(
+                    stock.getPosition(), stock.lastFrontEdge, stock.lastRearEdge,
                     stock instanceof Locomotive));
         }
-        WorldData.get(world).updateVehicleRefs(refs);
+        WorldData.get(world).getVehicles().updateRefs(refs);
 
         long totalTimeMs = System.currentTimeMillis() - startTimeMs;
         if (totalTimeMs > Config.ConfigDebug.physicsWarnThresholdMs) {

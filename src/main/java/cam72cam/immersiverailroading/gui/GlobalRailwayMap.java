@@ -13,6 +13,7 @@ import cam72cam.immersiverailroading.render.util.Color;
 import cam72cam.immersiverailroading.render.util.FlatCurveRenderer;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.graph.*;
+import cam72cam.immersiverailroading.track.graph.VehicleData.MapVehicle;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.event.ClientEvents;
@@ -209,12 +210,13 @@ public class GlobalRailwayMap implements IScreen {
     }
 
     private void drawVehicles(RenderState state, int width, int height) {
-        if (data.clientMapVehicles == null || data.clientMapVehicles.isEmpty()) return;
+        List<MapVehicle> vehicles = data.getVehicles().getMapVehicles();
+        if (vehicles.isEmpty()) return;
         FlatCurveRenderer fr = new FlatCurveRenderer(state, null);
         double yScale = -zoom;
 
-        for (WorldData.MapVehicle vehicle : data.clientMapVehicles) {
-            Vec3d pos = vehicle.pos;
+        for (MapVehicle vehicle : vehicles) {
+            Vec3d pos = vehicle.pos();
             double dx = pos.x - panX;
             double dz = pos.z - panZ;
             if (Math.abs(dx) > (width / 2.0) / zoom + 10 || Math.abs(dz) > (height / 2.0) / zoom + 10) continue;
@@ -226,10 +228,10 @@ public class GlobalRailwayMap implements IScreen {
             Vec3d top = new Vec3d(dx, dz + h, 0), right = new Vec3d(dx + w, dz, 0);
             Vec3d bottom = new Vec3d(dx, dz - h, 0), left = new Vec3d(dx - w, dz, 0);
 
-            Color color = vehicle.locomotive ? COLOR_LOCOMOTIVE : COLOR_VEHICLE;
-            if (vehicle.locomotive && vehicle.id.equals(selectedLocomotive)) {
+            Color color = vehicle.locomotive() ? COLOR_LOCOMOTIVE : COLOR_VEHICLE;
+            if (vehicle.locomotive() && vehicle.id().equals(selectedLocomotive)) {
                 color = COLOR_LOCOMOTIVE_SELECT;
-            } else if (vehicle.locomotive && vehicle.id.equals(hoveredLocomotive)) {
+            } else if (vehicle.locomotive() && vehicle.id().equals(hoveredLocomotive)) {
                 color = COLOR_LOCOMOTIVE_HOVER;
             }
 
@@ -241,14 +243,14 @@ public class GlobalRailwayMap implements IScreen {
     }
 
     private void drawLocomotiveUI(int width, int height) {
-        WorldData.MapVehicle vehicle = findClientVehicle(selectedLocomotive);
+        MapVehicle vehicle = findClientVehicle(selectedLocomotive);
         if (vehicle == null) {
             selectedLocomotive = null;
             return;
         }
 
-        int sx = (int) (width / 2.0 + (vehicle.pos.x - panX) * zoom);
-        int sy = (int) (height / 2.0 + (vehicle.pos.z - panZ) * zoom);
+        int sx = (int) (width / 2.0 + (vehicle.pos().x - panX) * zoom);
+        int sy = (int) (height / 2.0 + (vehicle.pos().z - panZ) * zoom);
 
         int btnY = sy - 15;
         int btnW = 70;
@@ -275,16 +277,16 @@ public class GlobalRailwayMap implements IScreen {
         GUIHelpers.drawCenteredString("X", closeX + closeW / 2, btnY + 4, COLOR_BTN_TEXT, m);
     }
 
-    private WorldData.MapVehicle findClientVehicle(UUID id) {
-        if (id == null || data == null || data.clientMapVehicles == null) return null;
-        for (WorldData.MapVehicle vehicle : data.clientMapVehicles) {
-            if (id.equals(vehicle.id)) return vehicle;
+    private MapVehicle findClientVehicle(UUID id) {
+        if (id == null || data == null) return null;
+        for (MapVehicle vehicle : data.getVehicles().getMapVehicles()) {
+            if (id.equals(vehicle.id())) return vehicle;
         }
         return null;
     }
 
     private UUID findLocomotiveAt(int mx, int my) {
-        if (data == null || data.clientMapVehicles == null) return null;
+        if (data == null) return null;
         int width = GUIHelpers.getScreenWidth();
         int height = GUIHelpers.getScreenHeight();
         double cx = width / 2.0;
@@ -293,16 +295,16 @@ public class GlobalRailwayMap implements IScreen {
         double closestDistSq = Double.MAX_VALUE;
         UUID closest = null;
 
-        for (WorldData.MapVehicle vehicle : data.clientMapVehicles) {
-            if (!vehicle.locomotive) continue;
-            double sx = cx + (vehicle.pos.x - panX) * zoom;
-            double sy = cy + (vehicle.pos.z - panZ) * zoom;
+        for (MapVehicle vehicle : data.getVehicles().getMapVehicles()) {
+            if (!vehicle.locomotive()) continue;
+            double sx = cx + (vehicle.pos().x - panX) * zoom;
+            double sy = cy + (vehicle.pos().z - panZ) * zoom;
             double dx = mx - sx;
             double dy = my - sy;
             double d2 = dx * dx + dy * dy;
             if (d2 < radiusSq && d2 < closestDistSq) {
                 closestDistSq = d2;
-                closest = vehicle.id;
+                closest = vehicle.id();
             }
         }
         return closest;
@@ -315,21 +317,21 @@ public class GlobalRailwayMap implements IScreen {
     }
 
     private boolean isMouseInLocomotiveLinkBtn(int mx, int my) {
-        WorldData.MapVehicle vehicle = findClientVehicle(selectedLocomotive);
+        MapVehicle vehicle = findClientVehicle(selectedLocomotive);
         if (vehicle == null) return false;
         int width = GUIHelpers.getScreenWidth(), height = GUIHelpers.getScreenHeight();
-        int sx = (int) (width / 2.0 + (vehicle.pos.x - panX) * zoom);
-        int sy = (int) (height / 2.0 + (vehicle.pos.z - panZ) * zoom);
+        int sx = (int) (width / 2.0 + (vehicle.pos().x - panX) * zoom);
+        int sy = (int) (height / 2.0 + (vehicle.pos().z - panZ) * zoom);
         int btnX = sx + 15, btnY = sy - 15;
         return mx >= btnX && mx <= btnX + 70 && my >= btnY && my <= btnY + 16;
     }
 
     private boolean isMouseInLocomotiveCloseBtn(int mx, int my) {
-        WorldData.MapVehicle vehicle = findClientVehicle(selectedLocomotive);
+        MapVehicle vehicle = findClientVehicle(selectedLocomotive);
         if (vehicle == null) return false;
         int width = GUIHelpers.getScreenWidth(), height = GUIHelpers.getScreenHeight();
-        int sx = (int) (width / 2.0 + (vehicle.pos.x - panX) * zoom);
-        int sy = (int) (height / 2.0 + (vehicle.pos.z - panZ) * zoom);
+        int sx = (int) (width / 2.0 + (vehicle.pos().x - panX) * zoom);
+        int sy = (int) (height / 2.0 + (vehicle.pos().z - panZ) * zoom);
         int closeX = sx + 15 + 70 + 4, btnY = sy - 15;
         return mx >= closeX && mx <= closeX + 16 && my >= btnY && my <= btnY + 16;
     }
