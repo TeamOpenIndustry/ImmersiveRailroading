@@ -20,6 +20,7 @@ import cam72cam.mod.world.World;
 import java.util.UUID;
 
 public class ClientPartDragging {
+    private static final int RANGE = 3;
     private EntityRollingStock interactingStock = null;
     private Control<?> interactingControl = null;
     private Float lastValue = null;
@@ -189,7 +190,9 @@ public class ClientPartDragging {
             Vec3d start = player.getPositionEyes();
             World world = player.getWorld();
 
-            Double min = null;
+            Vec3d ray = start.add(look.scale(RANGE));
+
+            double minDistance = Double.MAX_VALUE;
 
             for (EntityRollingStock stock : world.getEntities(EntityRollingStock.class)) {
                 if(stock instanceof EntityBuildableRollingStock && !((EntityBuildableRollingStock) stock).isBuilt()){
@@ -206,18 +209,15 @@ public class ClientPartDragging {
                         continue;
                     }
                     IBoundingBox bb = interactable.getBoundingBox(stock).grow(new Vec3d(padding, padding, padding));
-                    for (double i = 0.125; i < 3; i += 0.05 * stock.gauge.scale()) {
-                        Vec3d cast = start.add(look.scale(i));
-                        if (bb.contains(cast)) {
-                            interactable.lookedAt = MinecraftClient.getPlayer().getWorld().getTicks();
-                            // This is a weird check, but it seems to work
-                            double dist = i * interactable.center(stock).distanceTo(cast);
-                            if (min == null || min > dist) {
-                                min = dist;
-                                targetStock = stock;
-                                targetInteractable = interactable;
-                            }
-                        }
+
+                    // TODO change UMC so that hit pos can be used
+                    double distance = start.distanceToSquared(interactable.center(stock));
+
+                    if (bb.intersectsSegment(start, ray) && distance < minDistance) {
+                        interactable.lookedAt = MinecraftClient.getPlayer().getWorld().getTicks();
+                        minDistance = distance;
+                        targetStock = stock;
+                        targetInteractable = interactable;
                     }
                 }
             }
