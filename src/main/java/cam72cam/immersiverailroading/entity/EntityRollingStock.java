@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.ConfigSound;
 import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.items.ItemPaintBrush;
+import cam72cam.immersiverailroading.items.ItemTypewriter;
 import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.model.part.Control;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
@@ -16,6 +17,7 @@ import cam72cam.mod.entity.custom.*;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.Fuzzy;
 import cam72cam.mod.math.Vec3d;
+import cam72cam.mod.net.Packet;
 import cam72cam.mod.resource.Identifier;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.sound.Audio;
@@ -52,11 +54,21 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 			.scale(this.gauge.scale(), this.gauge.scale(), this.gauge.scale())
 	);
 
+	// TODO TagSync vs manual
+	// @TagSync
+	@TagField(mapper = TextFieldMapper.class)
+	public Map<String, TextFieldConfig.State> textfieldData = new HashMap<>();
+	private final Map<String, Long> textfieldRevisions = new HashMap<>();
+
 	public void setup(EntityRollingStockDefinition def, Gauge gauge, String texture) {
 		this.defID = def.defID;
 		this.gauge = gauge;
 		this.texture = texture;
 		def.cgDefaults.forEach(this::setControlPosition);
+		def.textFieldConfig.forEach((name, config) -> {
+			textfieldData.put(name, config.defaultState());
+			textfieldRevisions.put(name, 0L);
+		});
 	}
 
 	public boolean isImmuneToFire() {
@@ -115,6 +127,7 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 				this.kill();
 			}
 		}
+
 	}
 
 	/*
@@ -125,6 +138,11 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 	public ClickResult onClick(Player player, Player.Hand hand) {
 		if (player.getHeldItem(hand).is(IRItems.ITEM_PAINT_BRUSH) && player.hasPermission(Permissions.PAINT_BRUSH)) {
 			ItemPaintBrush.onStockInteract(this, player, hand);
+			return ClickResult.ACCEPTED;
+		}
+
+		if (player.getHeldItem(hand).is(IRItems.ITEM_TYPEWRITER) && player.hasPermission(Permissions.PAINT_BRUSH)) {
+			ItemTypewriter.onStockInteract(this, player, hand);
 			return ClickResult.ACCEPTED;
 		}
 
@@ -360,6 +378,148 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 					(d, o) -> d.setMap(fieldName, o, Function.identity(), x -> new TagCompound().setBoolean("pressed", x.getLeft()).setFloat("pos", x.getRight())),
 					d -> d.getMap(fieldName, Function.identity(), x -> Pair.of(x.hasKey("pressed") && x.getBoolean("pressed"), x.getFloat("pos")))
 			);
+		}
+	}
+
+	private static class TextFieldMapper implements TagMapper<Map<String, TextFieldConfig.State>> {
+
+		@Override
+		public TagAccessor<Map<String, TextFieldConfig.State>> apply(Class<Map<String, TextFieldConfig.State>> type, String fieldName, TagField tag) throws SerializationException {
+			return new TagAccessor<>(
+					(d, o) -> d.setMap(fieldName, o, k -> k, v -> {
+						TagCompound compound = new TagCompound();
+                        try {
+                            TagSerializer.serialize(compound, v);
+                        } catch (SerializationException e) {
+                            throw new RuntimeException(e);
+                        }
+                        return compound;
+					}),
+					d -> d.getMap(fieldName, k -> k, v -> {
+						TextFieldConfig.State mut = new TextFieldConfig.State();
+                        try {
+                            TagSerializer.deserialize(v, mut);
+                        } catch (SerializationException e) {
+                            throw new RuntimeException(e);
+                        }
+						return mut;
+                    })
+			);
+		}
+	}
+
+	public void updateTextField(String textField, TextFieldConfig.State update) {
+		TextFieldConfig config = getDefinition().textFieldConfig.get(textField);
+
+		handleLinked(textField, config, update);
+
+		if (config.getDefinition().global) {
+			handleGlobal(textField, update);
+		} else {
+			sendTextFieldToClient(this, textField, update);
+		}
+	}
+
+	private void handleGlobal(String textField, TextFieldConfig.State state) {
+		if (this instanceof EntityCoupleableRollingStock coupleable) {
+			coupleable.mapTrain(coupleable, false, s -> {
+				sendTextFieldToClient(s, textField, state);
+			});
+		}
+	}
+
+	private void handleLinked(String textField, TextFieldConfig config, TextFieldConfig.State state) {
+		EntityRollingStockDefinition definition = getDefinition();
+		for (String linked : config.getDefinition().linked) {
+			TextFieldConfig linkedConfig = definition.textFieldConfig.get(linked);
+			if (linkedConfig.getDefinition().global) {
+				handleGlobal(linked, state);
+			} else {
+				sendTextFieldToClient(this, linked, state);
+			}
+		}
+	}
+
+	private void sendTextFieldToClient(EntityRollingStock stock, String textField, TextFieldConfig.State update) {
+		long revision = stock.applyTextFieldState(textField, update);
+		new TextFieldClientSync(stock, textField, update, revision).sendToAll();
+	}
+
+	public long getTextFieldRevision(String name) {
+		return textfieldRevisions.getOrDefault(name, 0L);
+	}
+
+	protected long applyTextFieldState(String name, TextFieldConfig.State update) {
+		TextFieldConfig.State current = textfieldData.get(name);
+		if (current == null) {
+			current = getDefinition().textFieldConfig.get(name).defaultState();
+			textfieldData.put(name, current);
+		}
+		current.copyFrom(update);
+
+		long revision = getTextFieldRevision(name) + 1;
+		textfieldRevisions.put(name, revision);
+		return revision;
+	}
+
+	public static class TextFieldServerSync extends Packet {
+		@TagField
+		public EntityRollingStock stock;
+		@TagField
+		public String name;
+		@TagField
+		public TextFieldConfig.State state;
+
+		public TextFieldServerSync() {}
+
+		public TextFieldServerSync(EntityRollingStock stock, String name, TextFieldConfig.State state) {
+			this.stock = stock;
+			this.name = name;
+			this.state = state;
+		}
+
+		@Override
+		protected void handle() {
+			if (name == null || state == null) {
+				return;
+			}
+
+			stock.updateTextField(name, state);
+		}
+	}
+
+	public static class TextFieldClientSync extends Packet {
+		@TagField
+		public EntityRollingStock stock;
+		@TagField
+		public String name;
+		@TagField
+		public TextFieldConfig.State state;
+		@TagField
+		public long revision;
+
+		public TextFieldClientSync() {}
+
+		public TextFieldClientSync(EntityRollingStock stock, String name, TextFieldConfig.State state, long revision) {
+			this.stock = stock;
+			this.name = name;
+			this.state = state;
+			this.revision = revision;
+		}
+
+		@Override
+		protected void handle() {
+			TextFieldConfig.State current = stock.textfieldData.get(name);
+			if (current == null) {
+				TextFieldConfig config = stock.getDefinition().textFieldConfig.get(name);
+				if (config == null) {
+					return;
+				}
+				current = config.defaultState();
+				stock.textfieldData.put(name, current);
+			}
+			current.copyFrom(state);
+			stock.textfieldRevisions.put(name, revision);
 		}
 	}
 }
