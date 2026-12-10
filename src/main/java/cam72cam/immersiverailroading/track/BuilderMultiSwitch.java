@@ -43,6 +43,7 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
             branchInfo = branchInfo.withSettings(mutable -> {
                 mutable.railBed = info.settings.railBed;
                 mutable.railBedFill = info.settings.railBedFill;
+                mutable.railBlockPlacementSetting = info.settings.railBlockPlacementSetting;
             });
             BuilderCubicCurve branchBuilder = constructBuilder(branchInfo, branchInfo.settings.type, pos);
 

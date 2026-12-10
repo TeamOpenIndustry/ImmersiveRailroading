@@ -255,7 +255,6 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			tg.setRailHeight(railHeights.get(tilePos));
 			tg.setBedHeight(bedHeights.get(tilePos));
 			tg.setBedFace(tileTilt ? planes.get(tilePos) : null);
-			if(!info.settings.railBlockPlacementSetting.placeRailGag()) tg.setRailGagPlacement(false);
 			tracks.add(tg);
 		}
 

@@ -67,6 +67,7 @@ public abstract class BuilderBase {
 			allTrackPositions.add(track.getPos());
 		}
 
+		boolean placeRailGag = info.settings.railBlockPlacementSetting.placeRailGag();
 		for (TrackBase track : tracks) {
 			if (!track.isOverTileRail()) {
 
@@ -92,7 +93,7 @@ public abstract class BuilderBase {
 							new TrackMultiGeometrySegment(tileRail, world)
 					);
 					tileRail.onNeighborChange(tileRail.getPos());
-				} else if(track.placeRailGag()) {
+				} else if (placeRailGag) {
 					track.placeTrack(true).markDirty();
 				}
 
@@ -101,11 +102,8 @@ public abstract class BuilderBase {
 				if (!allTrackPositions.contains(bedFillPos)) {
 					track.tryPlaceBedFill();
 				}
-			} else {
-				// Track -> Base?
-				// To
-				// Track -> Placed -> Base?
-
+			} else if (placeRailGag) {
+				// Preserve the overlapping gag under the existing main rail.
 				TileRail rail = world.getBlockEntity(track.getPos(), TileRail.class);
 				TileRailBase placed = track.placeTrack(false);
 				placed.setReplaced(rail.getReplaced());

@@ -144,6 +144,14 @@ public class TileRail extends TileRailBase {
 		this.tableIndex = MathUtil.clamp(Math.round(Math.abs((float) offset.x) / this.info.settings.transfertableEntrySpacing), 0, info.settings.transfertableEntryCount - 1);
 	}
 
+	public void cycleTablePosition(boolean backwards) {
+		int count = info.settings.type == TrackItems.TURNTABLE
+				? Config.ConfigBalance.AnglePlacementSegmentation * 4
+				: info.settings.transfertableEntryCount;
+		tableIndex = Math.floorMod(tableIndex + (backwards ? -1 : 1), Math.max(1, count));
+		markDirty();
+	}
+
 	public void setBuildTimeMs(long buildTimeMs) {
 		this.buildTimeMs = buildTimeMs;
 	}

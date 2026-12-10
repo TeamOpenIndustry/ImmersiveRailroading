@@ -73,6 +73,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	@TagField("flexible")
 	protected boolean flexible = false;
 	private boolean willBeReplaced = false;
+	private boolean removeLegacyTrackOnBreak;
 	@TagField("replaced")
 	private TagCompound replaced;
 	private boolean skipNextRefresh = false;
@@ -1048,6 +1049,12 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		}
 
 		breakParentIfExists();
+		if (removeLegacyTrackOnBreak && !getWillBeReplaced()) {
+			WorldData data = WorldData.get(getWorld());
+			if (data != null && data.getTrackBlockEnsured(getPos()) != null) {
+				data.removeTrackBlock(getPos());
+			}
+		}
 	}
 
 	@Override
@@ -1209,6 +1216,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		if (player != null && !player.hasPermission(Permissions.BREAK_TRACK)) {
 			return false;
 		}
+		// The old restore path could put a gag entity in a main rail block.
+		removeLegacyTrackOnBreak = this instanceof TileRailGag && getWorld().isServer
+				&& getWorld().isBlock(getPos(), IRBlocks.BLOCK_RAIL);
 		try {
 			TileRailBase rail = this;
 			if (rail.getReplaced() != null) {
@@ -1219,7 +1229,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				}
 
 				while(true) {
-					if (newGag.getParent() != null && getWorld().hasBlockEntity(newGag.getParent(), TileRail.class)) {
+					TileRail owner = newGag.getParentTileWithoutDamage();
+					if (owner != null && canRestoreGag(owner)) {
 						getWorld().setBlockEntity(getPos(), newGag);
 						rail.breakParentIfExists();
 						return false;
@@ -1243,6 +1254,20 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			getWorld().setToAir(getPos());
 		}
 		return true;
+	}
+
+	private static boolean canRestoreGag(TileRail owner) {
+		// Old table and crossing builders placed gags regardless of the setting.
+		TrackItems type = owner.info.settings.type;
+		if (type.isTable() || type == TrackItems.CROSSING) {
+			return true;
+		}
+		if (!owner.info.settings.railBlockPlacementSetting.placeRailGag()) {
+			return false;
+		}
+		TileRail parent = owner.getParentTileWithoutDamage();
+		return parent == null || !parent.info.settings.type.isSwitch()
+				|| parent.info.settings.railBlockPlacementSetting.placeRailGag();
 	}
 
     public boolean clacks() {

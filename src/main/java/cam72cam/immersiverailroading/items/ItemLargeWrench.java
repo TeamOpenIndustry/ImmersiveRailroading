@@ -74,6 +74,11 @@ public class ItemLargeWrench extends CustomItem {
 					while (te != null) {
 						TileRail parent = te.getParentTile();
 						if (parent != null) {
+							if (te == parent && parent.info.settings.type.isTable()
+									&& !parent.info.settings.railBlockPlacementSetting.placeRailGag()) {
+								parent.cycleTablePosition(player.isCrouching());
+								return ClickResult.ACCEPTED;
+							}
 							if (parent.info.settings.type == TrackItems.TURNTABLE) {
 								// Odd shaped turntables don't work
 								parent.setTurnTablePosition(VecUtil.toWrongYaw(
