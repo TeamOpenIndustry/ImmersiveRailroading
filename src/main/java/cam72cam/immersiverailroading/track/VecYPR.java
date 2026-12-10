@@ -65,6 +65,15 @@ public class VecYPR extends Vec3d {
         return copyWith(this.x + other.x, this.y + other.y, this.z + other.z, this.yaw, this.pitch, this.roll);
     }
 
+    VecYPR translateWithChildren(Vec3d offset) {
+        VecYPR translated = new VecYPR(x + offset.x, y + offset.y, z + offset.z,
+                yaw, pitch, roll, length, parts.toArray(new TrackModelPart[0]));
+        for (VecYPR child : children) {
+            translated.addChild(child.translateWithChildren(offset));
+        }
+        return translated;
+    }
+
     public void addChild(VecYPR another) {
         this.children.add(another);
     }

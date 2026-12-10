@@ -439,8 +439,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 		} else {
 			List<VecYPR> data = new ArrayList<>();
 			for (BuilderBase curve : subBuilders.subList(0, Math.min(subBuilders.size(), 3))) {
-				Vec3d offset = new Vec3d(curve.pos.subtract(pos));
-				curve.getRenderData().stream().map(rd -> rd.add(offset)).forEach(data::add);
+				Vec3d offset = curve.info.placementInfo.placementPosition.add(curve.pos.subtract(pos))
+						.subtract(info.placementInfo.placementPosition);
+				for (VecYPR piece : curve.getRenderData()) {
+					data.add(piece.translateWithChildren(offset));
+				}
 			}
 			return data;
 		}
