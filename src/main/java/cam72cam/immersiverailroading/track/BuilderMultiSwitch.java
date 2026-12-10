@@ -141,32 +141,17 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
 
     @Override
     public List<BuilderBase> getSubBuilders() {
-        List<BuilderBase> subTurns = new ArrayList<>();
-        for (BuilderCubicCurve builder : nonMainBuilders) {
-            List<BuilderBase> subs = builder.getSubBuilders();
-            if (subs != null) {
-                subTurns.addAll(subs);
-            }
-        }
-
-        List<BuilderBase> subStraights = mainBranchBuilder.getSubBuilders();
-
-        if (subTurns.isEmpty() && subStraights == null) {
+        if (mainBranchBuilder.getSubBuilders() == null
+                && nonMainBuilders.stream().allMatch(builder -> builder.getSubBuilders() == null)) {
             return null;
         }
 
-        List<BuilderBase> res = new ArrayList<>();
-        if (subTurns.isEmpty()) {
-            res.addAll(nonMainBuilders);
-        } else {
-            res.addAll(subTurns);
+        List<BuilderBase> builders = new ArrayList<>();
+        for (BuilderCubicCurve builder : nonMainBuilders) {
+            builders.addAll(placementBuilders(builder));
         }
-        if (subStraights == null) {
-            res.add(mainBranchBuilder);
-        } else {
-            res.addAll(subStraights);
-        }
-        return res;
+        builders.addAll(placementBuilders(mainBranchBuilder));
+        return builders;
     }
 
     @Override
