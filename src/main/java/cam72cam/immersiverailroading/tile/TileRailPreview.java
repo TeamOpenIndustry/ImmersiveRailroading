@@ -55,14 +55,12 @@ public class TileRailPreview extends BlockEntityTickable {
 			this.placementInfo = this.placementInfo.withDirection(settings.direction);
 		}
 
-		if (!settings.isPreview) {
-			if (this.getRailInfo() != null && this.getRailInfo().build(player, getPos().add(0, (int) Math.round(placementInfo.placementPosition.y),0))) {
-				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				if (placementInfo.placementPosition.y < 0) {
-					getWorld().breakBlock(this.getPos());
-				}
-				return;
+		info = null;
+		if (!settings.isPreview && buildTrack(player)) {
+			if (canRemoveAfterBuild()) {
+				getWorld().breakBlock(getPos());
 			}
+			return;
 		}
 		this.markDirty();
 	}
@@ -267,13 +265,23 @@ public class TileRailPreview extends BlockEntityTickable {
 	@Override
 	public boolean tryBreak(Player entityPlayer) {
 		if (entityPlayer != null && entityPlayer.isCrouching()) {
-			if (this.getRailInfo() != null && this.getRailInfo().build(entityPlayer, getPos())) {
-				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				return placementInfo.placementPosition.y < 0 && shouldBreakDirect && Config.ConfigDebug.breakTilePreview;
-			}
-			return false;
+			return buildTrack(entityPlayer) && canRemoveAfterBuild();
 		}
 		new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
 		return true;
+	}
+
+	private boolean buildTrack(Player player) {
+		RailInfo railInfo = getRailInfo();
+		if (railInfo == null || !railInfo.build(player, getPos())) {
+			return false;
+		}
+		new PreviewRenderPacket(getWorld(), getPos()).sendToAll();
+		return true;
+	}
+
+	private boolean canRemoveAfterBuild() {
+		return placementInfo.placementPosition.y < 0 && shouldBreakDirect && Config.ConfigDebug.breakTilePreview
+				&& getWorld().getBlockEntity(getPos(), TileRailPreview.class) == this;
 	}
 }

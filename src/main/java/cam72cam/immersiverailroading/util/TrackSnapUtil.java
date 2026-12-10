@@ -507,45 +507,24 @@ public class TrackSnapUtil {
             }
         }
 
-        if (succeeded) {
-            if(!isPreview) {
-                pos = new Vec3i(snapped);
-                hit = snapped.subtract(pos);
-            } else {// This logic is strongly bind to TilePreview
-                pos = new Vec3i(snapped);
-                pos = pos.up().up();
+        if (!succeeded && hit.y - Math.floor(hit.y) >= 0.5) {
+            hit = hit.add(0, 1, 0);
+        }
 
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                    }
-                }
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                    }
-                }
-
-                hit = snapped.subtract(pos);
-            }
-        } else {
-            if(isPreview) {
-                pos = pos.up().up();
-
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                        hit = hit.add(0, -1, 0);
-                    }
-                }
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                        hit = hit.add(0, -1, 0);
-                    }
+        if (isPreview) {
+            Vec3i previewPos = pos.up().up();
+            for (int i = 0; i < 2; i++) {
+                Vec3i below = previewPos.down();
+                if (BlockUtil.canBeReplaced(world, below, false)
+                        && (!BlockUtil.isIRRail(world, below) || world.getBlockEntity(below, TileRailBase.class).getRailHeight() <= 0.5)) {
+                    previewPos = below;
+                } else {
+                    break;
                 }
             }
-            if(hit.y - Math.floor(hit.y) >= 0.5) hit = hit.add(0, 1, 0);
+            // Express the same world hit relative to the preview block.
+            hit = hit.subtract(previewPos.subtract(pos));
+            pos = previewPos;
         }
 
         return new SnappedResult(pos, hit, yaw, succeeded);
