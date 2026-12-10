@@ -186,6 +186,7 @@ public class TrackGui implements IScreen {
 				s.railBedFill = settings.railBedFill;
 				s.isPreview = settings.isPreview;
 				s.isGradeCrossing = settings.isGradeCrossing;
+				s.railBlockPlacementSetting = settings.railBlockPlacementSetting;
 			}));
 			multiSwitchInfo.multiSwitchBranches.set(i, updated);
 		}
@@ -712,8 +713,8 @@ public class TrackGui implements IScreen {
 		railBlockPlacementButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height * 6, width / 2, height, GuiText.TRACK_PLACE_RAIL_GAG.toString(settings.railBlockPlacementSetting.placeRailGag())) {
 			@Override
 			public void onClick(Player.Hand hand) {
-				RailBlockPlacementSetting setting = new RailBlockPlacementSetting(!selectedWaySettings.railBlockPlacementSetting.placeRailGag());
-				applyLocal(m -> m.railBlockPlacementSetting = setting);
+				RailBlockPlacementSetting setting = new RailBlockPlacementSetting(!settings.railBlockPlacementSetting.placeRailGag());
+				applyGlobal(m -> m.railBlockPlacementSetting = setting);
 				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(settings.railBlockPlacementSetting.placeRailGag()));
 			}
 		};
