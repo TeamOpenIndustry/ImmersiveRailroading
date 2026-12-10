@@ -16,10 +16,10 @@ import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
 import cam72cam.immersiverailroading.track.graph.TrackMultiGeometrySegment;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.immersiverailroading.util.MathUtil;
+import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagCompound;
@@ -108,46 +108,24 @@ public class TileRail extends TileRailBase {
 	}
 
 	public void setTurnTablePosition(float angle) {
-
-		angle = ((angle % 360) + 360) % 360;
-		int slotsPerCircle = Config.ConfigBalance.AnglePlacementSegmentation * 4;
-		// 0 -> slotsPerCircle
-		int dest = Math.round((angle / (360f / slotsPerCircle)));
-
-		// This is probably stupidly overcomplicated, but it works...
-		int delta = MathUtil.deltaMod(tableIndex, dest, slotsPerCircle);
-		int deltaOpp = MathUtil.deltaMod(tableIndex + slotsPerCircle/2, dest, slotsPerCircle);
-		if (Math.abs(MathUtil.deltaMod(0, delta + slotsPerCircle, slotsPerCircle)) < Math.abs(MathUtil.deltaMod(0, deltaOpp + slotsPerCircle, slotsPerCircle))) {
-			dest = (tableIndex + delta) % slotsPerCircle;
-		} else {
-			dest = (tableIndex + deltaOpp) % slotsPerCircle;
-		}
-
-		// Force 180
-		if (dest == tableIndex) {
-			dest = dest + slotsPerCircle/2;
-		}
-
-		// Normalize
-		dest = (dest + slotsPerCircle) % slotsPerCircle;
-
-		this.tableIndex = dest;
+		int slotsPerCircle = PlacementInfo.segmentation() * 4;
+		int half = slotsPerCircle / 2;
+		int dest = (int) Math.round(MathUtil.trueModulus(angle + info.settings.getTableYawOffset(), 360) / (360d / slotsPerCircle));
+		// Opposite slots share the same track axis. Use the closest one, or turn around if already aligned.
+		int delta = Math.floorMod(dest - tableIndex + half / 2, half) - half / 2;
+		tableIndex = Math.floorMod(tableIndex + (delta == 0 ? half : delta), slotsPerCircle);
 	}
 
-	public void clickOnTransferTable(TileRail parent, Vec3i pos){
-		int halfGauge = (int) Math.floor((parent.info.settings.gauge.value() * 1.1 + 0.5) / 2);
-		int width = parent.info.settings.transfertableEntrySpacing * (parent.info.settings.transfertableEntryCount - 1) + halfGauge + 2;
-		Vec3i mainOffset = new Vec3i(-width / 2, 1, parent.info.settings.length/2)
-				             .rotate(Rotation.from(parent.info.placementInfo.facing()));
-
-		Vec3i offset = pos.subtract(parent.getPos().subtract(mainOffset)).rotate(Rotation.from(parent.info.placementInfo.facing().getOpposite()));
-
-		this.tableIndex = MathUtil.clamp(Math.round(Math.abs((float) offset.x) / this.info.settings.transfertableEntrySpacing), 0, info.settings.transfertableEntryCount - 1);
+	public void clickOnTransferTable(Vec3d hit) {
+		Vec3d near = info.placementInfo.placementPosition.add(getPos());
+		Vec3d localHit = hit.subtract(near).rotateYaw(-info.placementInfo.yaw);
+		this.tableIndex = MathUtil.clamp((int) Math.round(-localHit.x / info.settings.transfertableEntrySpacing),
+				0, info.settings.transfertableEntryCount - 1);
 	}
 
 	public void cycleTablePosition(boolean backwards) {
 		int count = info.settings.type == TrackItems.TURNTABLE
-				? Config.ConfigBalance.AnglePlacementSegmentation * 4
+				? PlacementInfo.segmentation() * 4
 				: info.settings.transfertableEntryCount;
 		tableIndex = Math.floorMod(tableIndex + (backwards ? -1 : 1), Math.max(1, count));
 		markDirty();
@@ -194,20 +172,15 @@ public class TileRail extends TileRailBase {
 		if(getWorld().isServer && info != null && info.settings.type.isTable()){
 			boolean shouldUpdate = false;
 			if (info.settings.type == TrackItems.TURNTABLE) {
-				int slotsPerCircle = Config.ConfigBalance.AnglePlacementSegmentation * 4;
-				float desiredPosition = (360f / slotsPerCircle) * tableIndex;
+				int slotsPerCircle = PlacementInfo.segmentation() * 4;
+				double desiredPosition = MathUtil.trueModulus((360d / slotsPerCircle) * tableIndex - info.settings.getTableYawOffset(), 360);
 				double speed = Config.ConfigBalance.TurnTableSpeed;
 				if (desiredPosition != info.tablePos) {
-					if (Math.abs(desiredPosition - info.tablePos) < speed) {
+					double delta = MathUtil.trueModulus(desiredPosition - info.tablePos + 180, 360) - 180;
+					if (Math.abs(delta) <= speed) {
 						info = info.with(b -> b.tablePos = desiredPosition);
 					} else {
-						// Again, this math is horrific and is probably wayyyyy overcomplicated
-						double dp = MathUtil.deltaAngle(info.tablePos + speed, desiredPosition);
-						double dn = MathUtil.deltaAngle(info.tablePos - speed, desiredPosition);
-						dp = MathUtil.deltaAngle(0, dp + 360);
-						dn = MathUtil.deltaAngle(0, dn + 360);
-						double delta = Math.abs(dp) < Math.abs(dn) ? speed : -speed;
-						info = info.with(b -> b.tablePos = (((b.tablePos + delta) % 360) + 360) % 360);
+						info = info.with(b -> b.tablePos = MathUtil.trueModulus(b.tablePos + Math.copySign(speed, delta), 360));
 					}
 					shouldUpdate = true;
 				}

@@ -191,6 +191,10 @@ public class WorldData {
     }
 
     public void setTrackBlock(Vec3i pos, TrackMultiGeometrySegment block) {
+        setTrackBlock(pos, block, null);
+    }
+
+    private void setTrackBlock(Vec3i pos, TrackMultiGeometrySegment block, Runnable update) {
         long regionId = vecToRegion(pos);
         ensureRegionLoaded(regionId);
         TrackRegion region = getRegionById(regionId, true);
@@ -203,6 +207,8 @@ public class WorldData {
             topology.removeTrack(regionId, TrackRegionUtil.toRegionBlockPos(pos));
         }
 
+        // A moving table keeps the same segment object, so remove its old footprint first.
+        if (update != null) update.run();
         region.setTrackBlock(pos, block);
         addTrackBlockToParents(pos, block);
 
@@ -273,10 +279,8 @@ public class WorldData {
 
         TrackMultiGeometrySegment seg = region.getTrackBlock(pos);
         if (seg != null) {
-            seg.updateTablePos(tablePos, offline, currentTime);
+            setTrackBlock(pos, seg, () -> seg.updateTablePos(tablePos, offline, currentTime));
         }
-
-        setTrackBlock(pos, seg);
     }
 
     // rail_gag parent index

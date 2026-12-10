@@ -79,9 +79,7 @@ public class TrackSingleGeometrySegment {
         } else if (trackBlock.info.settings.type == TrackItems.TRANSFERTABLE) {
             builder = (BuilderCubicCurve) trackBlock.info.withSettings(
                     mutable -> mutable.type = TrackItems.STRAIGHT
-            ).with(mutable -> {
-                mutable.placementInfo = mutable.placementInfo.withYaw(VecUtil.toWrongYaw(mutable.placementInfo.facing().getAngle() + 180));
-            }).getBuilder(world, trackBlock.getPos());
+            ).getBuilder(world, trackBlock.getPos());
         } else { // common way
             builder = (BuilderCubicCurve) trackBlock.info.getBuilder(world, trackBlock.getPos());
         }
@@ -113,6 +111,10 @@ public class TrackSingleGeometrySegment {
         } else {
             this.baseCurve = builder.getCurve();
             this.pointsCache = builder.getPath(0.25 * gauge.scale());
+        }
+        if (trackBlock.info.settings.type.isTable()) {
+            builderWorldCache = world;
+            updateForTable(trackBlock.info.tablePos, trackBlock.info.settings.type);
         }
     }
 

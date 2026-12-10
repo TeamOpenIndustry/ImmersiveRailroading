@@ -98,6 +98,7 @@ public class TrackMultiGeometrySegment {
     protected void updateTablePos(double tablePos, boolean offline, long currentTime) {
         if(tablePos == this.tablePos) return;
         this.tablePos = tablePos;
+        cachedPositions = null;
         for(Map<Gauge, TrackSingleGeometrySegment> branch : paths) {
             for(Map.Entry<Gauge, TrackSingleGeometrySegment> entry : branch.entrySet()) {
                 TrackSingleGeometrySegment single = entry.getValue();

@@ -80,13 +80,12 @@ public class ItemLargeWrench extends CustomItem {
 								return ClickResult.ACCEPTED;
 							}
 							if (parent.info.settings.type == TrackItems.TURNTABLE) {
-								// Odd shaped turntables don't work
 								parent.setTurnTablePosition(VecUtil.toWrongYaw(
 										new Vec3d(parent.getPos()).add(0.5, 0, 0.5).subtract(
-												hit.add(pos))) + parent.info.placementInfo.yaw);
+												hit.add(pos))) + 180 - parent.info.placementInfo.facing().getAngle());
 								break;
 							} else if (parent.info.settings.type == TrackItems.TRANSFERTABLE){
-								parent.clickOnTransferTable(parent, pos);
+								parent.clickOnTransferTable(hit.add(pos));
 								break;
 							}
 						}

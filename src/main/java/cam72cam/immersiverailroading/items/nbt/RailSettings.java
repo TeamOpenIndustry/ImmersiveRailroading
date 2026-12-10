@@ -107,6 +107,11 @@ public class RailSettings {
         return mutable.immutable();
     }
 
+    public float getTableYawOffset() {
+        // The slots repeat every 90 degrees; the legacy default of 90 is zero offset.
+        return degrees % 90;
+    }
+
     private static class DegreesMapper implements TagMapper<Float> {
         @Override
         public TagAccessor<Float> apply(Class<Float> type, String fieldName, TagField tag) {

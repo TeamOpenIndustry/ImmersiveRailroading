@@ -129,11 +129,12 @@ public class RailInfo {
 	}
 
 	public RailInfo(ItemStack stack, PlacementInfo placementInfo, PlacementInfo customInfo) {
-		this(RailSettings.from(stack), placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0, MultiSwitchInfo.from(stack));
+		this(RailSettings.from(stack), placementInfo, customInfo, MultiSwitchInfo.from(stack));
 	}
 
 	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, MultiSwitchInfo multiSwitchInfo) {
-		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0, multiSwitchInfo);
+		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE,
+				settings.type == TrackItems.TURNTABLE ? MathUtil.trueModulus(-settings.getTableYawOffset(), 360) : 0, multiSwitchInfo);
 	}
 
 	public RailInfo withSettings(Consumer<RailSettings.Mutable> mod) {

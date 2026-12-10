@@ -372,12 +372,18 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				}
 				positive += builder.toString();
 			}
+		case 6:
+			if (this instanceof TileRail tr && tr.info != null && tr.info.settings.type == TrackItems.TRANSFERTABLE) {
+				// Legacy transfer tables were built using the nearest cardinal direction.
+				float yaw = (float) MathUtil.trueModulus(180 - tr.info.placementInfo.facing().getAngle(), 360);
+				tr.info = tr.info.with(mutable -> mutable.placementInfo = mutable.placementInfo.withYaw(yaw));
+			}
 		}
 		this.compileFilter();
 	}
 	@Override
 	public void save(TagCompound nbt) {
-		nbt.setInteger("version", 6);
+		nbt.setInteger("version", 7);
 	}
 
 	public TileRail getParentTile() {

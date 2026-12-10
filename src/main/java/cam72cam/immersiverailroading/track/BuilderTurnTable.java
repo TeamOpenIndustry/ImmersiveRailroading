@@ -81,9 +81,11 @@ public class BuilderTurnTable extends BuilderBase {
 		List<VecYPR> data = new ArrayList<>();
 
 		if (info.itemHeld) {
-			for (float angle = 0; angle < 360; angle += (90f / PlacementInfo.segmentation())) {
-				Vec3d gagPos = VecUtil.rotateWrongYaw(new Vec3d(0, 0, info.settings.length), angle - 90);
-				data.add(new VecYPR(gagPos.x + offset.x, gagPos.y + 1, gagPos.z + offset.z, -angle));
+			int slots = PlacementInfo.segmentation() * 4;
+			for (int slot = 0; slot < slots; slot++) {
+				float yaw = info.settings.getTableYawOffset() - slot * (360f / slots);
+				Vec3d gagPos = VecUtil.fromYaw(info.settings.length, yaw);
+				data.add(new VecYPR(gagPos.x + offset.x, gagPos.y + 1, gagPos.z + offset.z, yaw));
 			}
 		}
 
