@@ -27,7 +27,7 @@ public class BuilderTransferTable extends BuilderBase {
 
         Vec3i mainOffset = new Vec3i(-width / 2, 1, info.settings.length / 2);
         mainOffset = mainOffset.rotate(Rotation.from(info.placementInfo.facing()));
-        mainOffset = mainOffset.add(0, (int) info.placementInfo.placementPosition.y, 0);
+        mainOffset = mainOffset.add(0, (int) Math.floor(info.placementInfo.placementPosition.y), 0);
 
         this.setParentPos(mainOffset.down());
         TrackRail main = new TrackRail(this, mainOffset.down());
@@ -102,7 +102,7 @@ public class BuilderTransferTable extends BuilderBase {
     public int costFill() {
         int fillCount = 0;
         for (TrackBase track : tracks) {
-            if (track.rel.y == 1) {
+            if (track.solidNotRequired) {
                 continue;
             }
             if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {

@@ -111,20 +111,15 @@ public class RailRender {
 		TrackItems type = info.settings.type;
 		Vec3d near = info.placementInfo.placementPosition;
 
-		RenderState railState = state.clone();
-		if (type == TrackItems.TURNTABLE) {
-			railState.translate(near.x, previewHitY == null ? 0 : -1, near.z);
-		} else {
-			railState.translate(near);
-		}
+		RenderState railState = state.clone().translate(near);
 
 		MinecraftClient.startProfiler("rail");
 		renderer.renderRailModel(railState);
 		MinecraftClient.endProfiler();
 
 		RenderState bedState = state;
-		// Preserve the preview block offsets for tables and crossings.
-		if (previewHitY != null && (type.isTable() || type == TrackItems.CROSSING)) {
+		// Preserve the legacy preview block offsets for crossings.
+		if (previewHitY != null && type == TrackItems.CROSSING) {
 			double bedY = previewHitY == 0 ? -1 : previewHitY;
 			Vec3d far = info.customInfo.placementPosition;
 			if (near.x != far.x || near.z != far.z) {
