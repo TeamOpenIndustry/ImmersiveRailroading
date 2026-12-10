@@ -94,9 +94,8 @@ public class TileRailPreview extends BlockEntityTickable {
 		}
 
 		TrackSnapUtil.SnappedResult result = TrackSnapUtil.applySnapAndAdjust(player, getWorld(), pos, hit, endpointStack, false, false);
-		Vec3d snappedHit = result.hit();
-		Vec3d localHit = new Vec3d(snappedHit.x, Math.floor(snappedHit.y), snappedHit.z).add(result.pos()).subtract(getPos());
-		PlacementInfo endPoint = new PlacementInfo(endpointStack, result.yaw(), localHit, false, result.succeeded());
+		PlacementInfo endPoint = new PlacementInfo(endpointStack, result.yaw(), result.hit(), false, result.succeeded())
+				.offset(result.pos().subtract(getPos()));
 		settings = RailSettings.from(endpointStack);
 
 		boolean isTurn = type == TrackItems.TURN || type == TrackItems.TURN_V2;
