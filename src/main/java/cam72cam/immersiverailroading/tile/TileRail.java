@@ -87,13 +87,21 @@ public class TileRail extends TileRailBase {
 			TileRail parent = getParentTileWithoutDamage();
 			if(parent != null) {
 				parent.info = parent.info.with(b -> b.switchState = state);
+				boolean updatePlacementInfo = false;
 				if(parent.subInfos != null && !parent.subInfos.isEmpty()) {
+					if(!info.placementInfo.placementPosition.equals(parent.subInfos.get(info.switchBranchIndex - 2).placementInfo.placementPosition)) {
+						updatePlacementInfo = true;
+					}
 					parent.subInfos.set(info.switchBranchIndex - 2, info);
 				}
 				long currentTime = System.currentTimeMillis();
 				parent.setBuildTimeMs(currentTime);
 				parent.markAllDirty();
-				WorldData.get(getWorld()).updateSwitchState(parent.getPos(), state, false, currentTime);
+				if(updatePlacementInfo) { //todo we need better solution
+					WorldData.get(getWorld()).setTrackBlock(parent.getPos(), new TrackMultiGeometrySegment(parent, getWorld()));
+				} else {
+					WorldData.get(getWorld()).updateSwitchState(parent.getPos(), state, false, currentTime);
+				}
 			}
 		}
 	}
