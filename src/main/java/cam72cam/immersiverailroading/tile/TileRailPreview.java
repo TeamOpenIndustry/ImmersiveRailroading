@@ -173,7 +173,13 @@ public class TileRailPreview extends BlockEntityTickable {
 		if (item == null) {
 			return ItemStack.EMPTY;
 		}
-		return item;
+		ItemStack picked = item.copy();
+		MultiSwitchInfo multiSwitchInfo = MultiSwitchInfo.from(picked);
+		MultiSwitchInfo pickedInfo = multiSwitchInfo.withoutBranchCustomInfo();
+		if (pickedInfo != multiSwitchInfo) {
+			pickedInfo.write(picked);
+		}
+		return picked;
 	}
 
 	@Override

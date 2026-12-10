@@ -1157,7 +1157,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				mutable.rollAndOffsetInfo = mutable.pickRollAndOffsetInfo;
 				mutable.type = mutable.pickType;
 			}).write(stack);
-			if(parent.info.multiSwitchInfo != null) parent.info.multiSwitchInfo.write(stack);
+			if (parent.info.multiSwitchInfo != null) {
+				parent.info.multiSwitchInfo.withoutBranchCustomInfo().write(stack);
+			}
 		} else { // older data
 			parent.info.settings.with(mutable -> mutable.type = mutable.pickType).write(stack);
 		}

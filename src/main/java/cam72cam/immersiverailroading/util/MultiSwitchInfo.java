@@ -47,6 +47,13 @@ public record MultiSwitchInfo(
         return mutable.immutable();
     }
 
+    public MultiSwitchInfo withoutBranchCustomInfo() {
+        if (multiSwitchBranches == null || multiSwitchBranches.stream().noneMatch(branch -> branch.customInfo() != null)) {
+            return this;
+        }
+        return with(mutable -> mutable.multiSwitchBranches.replaceAll(branch -> new MultiSwitchBranch(branch.settings(), null)));
+    }
+
     public MultiSwitchInfo writeBranchWith(Consumer<MultiSwitchBranch.Mutable> mod, int index) {
         if(index < 0 || index >= multiSwitchBranches.size()) return this;
         MultiSwitchBranch branch = multiSwitchBranches.get(index);
