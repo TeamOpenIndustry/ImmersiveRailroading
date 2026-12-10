@@ -91,7 +91,7 @@ public abstract class BuilderBase {
 							tileRail.getPos(),
 							new TrackMultiGeometrySegment(tileRail, world)
 					);
-				} else {
+				} else if(track.placeRailGag()) {
 					track.placeTrack(true).markDirty();
 				}
 

@@ -6,10 +6,7 @@ import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.render.rail.RailRender;
 import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
-import cam72cam.immersiverailroading.util.TrackFaceTransSetting;
-import cam72cam.immersiverailroading.util.EndPointData;
-import cam72cam.immersiverailroading.util.PlacementInfo;
-import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.*;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.item.ItemStack;
@@ -56,7 +53,8 @@ public class TrackExchangerModel implements ItemRender.IItemModel {
 						data.railBed, ItemStack.EMPTY,
 						false,
 						false,
-						1, 1
+						1, 1,
+						new RailBlockPlacementSetting()
 				),
 				new PlacementInfo(Vec3d.ZERO, TrackDirection.NONE, 0, Vec3d.ZERO),
 				null,

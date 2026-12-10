@@ -399,7 +399,8 @@ public class TrackSingleGeometrySegment {
                 TrackDirection.NONE, new TrackFaceTransSetting(0.1f, facePivotType, facePivotOffset),
                 Fuzzy.DIRT.example(), ItemStack.EMPTY,
                 false, false,
-                0, 0
+                0, 0,
+                new RailBlockPlacementSetting()
         );
         RailInfo info = new RailInfo(
                 settings,
@@ -429,7 +430,8 @@ public class TrackSingleGeometrySegment {
                 TrackDirection.NONE, new TrackFaceTransSetting(0.1f, facePivotType, facePivotOffset),
                 Fuzzy.DIRT.example(), ItemStack.EMPTY,
                 false, false,
-                0, 0
+                0, 0,
+                new RailBlockPlacementSetting()
         );
         RailInfo info = new RailInfo(
                 settings,

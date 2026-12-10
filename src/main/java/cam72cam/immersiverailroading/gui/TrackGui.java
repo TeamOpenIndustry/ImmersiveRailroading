@@ -103,6 +103,9 @@ public class TrackGui implements IScreen {
 	private Button insertBranchButton;
 	private Button removeBranchButton;
 
+	// railBlockPlacement
+	private Button railBlockPlacementButton;
+
 	// Other Gui
 	private Button trackExtraGuiButton;
 	private Button trackEndPointGuiButton;
@@ -703,6 +706,15 @@ public class TrackGui implements IScreen {
 
 				updateSelectedWay(multiSwitchBranchSelected);
 				refreshUI();
+			}
+		};
+
+		railBlockPlacementButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height * 6, width / 2, height, GuiText.TRACK_PLACE_RAIL_GAG.toString(selectedWaySettings.railBlockPlacementSetting.placeRailGag())) {
+			@Override
+			public void onClick(Player.Hand hand) {
+				RailBlockPlacementSetting setting = new RailBlockPlacementSetting(!selectedWaySettings.railBlockPlacementSetting.placeRailGag());
+				applyGlobal(m -> m.railBlockPlacementSetting = setting);
+				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(selectedWaySettings.railBlockPlacementSetting.placeRailGag()));
 			}
 		};
 

@@ -161,6 +161,7 @@ gui.immersiverailroading:track.place_blueprint_false=直接放置轨道
 gui.immersiverailroading:track.current_switch_branch=分支：%s/%s
 gui.immersiverailroading:track.insert_switch_branch=插入
 gui.immersiverailroading:track.remove_switch_branch=删除
+gui.immersiverailroading:track.place_rail_gag=放置子块： %s
 
 gui.immersiverailroading:track.arc_len_factor=曲线位置百分比：%s
 gui.immersiverailroading:track.roll_offset_type=超高垂直偏移方式

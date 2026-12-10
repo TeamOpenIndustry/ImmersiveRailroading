@@ -30,8 +30,6 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
 
         mainBranchBuilder = constructBuilder(mainInfo, info.multiSwitchInfo.realShapeType(), pos);
 
-        HashSet<Vec3i> pubic = mainBranchBuilder.positions; // todo
-
         for(int i = 0; i < info.multiSwitchInfo.multiSwitchBranches().size(); i++) {
             MultiSwitchBranch branch = info.multiSwitchInfo.multiSwitchBranches().get(i);
             RailInfo branchInfo = new RailInfo(

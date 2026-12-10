@@ -169,6 +169,7 @@ gui.immersiverailroading:track.place_blueprint_false=Place:      Track
 gui.immersiverailroading:track.current_switch_branch=Branch:%s/%s
 gui.immersiverailroading:track.insert_switch_branch=Insert
 gui.immersiverailroading:track.remove_switch_branch=Remove
+gui.immersiverailroading:track.place_rail_gag=Place Gag: %s
 
 gui.immersiverailroading:track.arc_len_factor=Curve Percentage: %s
 gui.immersiverailroading:track.roll_offset_type=Roll Vertical Offset

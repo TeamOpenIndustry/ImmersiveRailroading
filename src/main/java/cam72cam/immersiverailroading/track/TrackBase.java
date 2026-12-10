@@ -23,6 +23,7 @@ public abstract class TrackBase {
 	private float bedHeight;
 	private float railHeight;
 	private Plane bedFace;
+	private boolean placeRailGag = true;
 	//Override default value
 	private boolean scaleModel = true;
 
@@ -168,6 +169,12 @@ public abstract class TrackBase {
 	}
 	public float getRailHeight() {
 		return railHeight;
+	}
+	public boolean placeRailGag() {
+		return placeRailGag;
+	}
+	public void setRailGagPlacement(boolean placeRailGag) {
+		this.placeRailGag = placeRailGag;
 	}
 
 	public void setBedFace(Plane bedFace) {

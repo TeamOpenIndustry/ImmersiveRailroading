@@ -40,6 +40,12 @@ public class SpawnUtil {
 
 			TrackMultiGeometrySegment seg = null;
 			List<Vec3i> parents = wd.getParentsAt(pos);
+			if(parents == null) {
+				parents = wd.getParentsAt(pos.up());
+			}
+			if(parents == null) {
+				parents = wd.getParentsAt(pos.down());
+			}
 			if (parents != null) {
 				for (Vec3i parentAbs : parents) {
 					seg = wd.getTrackBlockEnsured(parentAbs);
