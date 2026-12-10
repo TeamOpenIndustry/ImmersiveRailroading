@@ -16,7 +16,13 @@ import java.util.List;
 import java.util.concurrent.*;
 
 public class RailRender {
-	private static final ExpireableMap<String, RailRender> cache = new ExpireableMap<>();
+	record PlacementKey(String id, Vec3d near, boolean hasBedFill) {
+		PlacementKey(RailInfo info) {
+			this(info.uniqueID, info.placementInfo.placementPosition, !info.settings.railBedFill.isEmpty());
+		}
+	}
+
+	private static final ExpireableMap<PlacementKey, RailRender> cache = new ExpireableMap<>();
 
 	private static final ExecutorService pool = new ThreadPoolExecutor(0, Runtime.getRuntime().availableProcessors(),
 			5L, TimeUnit.SECONDS,
@@ -81,15 +87,16 @@ public class RailRender {
 		if (!isLoaded) {
 			startLoad();
 		} else {
-			RailBaseOverlayRender.draw(info, tracks, pos, state);
+			RailBaseOverlayRender.draw(info, tracks, world, pos, state);
 		}
 	}
 
 	public static RailRender get(RailInfo info) {
-		RailRender cached = cache.get(info.uniqueID);
+		PlacementKey key = new PlacementKey(info);
+		RailRender cached = cache.get(key);
 		if (cached == null) {
 			cached = new RailRender(info);
-			cache.put(info.uniqueID, cached);
+			cache.put(key, cached);
 		}
 		return cached;
 	}
@@ -102,6 +109,7 @@ public class RailRender {
 		RailRender renderer = get(info);
 
 		RenderState railRenderState = state.clone();
+		RenderState overlayState = renderOverlay ? state.clone() : null;
 		Vec3d off = info.placementInfo.placementPosition;
 
 		// just added by test result... why?
@@ -131,7 +139,9 @@ public class RailRender {
 			MinecraftClient.endProfiler();
 
 			MinecraftClient.startProfiler("overlay");
-			renderer.renderRailMissing(world, pos, state);
+			double previewY = originPlacementPos == null ? 0 : originPlacementPos.y;
+			overlayState.translate(-off.x, -off.y - previewY, -off.z);
+			renderer.renderRailMissing(world, pos, overlayState);
 			MinecraftClient.endProfiler();
 		}
 	}

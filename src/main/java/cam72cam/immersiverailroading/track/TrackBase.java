@@ -12,12 +12,10 @@ import cam72cam.mod.math.Plane;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.util.Facing;
 import cam72cam.mod.util.SingleCache;
+import cam72cam.mod.world.World;
 
 public abstract class TrackBase {
 	public BuilderBase builder;
-	//In overlays we have to use the re-defined origin, overwrite here
-	//TODO Find a better workaround
-	protected Vec3i correctedOverlayBuilder;
 
 	protected Vec3i rel;
 	private float bedHeight;
@@ -38,33 +36,43 @@ public abstract class TrackBase {
 		this.builder = builder;
 		this.rel = rel;
 		this.block = block;
-		this.correctedOverlayBuilder = builder.pos;
 	}
 
 	private final SingleCache<Vec3i, Vec3i> downCache = new SingleCache<>(pos -> getBedFillPos(pos, getBedFace()));
 	public boolean isDownSolid(boolean countFill) {
-		Vec3i pos = downCache.get(getPos());
+		return isDownSolid(builder.world, getPos(), countFill);
+	}
+
+	private boolean isDownSolid(World world, Vec3i trackPos, boolean countFill) {
+		Vec3i pos = downCache.get(trackPos);
 		return
             // Config to bypass solid block requirement
             !Config.ConfigDamage.requireSolidBlocks ||
             // Turn table override
             solidNotRequired ||
             // Valid block beneath
-            builder.world.isTopSolid(pos) ||
+            world.isTopSolid(pos) ||
             // BlockType below is replaceable and we will replace it with something
-            countFill && (BlockUtil.canBeReplaced(builder.world, pos, false) && !builder.info.settings.railBedFill.isEmpty()) ||
+            countFill && (BlockUtil.canBeReplaced(world, pos, false) && !builder.info.settings.railBedFill.isEmpty()) ||
             // BlockType below is an IR Rail
-            BlockUtil.isIRRail(builder.world, pos);
+            BlockUtil.isIRRail(world, pos);
 	}
 
 	public boolean isOverTileRail() {
-		return builder.world.getBlockEntity(getPos(), TileRail.class) != null && this instanceof TrackGag;
+		return isOverTileRail(builder.world, getPos());
+	}
+
+	private boolean isOverTileRail(World world, Vec3i pos) {
+		return world.getBlockEntity(pos, TileRail.class) != null && this instanceof TrackGag;
 	}
 
 	public boolean canPlaceTrack() {
-		Vec3i pos = getPos();
+		return canPlaceTrack(builder.world, getPos());
+	}
 
-		return isDownSolid(true) && (BlockUtil.canBeReplaced(builder.world, pos, flexible || builder.overrideFlexible) || isOverTileRail());
+	public boolean canPlaceTrack(World world, Vec3i pos) {
+		return isDownSolid(world, pos, true)
+				&& (BlockUtil.canBeReplaced(world, pos, flexible || builder.overrideFlexible) || isOverTileRail(world, pos));
 	}
 
 	public void tryPlaceBedFill() {
@@ -149,7 +157,7 @@ public abstract class TrackBase {
 
 	private final SingleCache<Vec3i, Vec3i> posCache = new SingleCache<>(pos -> pos.add(rel));
 	public Vec3i getPos() {
-		return posCache.get(correctedOverlayBuilder);
+		return posCache.get(builder.pos);
 	}
 
 	public void setHeight(float height) {
@@ -189,10 +197,6 @@ public abstract class TrackBase {
 
 	public boolean isFlexible() {
 		return this.flexible;
-	}
-
-	public void overrideBuilderPos(Vec3i pos) {
-		this.correctedOverlayBuilder = pos;
 	}
 
 	public void overrideParent(Vec3i blockPos) {

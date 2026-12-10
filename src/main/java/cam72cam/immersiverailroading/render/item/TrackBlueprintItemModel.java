@@ -90,7 +90,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 		placementInfo = placementInfo.offset(RailSettings.from(snappedStack).nearPointData.offset());
 		RailInfo info = new RailInfo(snappedStack, placementInfo, null);
 
-		String key = info.uniqueID + info.placementInfo.placementPosition;
+		String key = info.uniqueID + info.placementInfo.placementPosition + !info.settings.railBedFill.isEmpty();
 		RailInfo cached = infoCache.get(key);
 		if (cached != null) {
 			info = cached;
