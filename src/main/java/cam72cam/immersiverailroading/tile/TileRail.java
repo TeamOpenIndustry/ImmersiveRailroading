@@ -9,6 +9,7 @@ import cam72cam.immersiverailroading.entity.physics.Simulation;
 import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
+import cam72cam.immersiverailroading.track.BuilderBase;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Attachment;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
@@ -348,22 +349,19 @@ public class TileRail extends TileRailBase {
 		}
 
 		if (tracks == null) {
-			if(info.settings.type == TrackItems.SWITCH) {
-				tracks = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos())).getTracksForFloating();
-			} else if(info.settings.type == TrackItems.MULTISWITCH) {
-				tracks = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType()).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos())).getTracksForFloating();
-			} else {
-				tracks = info.getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos())).getTracksForFloating();
+			RailInfo trackInfo = info;
+			if (info.settings.type == TrackItems.SWITCH) {
+				trackInfo = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT);
+			} else if (info.settings.type == TrackItems.MULTISWITCH) {
+				trackInfo = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType());
 			}
-			// This is just terrible
-			Vec3i offset = getPos().subtract(tracks.get(0).getPos());
-			if(info.settings.type == TrackItems.SWITCH) {
-				tracks = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos().add(offset))).getTracksForFloating();
-			} else if(info.settings.type == TrackItems.MULTISWITCH) {
-				tracks = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType()).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos().add(offset))).getTracksForFloating();
-			} else {
-				tracks = info.getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos())).getTracksForFloating();
+			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
+			if (info.settings.type.isTable()) {
+				// Table layouts are relative to their fixed center block.
+				Vec3i origin = getPos().add(getPos().subtract(builder.getParentPos()));
+				builder = trackInfo.getBuilder(getWorld(), origin);
 			}
+			tracks = builder.getTracksForFloating();
 		}
 
 
@@ -378,7 +376,7 @@ public class TileRail extends TileRailBase {
 				floating++;
 			}
 		}
-		return floating / (double)total;
+		return total == 0 ? 0 : floating / (double)total;
 	}
 
 	public void markAllDirty() {
