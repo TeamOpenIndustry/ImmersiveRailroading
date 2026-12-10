@@ -147,8 +147,13 @@ public record MultiSwitchBranch(
                 this.settings.direction
         };
         String id = Arrays.toString(props);
-        if (customInfo != null) {
-            id += customInfo;
+        if (customInfo != null) { // need to write all or we will pollute the key and get empty model
+            id += (""
+                    + customInfo.placementPosition
+                    + customInfo.yaw
+                    + customInfo.direction.name()
+                    + customInfo.control
+            );
         }
         if(this.settings.rollAndOffsetInfo != null){
             id += this.settings.rollAndOffsetInfo;
