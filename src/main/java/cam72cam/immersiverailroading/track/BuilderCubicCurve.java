@@ -378,14 +378,17 @@ public class BuilderCubicCurve extends BuilderIterator {
 		List<Vec3i> branchOffsets = new ArrayList<>();
 		for (int i = 0; i < branches.size(); i++) {
 			BuilderCubicCurve branch = branches.get(i);
-			branchInfos.add(branch.info);
 			BuilderBase branchStart = branch;
 			if (branch.subBuilders != null) {
 				branchStart = branch.subBuilders.getFirst();
 				int branchIndex = i + 2;
 				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
 			}
-			branchOffsets.add(branchStart.getParentPos().subtract(getParentPos()));
+			Vec3i branchPos = branchStart.getParentPos();
+			branchInfos.add(info.settings.type == TrackItems.MULTISWITCH
+					? branch.info.offset(branch.pos.subtract(branchPos))
+					: branch.info);
+			branchOffsets.add(branchPos.subtract(getParentPos()));
 		}
 
 		if (subBuilders == null) {

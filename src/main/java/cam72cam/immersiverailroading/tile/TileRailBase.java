@@ -1186,7 +1186,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				}
 				SwitchState state = SwitchUtil.getSwitchState(switchTile);
 				if (state != SwitchState.NONE) {
-					state = SwitchUtil.getSwitchState(switchTile);
 					switchTile.setSwitchState(state);
 				}
 			}
