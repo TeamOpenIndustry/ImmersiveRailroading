@@ -373,6 +373,36 @@ public class BuilderCubicCurve extends BuilderIterator {
 		}
 	}
 
+	void buildSwitch(List<BuilderCubicCurve> branches) {
+		List<RailInfo> branchInfos = new ArrayList<>();
+		List<Vec3i> branchOffsets = new ArrayList<>();
+		for (int i = 0; i < branches.size(); i++) {
+			BuilderCubicCurve branch = branches.get(i);
+			branchInfos.add(branch.info);
+			BuilderBase branchStart = branch;
+			if (branch.subBuilders != null) {
+				branchStart = branch.subBuilders.getFirst();
+				int branchIndex = i + 2;
+				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
+			}
+			branchOffsets.add(branchStart.getParentPos().subtract(getParentPos()));
+		}
+
+		if (subBuilders == null) {
+			super.build(rail -> {
+				rail.subInfos = branchInfos;
+				rail.subInfoPos = new ArrayList<>();
+				for (Vec3i offset : branchOffsets) {
+					rail.subInfoPos.add(rail.getPos().add(offset));
+				}
+			});
+		} else {
+			// Keep the normal CUSTOM segment build for a split main track.
+			build();
+		}
+		branches.forEach(BuilderBase::build);
+	}
+
 	@Override
 	public void clearArea() {
 		if (subBuilders == null) {

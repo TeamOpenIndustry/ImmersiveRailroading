@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 //TODO @cam72cam use Vec3i and Vec3i
 
@@ -55,6 +56,10 @@ public abstract class BuilderBase {
 	}
 	
 	public void build() {
+		build(rail -> {});
+	}
+
+	protected void build(Consumer<TileRail> initializeRail) {
 		/*
 		Assume we have already tested.
 		There are a few edge cases which break with overlapping split builders
@@ -74,18 +79,7 @@ public abstract class BuilderBase {
 
 				if(track instanceof TrackRail) {
 					TileRail tileRail = (TileRail) track.placeTrack(true);
-					if(info.settings.type == TrackItems.SWITCH && info.builderBranchBridge != null) {
-						tileRail.subInfos = info.builderBranchBridge;
-						tileRail.subInfoPos = new ArrayList<>();
-						tileRail.subInfoPos.add(tileRail.getPos().add(info.builderBranchPosBridge.getFirst()));
-					}
-					if(info.settings.type == TrackItems.MULTISWITCH && info.builderBranchBridge != null) {
-						tileRail.subInfos = info.builderBranchBridge;
-						tileRail.subInfoPos = new ArrayList<>();
-						for(int i = 0; i < tileRail.subInfos.size(); i++) {
-							tileRail.subInfoPos.add(tileRail.getPos().add(info.builderBranchPosBridge.get(i)));
-						}
-					}
+					initializeRail.accept(tileRail);
 					tileRail.markDirty();
 					tileRail.setBuildTimeMs(System.currentTimeMillis());
 					WorldData.get(world).setTrackBlock(

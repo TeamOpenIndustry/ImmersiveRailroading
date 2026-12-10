@@ -118,21 +118,7 @@ public class BuilderSwitch extends BuilderBase implements IIterableTrack {
 	
 	@Override
 	public void build() {
-		// information bridge... we have no other way to do this?
-		straightBuilder.info.builderBranchBridge = new ArrayList<>();
-		straightBuilder.info.builderBranchPosBridge = new ArrayList<>();
-		straightBuilder.info.builderBranchBridge.add(turnBuilder.info);
-		if(turnBuilder.getSubBuilders() != null) {
-			BuilderCubicCurve subBuilder = (BuilderCubicCurve) turnBuilder.getSubBuilders().getFirst();
-			subBuilder.info = subBuilder.info.with(mutable -> mutable.switchBranchIndex = 2);
-			straightBuilder.info.builderBranchPosBridge.add(subBuilder.getParentPos().subtract(straightBuilder.getParentPos()));
-		} else {
-			straightBuilder.info.builderBranchPosBridge.add(turnBuilder.getParentPos().subtract(straightBuilder.getParentPos()));
-		}
-		straightBuilder.build();
-		straightBuilder.info.builderBranchBridge = null;
-		straightBuilder.info.builderBranchPosBridge = null;
-		turnBuilder.build();
+		straightBuilder.buildSwitch(List.of(turnBuilder));
 	}
 	
 	@Override

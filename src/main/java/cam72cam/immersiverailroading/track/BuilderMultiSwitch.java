@@ -162,26 +162,7 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
 
     @Override
     public void build() {
-        mainBranchBuilder.info.builderBranchPosBridge = new ArrayList<>();
-        mainBranchBuilder.info.builderBranchBridge = new ArrayList<>();
-        for(int i = 0; i < nonMainBuilders.size(); i++) {
-            BuilderCubicCurve builder = nonMainBuilders.get(i);
-            mainBranchBuilder.info.builderBranchBridge.add(builder.info);
-            if(builder.getSubBuilders() != null) {
-                BuilderCubicCurve subBuilder = (BuilderCubicCurve) builder.getSubBuilders().getFirst();
-                int finalI = i;
-                subBuilder.info = subBuilder.info.with(mutable -> mutable.switchBranchIndex = finalI + 2);
-                mainBranchBuilder.info.builderBranchPosBridge.add(subBuilder.getParentPos().subtract(mainBranchBuilder.getParentPos()));
-            } else {
-                Vec3i t1 = builder.getParentPos();
-                Vec3i t2 = mainBranchBuilder.getParentPos();
-                mainBranchBuilder.info.builderBranchPosBridge.add(builder.getParentPos().subtract(mainBranchBuilder.getParentPos()));
-            }
-        }
-        mainBranchBuilder.build();
-        mainBranchBuilder.info.builderBranchBridge = null;
-        mainBranchBuilder.info.builderBranchPosBridge = null;
-        for(BuilderCubicCurve builder : nonMainBuilders) builder.build();
+        mainBranchBuilder.buildSwitch(nonMainBuilders);
     }
 
     @Override
