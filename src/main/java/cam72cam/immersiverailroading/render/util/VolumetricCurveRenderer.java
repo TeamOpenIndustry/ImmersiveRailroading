@@ -165,7 +165,7 @@ public class VolumetricCurveRenderer {
         Vec3d hit = MinecraftClient.getPosMouseOver();
         if (block == null && MinecraftClient.getEntityMouseOver() != null) return null;
 
-        TrackCircuitMarker.Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, block, hit,
+        TrackCircuitMarker.Anchor anchor = TrackSnapUtil.getAimedTrackSample(player, world, block, hit,
                 ItemTrackCircuitMarker.PLACEMENT_RADIUS);
         if (anchor == null) return null;
 

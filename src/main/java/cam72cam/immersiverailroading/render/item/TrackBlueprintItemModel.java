@@ -1,7 +1,9 @@
 package cam72cam.immersiverailroading.render.item;
 
+import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.TrackItems;
+import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.util.collection.ExpireableMap;
 import cam72cam.immersiverailroading.render.rail.RailRender;
 import cam72cam.immersiverailroading.util.*;
@@ -76,11 +78,21 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 
 	private static ExpireableMap<String, RailInfo> infoCache = new ExpireableMap<>();
 	public static void renderMouseover(Player player, ItemStack stack, Vec3i pos, Vec3d vec, RenderState state, float partialTicks) {
-		Vec3d hit = vec.subtract(pos);
-		World world = player.getWorld();
+		renderAimed(player, stack, pos, vec.subtract(pos), state.translate(GlobalRender.getCameraPos(partialTicks).scale(-1)));
+	}
 
+	public static void renderAimedAir(RenderState state, float partialTicks) {
+		Player player = MinecraftClient.getPlayer();
+		if (player == null || MinecraftClient.getBlockMouseOver() != null || MinecraftClient.getEntityMouseOver() != null) return;
+		ItemStack stack = player.getHeldItem(Player.Hand.PRIMARY);
+		if (stack.is(IRItems.ITEM_TRACK_BLUEPRINT)) renderAimed(player, stack, null, null, state.clone());
+	}
+
+	private static void renderAimed(Player player, ItemStack stack, Vec3i pos, Vec3d hit, RenderState state) {
+		World world = player.getWorld();
 		ItemStack snappedStack = stack.copy();
 		TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, snappedStack, true, false);
+		if (result == null) return;
 		pos = result.pos();
 		hit = result.hit();
 		float yaw = result.yaw();
@@ -101,8 +113,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 		state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.5f)).lightmap(1, 1);
 
 
-		Vec3d cameraPos = GlobalRender.getCameraPos(partialTicks);
-		state.translate(new Vec3d(pos).subtract(cameraPos));
+		state.translate(new Vec3d(pos));
 		RailRender.renderPreview(info, world, pos, state, null);
 	}
 }

@@ -26,7 +26,8 @@ import java.util.*;
 import java.util.function.Predicate;
 
 public class TrackSnapUtil {
-    private static final double CIRCUIT_RAY_TIE_EPSILON = 1e-12;
+    private static final double TRACK_RAY_TIE_EPSILON = 1e-12;
+    public static final double TRACK_AIM_RADIUS = 0.75;
 
     public static VecYPR getNeighborNodeByTile(Player player, World world, Vec3i pos, Vec3d hit, ItemStack stack, boolean isNear) {
         RailSettings stackInfo = RailSettings.from(stack);
@@ -225,10 +226,7 @@ public class TrackSnapUtil {
                     List<VecYPR> points = single.pointsCache;
                     if (points.isEmpty()) continue;
 
-                    Vec3i parentPos = single.getAbsPos();
-                    RailInfo info = single.getAndUpdateBuilder(world).info;
-                    Vec3d pp = info.placementInfo.placementPosition;
-                    Vec3d offset = new Vec3d(parentPos.x + pp.x, parentPos.y + pp.y, parentPos.z + pp.z);
+                    Vec3d offset = blueprintSampleOffset(single, world);
 
                     if (points.size() > 1) {
                         VecYPR first = points.get(0);
@@ -324,26 +322,32 @@ public class TrackSnapUtil {
         addParentsAt(data, pos, clickedParents);
         if (data.getTrackBlockLoaded(pos) != null) clickedParents.add(pos);
 
-        TrackCircuitMarker.Anchor anchor = findCircuitSample(data, world, clickedParents, worldHit, maxDistanceSquared, gauge, null, 0, null);
+        TrackCircuitMarker.Anchor anchor = findTrackSample(data, world, clickedParents, worldHit, maxDistanceSquared, gauge, false, null, 0, null);
         if (anchor != null) return anchor;
 
         // Include adjacent blocks because the rail centerline can lie above its block footprint.
         int blockRadius = (int) Math.ceil(radius) + 1;
         Set<Vec3i> nearbyParents = getTrackParentsNear(data, pos, blockRadius);
         nearbyParents.removeAll(clickedParents);
-        return findCircuitSample(data, world, nearbyParents, worldHit, maxDistanceSquared, gauge, null, 0, null);
+        return findTrackSample(data, world, nearbyParents, worldHit, maxDistanceSquared, gauge, false, null, 0, null);
     }
 
-    public static TrackCircuitMarker.Anchor getAimedCircuitSample(Player player, World world, Vec3i block, Vec3d hit,
+    public static TrackCircuitMarker.Anchor getAimedTrackSample(Player player, World world, Vec3i block, Vec3d hit,
                                                                   double radius) {
         if (block != null && BlockUtil.isIRRail(world, block)) {
             return getNearestCircuitSample(world, block, hit.subtract(block), radius);
         }
-        return getAimedCircuitSample(player, world, block, hit, radius, null);
+        return getAimedTrackSample(player, world, block, hit, radius, null);
     }
 
-    public static TrackCircuitMarker.Anchor getAimedCircuitSample(Player player, World world, Vec3i block, Vec3d hit,
+    public static TrackCircuitMarker.Anchor getAimedTrackSample(Player player, World world, Vec3i block, Vec3d hit,
                                                                   double radius, Predicate<TrackCircuitMarker.Anchor> filter) {
+        return getAimedTrackSample(player, world, block, hit, radius, 0, false, filter);
+    }
+
+    private static TrackCircuitMarker.Anchor getAimedTrackSample(Player player, World world, Vec3i block, Vec3d hit,
+                                                                 double radius, double gauge, boolean endpointsOnly,
+                                                                 Predicate<TrackCircuitMarker.Anchor> filter) {
         WorldData data = WorldData.get(world);
         if (data == null) return null;
         Vec3d origin = player.getPositionEyes();
@@ -358,11 +362,12 @@ public class TrackSnapUtil {
         } else if (origin.distanceToSquared(hit) > reach * reach) {
             return null;
         }
-        return getCircuitSampleAlongRay(data, world, origin, hit, radius, filter);
+        return getTrackSampleAlongRay(data, world, origin, hit, radius, gauge, endpointsOnly, filter);
     }
 
-    static TrackCircuitMarker.Anchor getCircuitSampleAlongRay(WorldData data, World world, Vec3d origin, Vec3d end,
-                                                               double radius, Predicate<TrackCircuitMarker.Anchor> filter) {
+    static TrackCircuitMarker.Anchor getTrackSampleAlongRay(WorldData data, World world, Vec3d origin, Vec3d end,
+                                                             double radius, double gauge, boolean endpointsOnly,
+                                                             Predicate<TrackCircuitMarker.Anchor> filter) {
         if (!Double.isFinite(radius) || radius < 0) return null;
         Vec3d ray = end.subtract(origin);
         double lengthSquared = ray.lengthSquared();
@@ -384,7 +389,39 @@ public class TrackSnapUtil {
                 }
             }
         }
-        return findCircuitSample(data, world, parents, origin, radius * radius, 0, ray, lengthSquared, filter);
+        return findTrackSample(data, world, parents, origin, radius * radius, gauge, endpointsOnly, ray, lengthSquared, filter);
+    }
+
+    private static VecYPR getAimedBlueprintEndpoint(Player player, World world, Vec3i block, Vec3d hit,
+                                                    Gauge gauge, boolean snapYaw) {
+        TrackCircuitMarker.Anchor anchor = getAimedTrackSample(player, world, block, hit, TRACK_AIM_RADIUS,
+                gauge.value(), true, null);
+        if (anchor == null) return null;
+
+        TrackSingleGeometrySegment segment = WorldData.get(world).getCircuitSegment(anchor.path());
+        int index = anchor.sampleIndex();
+        VecYPR sample = segment.pointsCache.get(index);
+        float headYaw = (player.getRotationYawHead() + 360) % 360;
+        float yaw = sample.getYaw();
+        float pitch = sample.getPitch();
+        float roll = sample.getRoll();
+
+        if (segment.pointsCache.size() == 1 && VecUtil.delta(yaw, headYaw) > 90) {
+            yaw += 180;
+            roll = -roll;
+        }
+        if (index != 0 || segment.pointsCache.size() == 1) {
+            yaw += 180;
+            pitch = -pitch;
+        } else {
+            roll = -roll;
+        }
+        return new VecYPR(sample.add(blueprintSampleOffset(segment, world)),
+                snapYaw ? (540 - yaw) % 360 : headYaw, pitch, roll);
+    }
+
+    private static Vec3d blueprintSampleOffset(TrackSingleGeometrySegment segment, World world) {
+        return segment.getAndUpdateBuilder(world).info.placementInfo.placementPosition.add(segment.getAbsPos());
     }
 
     public static int getCircuitSampleSide(WorldData data, TrackCircuitMarker.Anchor anchor, float playerYaw) {
@@ -421,8 +458,8 @@ public class TrackSnapUtil {
         if (atPosition != null) parents.addAll(atPosition);
     }
 
-    private static TrackCircuitMarker.Anchor findCircuitSample(WorldData data, World world, Set<Vec3i> parents,
-                                                              Vec3d origin, double maxDistanceSquared, double gauge,
+    private static TrackCircuitMarker.Anchor findTrackSample(WorldData data, World world, Set<Vec3i> parents,
+                                                              Vec3d origin, double maxDistanceSquared, double gauge, boolean endpointsOnly,
                                                               Vec3d ray, double rayLengthSquared, Predicate<TrackCircuitMarker.Anchor> filter) {
         TrackCircuitMarker.Anchor best = null;
         double bestDistanceSquared = maxDistanceSquared;
@@ -438,10 +475,12 @@ public class TrackSnapUtil {
                 List<TrackSingleGeometrySegment> segments = new ArrayList<>(paths.get(pathIndex).values());
                 segments.sort(Comparator.comparingDouble(segment -> segment.gauge.value()));
                 for (TrackSingleGeometrySegment segment : segments) {
-                    if (gauge > 0 && segment.gauge.value() != gauge) continue;
+                    double gaugeTolerance = endpointsOnly ? 1e-6 : 0;
+                    if (gauge > 0 && Math.abs(segment.gauge.value() - gauge) > gaugeTolerance) continue;
                     Vec3d localOrigin = origin.subtract(segment.getPhysicalSampleOffset(world));
                     List<VecYPR> points = segment.pointsCache;
-                    for (int sampleIndex = 0; sampleIndex < points.size(); sampleIndex++) {
+                    int step = endpointsOnly ? Math.max(1, points.size() - 1) : 1;
+                    for (int sampleIndex = 0; sampleIndex < points.size(); sampleIndex += step) {
                         Vec3d sample = points.get(sampleIndex);
                         double depth = 0;
                         double distanceSquared;
@@ -456,7 +495,7 @@ public class TrackSnapUtil {
                         }
                         if (!(distanceSquared <= maxDistanceSquared)) continue;
                         double difference = distanceSquared - bestDistanceSquared;
-                        double tolerance = ray == null ? 0 : CIRCUIT_RAY_TIE_EPSILON;
+                        double tolerance = ray == null ? 0 : TRACK_RAY_TIE_EPSILON;
                         if (best == null || difference < -tolerance || Math.abs(difference) <= tolerance && depth < bestDepth) {
                             TrackCircuitMarker.Anchor candidate = new TrackCircuitMarker.Anchor(parent, pathIndex,
                                     segment.gauge.value(), sampleIndex);
@@ -489,9 +528,13 @@ public class TrackSnapUtil {
         EndPointData pointData = isNear ? stackInfo.nearPointData : stackInfo.farPointData;
 
         if (pointData.trackSnapSettings().snapPos()) {
-            if(Config.ConfigDebug.offWorldPathing) {
-                snapped = getNeighborNodeOffline(player, world, pos, hit, stack, isNear);
-            } else {
+            if (Config.ConfigDebug.offWorldPathing) {
+                if (pos != null) snapped = getNeighborNodeOffline(player, world, pos, hit, stack, isNear);
+                if (snapped == null && (pos == null || !BlockUtil.isIRRail(world, pos))) {
+                    snapped = getAimedBlueprintEndpoint(player, world, pos, pos == null ? null : hit.add(pos),
+                            stackInfo.gauge, pointData.trackSnapSettings().snapYaw());
+                }
+            } else if (pos != null) {
                 snapped = getNeighborNodeByTile(player, world, pos, hit, stack, isNear);
             }
             if (snapped != null) {
@@ -578,6 +621,7 @@ public class TrackSnapUtil {
             }
         }
 
+        if (pos == null) return null;
         if (!succeeded && hit.y - Math.floor(hit.y) >= 0.5) {
             hit = hit.add(0, 1, 0);
         }

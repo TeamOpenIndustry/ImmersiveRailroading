@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.GuiText;
 import cam72cam.immersiverailroading.library.GuiTypes;
+import cam72cam.immersiverailroading.library.Permissions;
 import cam72cam.immersiverailroading.library.TrackDirection;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
@@ -48,9 +49,16 @@ public class ItemTrackBlueprint extends CustomItem {
 
 	@Override
 	public void onClickAir(Player player, World world, Player.Hand hand) {
-		if (world.isClient && hand == Player.Hand.PRIMARY) {
-			GuiTypes.RAIL.open(player);
-        }
+		if (hand != Player.Hand.PRIMARY) return;
+
+		ItemStack snappedStack = player.getHeldItem(hand).copy();
+		boolean preview = RailSettings.from(snappedStack).isPreview;
+		TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, null, null, snappedStack, true, preview);
+		if (result == null) {
+			if (world.isClient) GuiTypes.RAIL.open(player);
+		} else if (world.isServer && player.hasPermission(Permissions.BUILD_TRACK)) {
+			placeTrack(player, world, snappedStack, preview, result);
+		}
 	}
 	
 	@Override
@@ -71,12 +79,17 @@ public class ItemTrackBlueprint extends CustomItem {
 
 		ItemStack snappedStack = stack.copy();
 		TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, snappedStack, true, stackInfo.isPreview);
-		pos = result.pos();
-		hit = result.hit();
+		return placeTrack(player, world, snappedStack, stackInfo.isPreview, result);
+	}
+
+	private ClickResult placeTrack(Player player, World world, ItemStack snappedStack, boolean preview,
+								   TrackSnapUtil.SnappedResult result) {
+		Vec3i pos = result.pos();
+		Vec3d hit = result.hit();
 		float yaw = result.yaw();
 		boolean snapped = result.succeeded();
 
-		if (stackInfo.isPreview) { //TODO: TilePreview RailBase not get offset in so many cases
+		if (preview) { //TODO: TilePreview RailBase not get offset in so many cases
 			if(!BlockUtil.canBeReplaced(world, pos, false)) return ClickResult.REJECTED;
 
 			world.setBlock(pos, IRBlocks.BLOCK_RAIL_PREVIEW);

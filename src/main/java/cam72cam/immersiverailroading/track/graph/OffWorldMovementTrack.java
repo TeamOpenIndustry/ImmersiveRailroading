@@ -383,6 +383,26 @@ public class OffWorldMovementTrack {
         return null;
     }
 
+    public static boolean initAtSample(IRPathingData current, World world, TrackSingleGeometrySegment segment, int index) {
+        WorldData data = WorldData.get(world);
+        int lastIndex = segment.pointsCache.size() - 1;
+        if (data == null || lastIndex <= 0 || index < 0 || index > lastIndex) return false;
+
+        // Every branch has a normal edge from its first sample to its last sample.
+        TrackNodeId startId = new TrackNode(segment, 0, world).id;
+        TrackNode from = data.topology.getNode(startId);
+        if (from == null || from.trackSingleGeometrySegment != segment) return false;
+        for (TrackEdge edge : data.topology.outgoingEdges(startId)) {
+            if (edge.edgeType != TrackEdge.EdgeType.NORMAL) continue;
+            TrackNode to = data.topology.getNode(edge.to);
+            if (to != null && to.trackSingleGeometrySegment == segment && to.index == lastIndex) {
+                advanceOnEdge(current, edge, from, to, (double) index / lastIndex, true, world, new double[4]);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean initCurrent(IRPathingData current, World world, double gauge) {
         WorldData data = WorldData.get(world);
         if (data == null) return false;

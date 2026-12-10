@@ -59,14 +59,12 @@ public class ItemGoldenSpike extends CustomItem {
 
 	@Override
 	public void onClickAir(Player player, World world, Player.Hand hand) {
-		if (world.isClient) {
-			Data d = new Data(player.getHeldItem(hand));
-			if (d.pos != null) {
-				TileRailPreview te = world.getBlockEntity(d.pos, TileRailPreview.class);
-				if (te != null) {
-					GuiTypes.RAIL_PREVIEW.open(player, d.pos);
-				}
-			}
+		Vec3i pos = new Data(player.getHeldItem(hand)).pos;
+		if (pos == null || !world.isBlockLoaded(pos)) return;
+
+		TileRailPreview preview = world.getBlockEntity(pos, TileRailPreview.class);
+		if (preview != null && !preview.setEndPoint(player, null, null) && world.isClient) {
+			GuiTypes.RAIL_PREVIEW.open(player, pos);
 		}
 	}
 

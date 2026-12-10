@@ -72,17 +72,18 @@ public class TileRailPreview extends BlockEntityTickable {
 		info = null;
 	}
 
-	public void setEndPoint(Player player, Vec3i pos, Vec3d hit) {
+	public boolean setEndPoint(Player player, Vec3i pos, Vec3d hit) {
+		boolean aimedInAir = pos == null;
 		RailSettings settings = RailSettings.from(item);
 		boolean isMultiSwitch = settings.type == TrackItems.MULTISWITCH;
 		int selectedOrder = isMultiSwitch ? new ItemTrackBlueprint.Data(item).multiSwitchBranchSelected : 0;
 		MultiSwitchInfo multiSwitchInfo = isMultiSwitch ? MultiSwitchInfo.from(item) : null;
-		ItemStack endpointStack = item;
+		ItemStack endpointStack = aimedInAir ? item.copy() : item;
 		TrackItems type = settings.type;
 		if (selectedOrder != 0) {
 			List<MultiSwitchBranch> branches = multiSwitchInfo.multiSwitchBranches();
 			if (branches == null || selectedOrder < 0 || selectedOrder > branches.size()) {
-				return;
+				return false;
 			}
 			RailSettings branchSettings = branches.get(selectedOrder - 1).settings();
 			// Snapping writes settings back to the stack. Use a copy for the selected branch.
@@ -94,6 +95,9 @@ public class TileRailPreview extends BlockEntityTickable {
 		}
 
 		TrackSnapUtil.SnappedResult result = TrackSnapUtil.applySnapAndAdjust(player, getWorld(), pos, hit, endpointStack, false, false);
+		if (result == null) return false;
+		if (aimedInAir && getWorld().isClient) return true;
+
 		PlacementInfo endPoint = new PlacementInfo(endpointStack, result.yaw(), result.hit(), false, result.succeeded())
 				.offset(result.pos().subtract(getPos()));
 		settings = RailSettings.from(endpointStack);
@@ -131,6 +135,7 @@ public class TileRailPreview extends BlockEntityTickable {
 			}, selectedOrder - 1).write(item);
 		}
 		this.markDirty();
+		return true;
 	}
 	
 	public void setPlacementInfo(PlacementInfo info) {

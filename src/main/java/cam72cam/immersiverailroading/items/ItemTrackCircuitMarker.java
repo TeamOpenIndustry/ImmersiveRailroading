@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class ItemTrackCircuitMarker extends CustomItem {
-    public static final double PLACEMENT_RADIUS = 0.75;
+    public static final double PLACEMENT_RADIUS = TrackSnapUtil.TRACK_AIM_RADIUS;
     private static final double REMOVAL_RADIUS = 0.35;
     private static final String CHAT_KEY = "chat.immersiverailroading:track_circuit.";
 
@@ -48,7 +48,7 @@ public class ItemTrackCircuitMarker extends CustomItem {
         if (rail && world.isClient) {
             return player.hasPermission(Permissions.AUGMENT_TRACK) ? ClickResult.ACCEPTED : ClickResult.REJECTED;
         }
-        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, pos, hit.add(pos), PLACEMENT_RADIUS);
+        Anchor anchor = TrackSnapUtil.getAimedTrackSample(player, world, pos, hit.add(pos), PLACEMENT_RADIUS);
         if (!rail && anchor == null) return ClickResult.PASS;
         return useMarker(player, world, hand, anchor);
     }
@@ -56,7 +56,7 @@ public class ItemTrackCircuitMarker extends CustomItem {
     @Override
     public void onClickAir(Player player, World world, Player.Hand hand) {
         if (!world.isServer) return;
-        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, null, null, PLACEMENT_RADIUS);
+        Anchor anchor = TrackSnapUtil.getAimedTrackSample(player, world, null, null, PLACEMENT_RADIUS);
         if (anchor != null) useMarker(player, world, hand, anchor);
     }
 
@@ -112,7 +112,7 @@ public class ItemTrackCircuitMarker extends CustomItem {
     static ClickResult removeAimedMarker(Player player, World world, Vec3i block, Vec3d hit) {
         WorldData data = WorldData.get(world);
         if (data == null) return ClickResult.PASS;
-        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, block, hit, REMOVAL_RADIUS,
+        Anchor anchor = TrackSnapUtil.getAimedTrackSample(player, world, block, hit, REMOVAL_RADIUS,
                 data::hasCircuitMarker);
         if (anchor == null) return ClickResult.PASS;
         Vec3d position = data.getCircuitSamplePosition(anchor);

@@ -279,6 +279,7 @@ public class ImmersiveRailroading extends ModCore.Mod {
 				break;
 			case SETUP:
 				GlobalRender.registerItemMouseover(IRItems.ITEM_TRACK_BLUEPRINT, TrackBlueprintItemModel::renderMouseover);
+				GlobalRender.registerRender(TrackBlueprintItemModel::renderAimedAir);
 				GlobalRender.registerItemMouseover(IRItems.ITEM_MANUAL, MBBlueprintRender::renderMouseover);
 				GlobalRender.registerRender(VolumetricCurveRenderer::renderCircuitMarkers);
 				GlobalRender.registerRender((state, pt) -> {
