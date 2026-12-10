@@ -8,7 +8,6 @@ import cam72cam.immersiverailroading.track.BuilderCubicCurve;
 import cam72cam.immersiverailroading.track.CubicCurve;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.graph.*;
-import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.TrackSnapUtil;
 import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.entity.Player;
@@ -164,9 +163,9 @@ public class VolumetricCurveRenderer {
         World world = player.getWorld();
         Vec3i block = MinecraftClient.getBlockMouseOver();
         Vec3d hit = MinecraftClient.getPosMouseOver();
-        if (block == null || hit == null || !BlockUtil.isIRRail(world, block)) return null;
+        if (block == null && MinecraftClient.getEntityMouseOver() != null) return null;
 
-        TrackCircuitMarker.Anchor anchor = TrackSnapUtil.getNearestCircuitSample(world, block, hit.subtract(block),
+        TrackCircuitMarker.Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, block, hit,
                 ItemTrackCircuitMarker.PLACEMENT_RADIUS);
         if (anchor == null) return null;
 

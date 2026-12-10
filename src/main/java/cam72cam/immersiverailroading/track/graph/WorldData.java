@@ -357,6 +357,14 @@ public class WorldData {
         return trackCircuits.removeNearestMarker(clickedBlock, hit, radius);
     }
 
+    public boolean hasCircuitMarker(TrackCircuitMarker.Anchor anchor) {
+        return trackCircuits.hasMarker(anchor);
+    }
+
+    public CircuitMarkerRemoval tryRemoveCircuitMarker(TrackCircuitMarker.Anchor anchor) {
+        return trackCircuits.removeMarker(anchor);
+    }
+
     public boolean syncCircuitAttachments(TrackCircuitMarker.Path path) {
         return trackCircuits.syncAttachments(path);
     }
@@ -393,7 +401,7 @@ public class WorldData {
         return TrackCircuitData.findSegment(getTrackBlockLoaded(path.trackPos()), path);
     }
 
-    Vec3d getCircuitSamplePosition(TrackCircuitMarker.Anchor anchor) {
+    public Vec3d getCircuitSamplePosition(TrackCircuitMarker.Anchor anchor) {
         TrackSingleGeometrySegment segment = getCircuitSegment(anchor.path());
         if (segment == null || anchor.sampleIndex() >= segment.pointsCache.size()) return null;
         return segment.pointsCache.get(anchor.sampleIndex()).add(segment.getPhysicalSampleOffset(world));

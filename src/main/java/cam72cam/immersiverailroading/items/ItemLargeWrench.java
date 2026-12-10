@@ -45,12 +45,14 @@ public class ItemLargeWrench extends CustomItem {
 
 	@Override
 	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
-		if (BlockUtil.isIRRail(world, pos)) {
-			boolean removeCircuitMarker = player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK);
-			if (world.isServer && removeCircuitMarker) {
-				ClickResult circuitResult = ItemTrackCircuitMarker.removeMarker(player, world, pos, hit);
-				if (circuitResult != ClickResult.PASS) return circuitResult;
-			}
+		boolean rail = BlockUtil.isIRRail(world, pos);
+		boolean removeCircuitMarker = player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK);
+		if (world.isServer && removeCircuitMarker) {
+			ClickResult circuitResult = rail ? ItemTrackCircuitMarker.removeMarker(player, world, pos, hit)
+					: ItemTrackCircuitMarker.removeAimedMarker(player, world, pos, hit.add(pos));
+			if (circuitResult != ClickResult.PASS) return circuitResult;
+		}
+		if (rail) {
 			TileRailBase te = world.getBlockEntity(pos, TileRailBase.class);
 			if (te != null) {
 				Augment augment = te.getAugment();
@@ -99,4 +101,12 @@ public class ItemLargeWrench extends CustomItem {
 		}
 		return ClickResult.PASS;
 	}
+
+	@Override
+	public void onClickAir(Player player, World world, Player.Hand hand) {
+		if (world.isServer && player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK)) {
+			ItemTrackCircuitMarker.removeAimedMarker(player, world, null, null);
+		}
+	}
+
 }

@@ -428,16 +428,43 @@ final class TrackCircuitData {
                 }
             }
         }
-        if (nearest == null) return null;
-        Path path = nearest.anchor().path();
+        return nearest == null ? null : removeMarker(nearest);
+    }
+
+    boolean hasMarker(Anchor anchor) {
+        return markerAt(anchor) != null;
+    }
+
+    private TrackCircuitMarker markerAt(Anchor anchor) {
+        TrackCircuitMarker first = null;
+        for (TrackCircuitMarker marker : markers(anchor.path())) {
+            if (anchor.equals(marker.anchor()) && (first == null || marker.kind().compareTo(first.kind()) < 0)) {
+                first = marker;
+            }
+        }
+        return first;
+    }
+
+    CircuitMarkerRemoval removeMarker(Anchor anchor) {
+        if (!world.isServer) return null;
+        if (!syncAttachments(anchor.path())) {
+            TrackCircuitMarker marker = markerAt(anchor);
+            return marker == null ? null : new CircuitMarkerRemoval(marker, false);
+        }
+        TrackCircuitMarker marker = markerAt(anchor);
+        return marker == null ? null : removeMarker(marker);
+    }
+
+    private CircuitMarkerRemoval removeMarker(TrackCircuitMarker marker) {
+        Path path = marker.anchor().path();
         TrackSingleGeometrySegment segment = data.getCircuitSegment(path);
         TileRail owner = segment == null ? null : loadedOwner(path, segment);
-        if (owner == null) return new CircuitMarkerRemoval(nearest, false);
+        if (owner == null) return new CircuitMarkerRemoval(marker, false);
 
         Set<Attachment> attachments = new HashSet<>(owner.getCircuitAttachments());
-        if (!attachments.remove(nearest.attachment())) return new CircuitMarkerRemoval(nearest, false);
+        if (!attachments.remove(marker.attachment())) return new CircuitMarkerRemoval(marker, false);
         commitAttachments(owner, path, segment, attachments);
-        return new CircuitMarkerRemoval(nearest, true);
+        return new CircuitMarkerRemoval(marker, true);
     }
 
     static int compareCircuitMarkers(TrackCircuitMarker first, TrackCircuitMarker second) {

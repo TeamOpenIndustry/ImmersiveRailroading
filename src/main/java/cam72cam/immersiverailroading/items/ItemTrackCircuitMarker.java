@@ -44,12 +44,27 @@ public class ItemTrackCircuitMarker extends CustomItem {
 
     @Override
     public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
-        if (!BlockUtil.isIRRail(world, pos)) return ClickResult.PASS;
+        boolean rail = BlockUtil.isIRRail(world, pos);
+        if (rail && world.isClient) {
+            return player.hasPermission(Permissions.AUGMENT_TRACK) ? ClickResult.ACCEPTED : ClickResult.REJECTED;
+        }
+        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, pos, hit.add(pos), PLACEMENT_RADIUS);
+        if (!rail && anchor == null) return ClickResult.PASS;
+        return useMarker(player, world, hand, anchor);
+    }
+
+    @Override
+    public void onClickAir(Player player, World world, Player.Hand hand) {
+        if (!world.isServer) return;
+        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, null, null, PLACEMENT_RADIUS);
+        if (anchor != null) useMarker(player, world, hand, anchor);
+    }
+
+    private ClickResult useMarker(Player player, World world, Player.Hand hand, Anchor anchor) {
         if (!player.hasPermission(Permissions.AUGMENT_TRACK)) return ClickResult.REJECTED;
         if (world.isClient) return ClickResult.ACCEPTED;
 
         WorldData data = WorldData.get(world);
-        Anchor anchor = TrackSnapUtil.getNearestCircuitSample(world, pos, hit, PLACEMENT_RADIUS);
         if (data == null || anchor == null) {
             player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "no_sample"));
             return ClickResult.REJECTED;
@@ -94,10 +109,24 @@ public class ItemTrackCircuitMarker extends CustomItem {
                 || stack.is(IRItems.ITEM_TRACK_CIRCUIT_INSULATOR);
     }
 
+    static ClickResult removeAimedMarker(Player player, World world, Vec3i block, Vec3d hit) {
+        WorldData data = WorldData.get(world);
+        if (data == null) return ClickResult.PASS;
+        Anchor anchor = TrackSnapUtil.getAimedCircuitSample(player, world, block, hit, REMOVAL_RADIUS,
+                data::hasCircuitMarker);
+        if (anchor == null) return ClickResult.PASS;
+        Vec3d position = data.getCircuitSamplePosition(anchor);
+        if (position == null) return ClickResult.PASS;
+        return finishRemoval(player, world, new Vec3i(position), data.tryRemoveCircuitMarker(anchor));
+    }
+
     static ClickResult removeMarker(Player player, World world, Vec3i pos, Vec3d hit) {
         WorldData data = WorldData.get(world);
         if (data == null) return ClickResult.PASS;
-        WorldData.CircuitMarkerRemoval removal = data.tryRemoveNearestCircuitMarker(pos, hit, REMOVAL_RADIUS);
+        return finishRemoval(player, world, pos, data.tryRemoveNearestCircuitMarker(pos, hit, REMOVAL_RADIUS));
+    }
+
+    private static ClickResult finishRemoval(Player player, World world, Vec3i pos, WorldData.CircuitMarkerRemoval removal) {
         if (removal == null) return ClickResult.PASS;
         if (!removal.removed()) {
             player.sendActionBarMessage(PlayerMessage.translate(CHAT_KEY + "diagnostic.missing_geometry"));

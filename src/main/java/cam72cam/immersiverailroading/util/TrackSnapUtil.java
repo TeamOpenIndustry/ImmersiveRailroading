@@ -19,10 +19,14 @@ import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.math.RayTraceResult;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public class TrackSnapUtil {
+    private static final double CIRCUIT_RAY_TIE_EPSILON = 1e-12;
 
     public static VecYPR getNeighborNodeByTile(Player player, World world, Vec3i pos, Vec3d hit, ItemStack stack, boolean isNear) {
         RailSettings stackInfo = RailSettings.from(stack);
@@ -320,14 +324,67 @@ public class TrackSnapUtil {
         addParentsAt(data, pos, clickedParents);
         if (data.getTrackBlockLoaded(pos) != null) clickedParents.add(pos);
 
-        TrackCircuitMarker.Anchor anchor = findCircuitSample(data, world, clickedParents, worldHit, maxDistanceSquared, gauge);
+        TrackCircuitMarker.Anchor anchor = findCircuitSample(data, world, clickedParents, worldHit, maxDistanceSquared, gauge, null, 0, null);
         if (anchor != null) return anchor;
 
         // Include adjacent blocks because the rail centerline can lie above its block footprint.
         int blockRadius = (int) Math.ceil(radius) + 1;
         Set<Vec3i> nearbyParents = getTrackParentsNear(data, pos, blockRadius);
         nearbyParents.removeAll(clickedParents);
-        return findCircuitSample(data, world, nearbyParents, worldHit, maxDistanceSquared, gauge);
+        return findCircuitSample(data, world, nearbyParents, worldHit, maxDistanceSquared, gauge, null, 0, null);
+    }
+
+    public static TrackCircuitMarker.Anchor getAimedCircuitSample(Player player, World world, Vec3i block, Vec3d hit,
+                                                                  double radius) {
+        if (block != null && BlockUtil.isIRRail(world, block)) {
+            return getNearestCircuitSample(world, block, hit.subtract(block), radius);
+        }
+        return getAimedCircuitSample(player, world, block, hit, radius, null);
+    }
+
+    public static TrackCircuitMarker.Anchor getAimedCircuitSample(Player player, World world, Vec3i block, Vec3d hit,
+                                                                  double radius, Predicate<TrackCircuitMarker.Anchor> filter) {
+        WorldData data = WorldData.get(world);
+        if (data == null) return null;
+        Vec3d origin = player.getPositionEyes();
+        double reach = player.internal.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue();
+        if (!player.isCreative()) reach -= 0.5;
+        if (!(reach > 0) || !Double.isFinite(reach)) return null;
+        if (block == null) {
+            RayTraceResult obstruction = player.internal.rayTrace(reach, 1);
+            // A block click has its own handler. Air use should never act through that block.
+            if (obstruction != null && obstruction.typeOfHit == RayTraceResult.Type.BLOCK) return null;
+            hit = origin.add(player.getLookVector().scale(reach));
+        } else if (origin.distanceToSquared(hit) > reach * reach) {
+            return null;
+        }
+        return getCircuitSampleAlongRay(data, world, origin, hit, radius, filter);
+    }
+
+    static TrackCircuitMarker.Anchor getCircuitSampleAlongRay(WorldData data, World world, Vec3d origin, Vec3d end,
+                                                               double radius, Predicate<TrackCircuitMarker.Anchor> filter) {
+        if (!Double.isFinite(radius) || radius < 0) return null;
+        Vec3d ray = end.subtract(origin);
+        double lengthSquared = ray.lengthSquared();
+        if (!(lengthSquared > 0) || !Double.isFinite(lengthSquared)) return null;
+
+        // The footprint index includes rails built without gag blocks.
+        int steps = (int) Math.ceil(Math.sqrt(lengthSquared));
+        int margin = (int) Math.ceil(radius) + 1;
+        Set<Vec3i> scanned = new HashSet<>();
+        Set<Vec3i> parents = new HashSet<>();
+        for (int i = 0; i <= steps; i++) {
+            Vec3i center = new Vec3i(origin.add(ray.scale((double) i / steps)));
+            for (int x = -margin; x <= margin; x++) {
+                for (int y = -margin; y <= margin; y++) {
+                    for (int z = -margin; z <= margin; z++) {
+                        Vec3i position = center.add(x, y, z);
+                        if (scanned.add(position)) addParentsAt(data, position, parents);
+                    }
+                }
+            }
+        }
+        return findCircuitSample(data, world, parents, origin, radius * radius, 0, ray, lengthSquared, filter);
     }
 
     public static int getCircuitSampleSide(WorldData data, TrackCircuitMarker.Anchor anchor, float playerYaw) {
@@ -365,12 +422,11 @@ public class TrackSnapUtil {
     }
 
     private static TrackCircuitMarker.Anchor findCircuitSample(WorldData data, World world, Set<Vec3i> parents,
-                                                              Vec3d worldHit, double maxDistanceSquared, double gauge) {
-        Vec3i bestParent = null;
-        int bestPathIndex = 0;
-        double bestGauge = 0;
-        int bestSampleIndex = 0;
+                                                              Vec3d origin, double maxDistanceSquared, double gauge,
+                                                              Vec3d ray, double rayLengthSquared, Predicate<TrackCircuitMarker.Anchor> filter) {
+        TrackCircuitMarker.Anchor best = null;
         double bestDistanceSquared = maxDistanceSquared;
+        double bestDepth = Double.POSITIVE_INFINITY;
         List<Vec3i> orderedParents = new ArrayList<>(parents);
         orderedParents.sort(Comparator.comparingInt((Vec3i p) -> p.x).thenComparingInt(p -> p.y).thenComparingInt(p -> p.z));
         for (Vec3i parent : orderedParents) {
@@ -383,22 +439,37 @@ public class TrackSnapUtil {
                 segments.sort(Comparator.comparingDouble(segment -> segment.gauge.value()));
                 for (TrackSingleGeometrySegment segment : segments) {
                     if (gauge > 0 && segment.gauge.value() != gauge) continue;
-                    Vec3d localHit = worldHit.subtract(segment.getPhysicalSampleOffset(world));
+                    Vec3d localOrigin = origin.subtract(segment.getPhysicalSampleOffset(world));
                     List<VecYPR> points = segment.pointsCache;
                     for (int sampleIndex = 0; sampleIndex < points.size(); sampleIndex++) {
-                        double distanceSquared = points.get(sampleIndex).distanceToSquared(localHit);
-                        if (distanceSquared <= maxDistanceSquared && (bestParent == null || distanceSquared < bestDistanceSquared)) {
-                            bestParent = parent;
-                            bestPathIndex = pathIndex;
-                            bestGauge = segment.gauge.value();
-                            bestSampleIndex = sampleIndex;
+                        Vec3d sample = points.get(sampleIndex);
+                        double depth = 0;
+                        double distanceSquared;
+                        if (ray == null) {
+                            distanceSquared = sample.distanceToSquared(localOrigin);
+                        } else {
+                            Vec3d offset = sample.subtract(localOrigin);
+                            double projection = offset.dotProduct(ray);
+                            if (projection < 0 || projection > rayLengthSquared) continue;
+                            depth = projection / rayLengthSquared;
+                            distanceSquared = offset.crossProduct(ray).lengthSquared() / rayLengthSquared;
+                        }
+                        if (!(distanceSquared <= maxDistanceSquared)) continue;
+                        double difference = distanceSquared - bestDistanceSquared;
+                        double tolerance = ray == null ? 0 : CIRCUIT_RAY_TIE_EPSILON;
+                        if (best == null || difference < -tolerance || Math.abs(difference) <= tolerance && depth < bestDepth) {
+                            TrackCircuitMarker.Anchor candidate = new TrackCircuitMarker.Anchor(parent, pathIndex,
+                                    segment.gauge.value(), sampleIndex);
+                            if (filter != null && !filter.test(candidate)) continue;
+                            best = candidate;
                             bestDistanceSquared = distanceSquared;
+                            bestDepth = depth;
                         }
                     }
                 }
             }
         }
-        return bestParent == null ? null : new TrackCircuitMarker.Anchor(bestParent, bestPathIndex, bestGauge, bestSampleIndex);
+        return best;
     }
 
     private static double horizontalAlignment(VecYPR from, VecYPR to, Vec3d forward) {
