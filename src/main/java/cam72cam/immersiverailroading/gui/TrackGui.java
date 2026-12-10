@@ -781,6 +781,7 @@ public class TrackGui implements IScreen {
 		branchIndexButton.setVisible(false);
 		insertBranchButton.setVisible(false);
 		removeBranchButton.setVisible(false);
+		railBlockPlacementButton.setVisible(false);
 
 		trackEndPointGuiButton.setVisible(isVisible);
 		trackExtraGuiButton.setVisible(isVisible);
@@ -793,6 +794,7 @@ public class TrackGui implements IScreen {
 		branchIndexButton.setVisible(isVisible);
 		insertBranchButton.setVisible(isVisible);
 		removeBranchButton.setVisible(isVisible);
+		railBlockPlacementButton.setVisible(isVisible);
 
 		zoomSlider.setVisible(isVisible);
 
