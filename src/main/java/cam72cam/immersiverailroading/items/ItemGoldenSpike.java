@@ -2,11 +2,8 @@ package cam72cam.immersiverailroading.items;
 
 import cam72cam.immersiverailroading.IRBlocks;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.GuiTypes;
 import cam72cam.immersiverailroading.tile.TileRailPreview;
-import cam72cam.immersiverailroading.util.PlacementInfo;
-import cam72cam.immersiverailroading.util.TrackSnapUtil;
 import cam72cam.mod.item.*;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.sound.Audio;
@@ -20,8 +17,6 @@ import cam72cam.mod.util.Facing;
 
 import java.util.Collections;
 import java.util.List;
-
-import static cam72cam.immersiverailroading.util.TrackSnapUtil.applySnapAndAdjust;
 
 public class ItemGoldenSpike extends CustomItem {
 	public ItemGoldenSpike() {
@@ -55,14 +50,7 @@ public class ItemGoldenSpike extends CustomItem {
 			if (tepos != null) {
 				TileRailPreview tr = world.getBlockEntity(tepos, TileRailPreview.class);
 				if (tr != null) {
-					ItemStack stack = tr.getItem();
-					TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, stack, false, false);
-					pos = result.pos();
-					hit = result.hit();
-					float yaw = result.yaw();
-					boolean snapped = result.succeeded();
-
-					tr.setCustomInfo(new PlacementInfo(stack, yaw, new Vec3d(hit.x, Math.floor(hit.y), hit.z).add(pos).subtract(tepos), false, snapped));
+					tr.setEndPoint(player, pos, hit);
 				}
 			}
 		}
