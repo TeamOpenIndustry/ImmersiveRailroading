@@ -52,8 +52,14 @@ public class SwitchUtil {
 			return parent.info.switchForced;
 		}
 
-		if (isRailPowered(rail)) {
-			return SwitchState.TURN;
+		if (parent.info.settings.type.isSwitch() && !parent.info.settings.railBlockPlacementSetting.placeRailGag()) {
+			if (isRailSelfPowered(rail)) {
+				return SwitchState.TURN;
+			}
+		} else {
+			if (isRailPowered(rail)) {
+				return SwitchState.TURN;
+			}
 		}
 
 		return SwitchState.STRAIGHT;
@@ -74,6 +80,24 @@ public class SwitchUtil {
 					if (rail.getWorld().getRedstone(gagPos) > 0) {
 						return true;
 					}
+				}
+			}
+		}
+		return false;
+	}
+
+	public static boolean isRailSelfPowered(TileRail rail) {
+		Vec3d redstoneOrigin = new Vec3d(0.5, 0.5, 0.5).add(rail.getPos());
+		double horiz = rail.info.settings.gauge.scale() * 1.1;
+		if (Config.ConfigDebug.oldNarrowWidth && rail.info.settings.gauge.value() < 1) {
+			horiz = horiz/2;
+		}
+		int scale = (int)Math.round(horiz);
+		for (int x = -scale; x <= scale; x++) {
+			for (int z = -scale; z <= scale; z++) {
+				Vec3i gagPos = new Vec3i(redstoneOrigin.add(new Vec3d(x, 0, z)));
+				if (rail.getWorld().getRedstone(gagPos) > 0) {
+					return true;
 				}
 			}
 		}
