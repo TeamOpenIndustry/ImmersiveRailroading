@@ -103,46 +103,42 @@ public class RailRender {
 
 
 
-	public static void renderPreview(RailInfo info, Vec3d originPlacementPos, boolean isMulti, World world, Vec3i pos, boolean renderOverlay, RenderState state) {
+	// The input state is positioned at the builder's block origin.
+	public static void renderPreview(RailInfo info, World world, Vec3i pos, RenderState state, Double previewHitY) {
 		state.lighting(false);
 
 		RailRender renderer = get(info);
+		TrackItems type = info.settings.type;
+		Vec3d near = info.placementInfo.placementPosition;
 
-		RenderState railRenderState = state.clone();
-		RenderState overlayState = renderOverlay ? state.clone() : null;
-		Vec3d off = info.placementInfo.placementPosition;
-
-		// just added by test result... why?
-		if(originPlacementPos != null) {
-			railRenderState.translate(0, -originPlacementPos.y, 0);
-			if(originPlacementPos.y == 0 && !isMulti) {
-				state.translate(0, -1, 0);
-			}
-			if(!isMulti && (info.placementInfo.placementPosition.x != info.customInfo.placementPosition.x ||
-					info.placementInfo.placementPosition.z != info.customInfo.placementPosition.z)) {
-				state.translate(0, 1, 0);
-			}
-			if(isMulti) state.translate(0, -originPlacementPos.y, 0);
-			if(info.settings.type == TrackItems.TURNTABLE) railRenderState.translate(0, -1, 0);
+		RenderState railState = state.clone();
+		if (type == TrackItems.TURNTABLE) {
+			railState.translate(near.x, previewHitY == null ? 0 : -1, near.z);
+		} else {
+			railState.translate(near);
 		}
-		if(info.settings.type == TrackItems.TURNTABLE) railRenderState.translate(0, -info.placementInfo.placementPosition.y, 0);
 
 		MinecraftClient.startProfiler("rail");
-		renderer.renderRailModel(railRenderState);
+		renderer.renderRailModel(railState);
 		MinecraftClient.endProfiler();
 
-		if (renderOverlay) {
-			state.translate(-off.x, -off.y, -off.z);
-
-			MinecraftClient.startProfiler("base");
-			renderer.renderRailBase(state);
-			MinecraftClient.endProfiler();
-
-			MinecraftClient.startProfiler("overlay");
-			double previewY = originPlacementPos == null ? 0 : originPlacementPos.y;
-			overlayState.translate(-off.x, -off.y - previewY, -off.z);
-			renderer.renderRailMissing(world, pos, overlayState);
-			MinecraftClient.endProfiler();
+		RenderState bedState = state;
+		// Preserve the preview block offsets for tables and crossings.
+		if (previewHitY != null && (type.isTable() || type == TrackItems.CROSSING)) {
+			double bedY = previewHitY == 0 ? -1 : previewHitY;
+			Vec3d far = info.customInfo.placementPosition;
+			if (near.x != far.x || near.z != far.z) {
+				bedY++;
+			}
+			bedState = state.clone().translate(0, bedY, 0);
 		}
+
+		MinecraftClient.startProfiler("base");
+		renderer.renderRailBase(bedState);
+		MinecraftClient.endProfiler();
+
+		MinecraftClient.startProfiler("overlay");
+		renderer.renderRailMissing(world, pos, state.clone());
+		MinecraftClient.endProfiler();
 	}
 }

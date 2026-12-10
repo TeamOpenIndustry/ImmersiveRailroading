@@ -102,10 +102,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 
 
 		Vec3d cameraPos = GlobalRender.getCameraPos(partialTicks);
-		Vec3d offPos = info.placementInfo.placementPosition.add(pos).subtract(cameraPos);
-		state.translate(offPos.x, offPos.y, offPos.z);
-
-		// if this is multi we will get wired issue
-		RailRender.renderPreview(info, null, false, world, pos, true, state);
+		state.translate(new Vec3d(pos).subtract(cameraPos));
+		RailRender.renderPreview(info, world, pos, state, null);
 	}
 }

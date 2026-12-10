@@ -34,11 +34,8 @@ public class MultiPreviewRender {
                 Vec3d placementPosition = info.placementInfo.placementPosition.add(builder.pos);
 
                 if (GlobalRender.getCameraPos(partialTicks).distanceTo(placementPosition) < GlobalRender.getRenderDistance() + 50) {
-                    RenderState placementState = state.clone().translate(placementPosition);
-
-                    placementState.translate(0, -preview.getOriginPlacementInfoPos().y, 0);
-
-                    RailRender.renderPreview(info, preview.getOriginPlacementInfoPos().scale(-1), true, preview.getWorld(), builder.pos, true, placementState);
+                    RenderState placementState = state.clone().translate(new Vec3d(builder.pos));
+                    RailRender.renderPreview(info, preview.getWorld(), builder.pos, placementState, null);
                 }
             }
         }
