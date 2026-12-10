@@ -213,9 +213,6 @@ public class TrackGui implements IScreen {
 	}
 
 	private void setCurrentType(TrackItems option) {
-		if (option != currentType() && (option == TrackItems.TURNTABLE || currentType() == TrackItems.TURNTABLE)) {
-			selectedWaySettings.degrees = option == TrackItems.TURNTABLE ? 0 : 90;
-		}
 		if (multiSwitchBranchSelected == 0) {
 			if (settings.type == TrackItems.MULTISWITCH) {
 				multiSwitchInfo.realShapeType = option;
@@ -326,7 +323,8 @@ public class TrackGui implements IScreen {
 		) {
 			@Override
 			public void onClick(TrackItems option) {
-				setCurrentType(option);
+				settings.type = option;
+				settings.pickType = option;
 				if (settings.type.isTable()) {
 					int max = settings.type == TrackItems.TURNTABLE
 							? BuilderTurnTable.maxLength(settings.gauge)
@@ -406,21 +404,14 @@ public class TrackGui implements IScreen {
 		ytop += height;
 
 		degreesInput = new TextField(screen, 25 + xtop, ytop, width - 50, height);
-		degreesInput.setText("" + (currentType() == TrackItems.TURNTABLE ? selectedWaySettings.degrees % 90 : selectedWaySettings.degrees));
+		degreesInput.setText("" + selectedWaySettings.degrees);
 		degreesInput.setValidator(s -> {
 			if (s == null || s.isEmpty()) return true;
-			boolean isTurnTable = currentType() == TrackItems.TURNTABLE;
-			if (isTurnTable && (s.equals("-") || s.equals("+"))) return true;
 			float val;
 			try {
 				val = Float.parseFloat(s);
 			} catch (NumberFormatException e) {
 				return false;
-			}
-			if (isTurnTable) {
-				if (!Float.isFinite(val)) return false;
-				applyLocal(m -> m.degrees = val);
-				return true;
 			}
 			float max = 90f;
 			float min = 1f;
@@ -440,7 +431,7 @@ public class TrackGui implements IScreen {
 		this.degreesSlider = new Slider(screen, 25 + xtop, ytop, "", 1, Config.ConfigBalance.AnglePlacementSegmentation, selectedWaySettings.degrees / 90 * Config.ConfigBalance.AnglePlacementSegmentation, false) {
 			@Override
 			public void onSlider() {
-				if (currentType() == TrackItems.TURNTABLE) return;
+				if (!currentType().hasQuarters()) return;
 				if (unlockGuiTurnDegree) {
 					float degrees = selectedWaySettings.degrees;
 					while (currentType().isTransitionCurve()
@@ -501,7 +492,7 @@ public class TrackGui implements IScreen {
 		directionButton.setVisible(currentType().hasDirection());
 
 		degreesSlider.setVisible(currentType().hasQuarters() && !unlockGuiTurnDegree);
-		degreesInput.setVisible(currentType() == TrackItems.TURNTABLE || (currentType().hasQuarters() && unlockGuiTurnDegree));
+		degreesInput.setVisible(currentType().hasQuarters() && unlockGuiTurnDegree);
 		degreesInputTypeButton.setVisible(currentType().hasQuarters());
 
 		curvositySlider.setVisible(currentType().hasCurvosity());
@@ -761,8 +752,8 @@ public class TrackGui implements IScreen {
 		degreesSlider.setText(GuiText.SELECTOR_QUARTERS.toString(selectedWaySettings.degrees));
 		degreesSlider.setVisible(type.hasQuarters() && !unlockGuiTurnDegree);
 
-		degreesInput.setText("" + (type == TrackItems.TURNTABLE ? selectedWaySettings.degrees % 90 : selectedWaySettings.degrees));
-		degreesInput.setVisible(type == TrackItems.TURNTABLE || (type.hasQuarters() && unlockGuiTurnDegree));
+		degreesInput.setText("" + selectedWaySettings.degrees);
+		degreesInput.setVisible(type.hasQuarters() && unlockGuiTurnDegree);
 		degreesInputTypeButton.setVisible(type.hasQuarters());
 
 		nearPosTypeButton.setText(GuiText.SELECTOR_POSITION_NEAR.toString(selectedWaySettings.nearPointData.posType()));
@@ -938,7 +929,7 @@ public class TrackGui implements IScreen {
 
 		// This could be more efficient...
 		double tablePos = settings.type == TrackItems.TURNTABLE
-						  ? MathUtil.trueModulus(frame / 2.0 - settings.degrees % 90, 360)
+						  ? (frame / 2.0) % 360
 						  : settings.type == TrackItems.TRANSFERTABLE
 							? (frame / 50.0) % (settings.transfertableEntrySpacing * (settings.transfertableEntryCount - 1))
 							: 0;

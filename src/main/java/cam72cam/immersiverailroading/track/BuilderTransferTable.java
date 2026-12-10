@@ -3,7 +3,6 @@ package cam72cam.immersiverailroading.track;
 import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.TrackModelPart;
-import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.math.Vec3d;
@@ -37,16 +36,6 @@ public class BuilderTransferTable extends BuilderBase {
                 gag.setBedHeight(1);
                 gag.setFlexible();
                 gag.setScaleModel(false);
-            }
-            tracks.add(gag);
-        }
-        for (Vec3i block : footprint) {
-            TrackGag gag = new TrackGag(this, block.up());
-            gag.solidNotRequired = true;
-            gag.setHeight(0.000001f);
-            if (isRim(footprint, block)) {
-                gag.setHeight(0);
-                gag.setFlexible();
             }
             tracks.add(gag);
         }
@@ -117,23 +106,6 @@ public class BuilderTransferTable extends BuilderBase {
 
     public int costRails() {
         return (int)Math.ceil(this.info.settings.length + 8*2/3 * Config.ConfigBalance.RailCostMultiplier);
-    }
-
-    public int costBed() {
-        return (int)Math.ceil(this.tracks.size()/2.0 * 0.1 * Config.ConfigBalance.BedCostMultiplier);
-    }
-
-    public int costFill() {
-        int fillCount = 0;
-        for (TrackBase track : tracks) {
-            if (track.solidNotRequired) {
-                continue;
-            }
-            if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
-                fillCount += 1;
-            }
-        }
-        return (int)Math.ceil(!this.info.settings.railBedFill.isEmpty() ? fillCount : 0);
     }
 
     public static int maxLength(Gauge gauge){

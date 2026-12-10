@@ -131,21 +131,18 @@ public class MovementTrack {
 
 			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 
-			Facing placementFacing = rail.info.placementInfo.facing();
 			Vec3d center, forward, backward;
-			double distanceToCenter;
 			float angle;
 			if (rail.info.settings.type == TrackItems.TURNTABLE) {
-				angle = (float) tablePos + placementFacing.getAngle();
-				center = new Vec3d(rail.getParentTile().getPos()).add(0.5, 1 + heightOffset, 0.5);
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
+				angle = (float) tablePos - rail.info.placementInfo.yaw;
+				center = rail.info.getTurnTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
 			} else {
 				float yaw = rail.info.placementInfo.yaw;
 				angle = -yaw;
 				center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(
 						new Vec3d(-tablePos, 1 + heightOffset, (rail.info.settings.length - 1) / 2d).rotateYaw(yaw));
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
 			}
+			double distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
 
 			forward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle));
 			backward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle + 180));

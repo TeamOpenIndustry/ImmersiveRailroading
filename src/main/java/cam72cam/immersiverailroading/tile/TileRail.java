@@ -18,6 +18,7 @@ import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.immersiverailroading.util.MathUtil;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
@@ -107,10 +108,12 @@ public class TileRail extends TileRailBase {
 		}
 	}
 
-	public void setTurnTablePosition(float angle) {
+	public void clickOnTurnTable(Vec3d hit) {
+		Vec3d fromCenter = hit.subtract(info.getTurnTableCenter().add(getPos()));
+		float angle = info.placementInfo.yaw - VecUtil.toYaw(fromCenter);
 		int slotsPerCircle = PlacementInfo.segmentation() * 4;
 		int half = slotsPerCircle / 2;
-		int dest = (int) Math.round(MathUtil.trueModulus(angle + info.settings.getTableYawOffset(), 360) / (360d / slotsPerCircle));
+		int dest = (int) Math.round(angle / (360d / slotsPerCircle));
 		// Opposite slots share the same track axis. Use the closest one, or turn around if already aligned.
 		int delta = Math.floorMod(dest - tableIndex + half / 2, half) - half / 2;
 		tableIndex = Math.floorMod(tableIndex + (delta == 0 ? half : delta), slotsPerCircle);
@@ -173,7 +176,7 @@ public class TileRail extends TileRailBase {
 			boolean shouldUpdate = false;
 			if (info.settings.type == TrackItems.TURNTABLE) {
 				int slotsPerCircle = PlacementInfo.segmentation() * 4;
-				double desiredPosition = MathUtil.trueModulus((360d / slotsPerCircle) * tableIndex - info.settings.getTableYawOffset(), 360);
+				double desiredPosition = (360d / slotsPerCircle) * Math.floorMod(tableIndex, slotsPerCircle);
 				double speed = Config.ConfigBalance.TurnTableSpeed;
 				if (desiredPosition != info.tablePos) {
 					double delta = MathUtil.trueModulus(desiredPosition - info.tablePos + 180, 360) - 180;

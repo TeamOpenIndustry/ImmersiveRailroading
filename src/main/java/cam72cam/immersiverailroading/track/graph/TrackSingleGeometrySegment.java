@@ -67,18 +67,14 @@ public class TrackSingleGeometrySegment {
             builder = (BuilderCubicCurve) trackBlock.subInfos.get(0).getBuilder(world, trackBlock.subInfoPos.get(0));
         } else if (trackBlock.info.settings.type == TrackItems.MULTISWITCH && switchIndex >= 1) { // multi switch non-main
             builder = (BuilderCubicCurve) trackBlock.subInfos.get(switchIndex - 1).getBuilder(world, trackBlock.subInfoPos.get(switchIndex - 1));
-        } else if (trackBlock.info.settings.type == TrackItems.TURNTABLE) {
+        } else if (trackBlock.info.settings.type.isTable()) {
             builder = (BuilderCubicCurve) trackBlock.info.withSettings(
                     mutable -> {
+                        if (mutable.type == TrackItems.TURNTABLE) {
+                            mutable.length = mutable.length * 2 + 1;
+                        }
                         mutable.type = TrackItems.STRAIGHT;
-                        mutable.length = mutable.length * 2 + 1;
                     }
-            ).with(mutable -> {
-                mutable.placementInfo = mutable.placementInfo.withYaw(VecUtil.toWrongYaw(mutable.placementInfo.facing().getAngle()) + 180);
-            }).getBuilder(world, trackBlock.getPos());
-        } else if (trackBlock.info.settings.type == TrackItems.TRANSFERTABLE) {
-            builder = (BuilderCubicCurve) trackBlock.info.withSettings(
-                    mutable -> mutable.type = TrackItems.STRAIGHT
             ).getBuilder(world, trackBlock.getPos());
         } else { // common way
             builder = (BuilderCubicCurve) trackBlock.info.getBuilder(world, trackBlock.getPos());
@@ -124,24 +120,25 @@ public class TrackSingleGeometrySegment {
 
         float newYaw;
         Vec3d newPlacement;
+        CubicCurve curve = baseCurve;
 
         if (type == TrackItems.TURNTABLE) {
-            Vec3d centerLocal = new Vec3d(0.5, 0.5, 0.5);
-            newYaw = (float) tablePos;
-            Vec3d local = placementPosition.subtract(centerLocal);
+            newYaw = yaw - (float) tablePos;
             Matrix4 mat = new Matrix4();
             mat.rotate(Math.toRadians(-tablePos), 0, 1, 0);
-            newPlacement = centerLocal.add(mat.apply(local));
-            updateBuilder(world, newYaw, newPlacement, true);
+            Vec3d curveCenter = VecUtil.between(baseCurve.p1, baseCurve.p2);
+            Vec3d pivot = new Vec3d(0.5, placementPosition.y + curveCenter.y, 0.5);
+            newPlacement = pivot.subtract(mat.apply(curveCenter));
+            curve = baseCurve.apply(mat);
         } else if (type == TrackItems.TRANSFERTABLE) {
             newYaw = yaw;
             Vec3d delta = new Vec3d(-tablePos, 0, 0).rotateYaw(yaw);
             newPlacement = placementPosition.add(delta);
-            updateBuilder(world, newYaw, newPlacement, false);
         } else {
             return;
         }
 
+        updateBuilder(world, newYaw, newPlacement, curve);
         this.positionsCache = builderCache.positionsCache;
         this.pointsCache = builderCache.getPath(0.25 * gauge.scale());
         this.sampleDistances = null;
@@ -415,14 +412,7 @@ public class TrackSingleGeometrySegment {
         return builderCache;
     }
 
-    private void updateBuilder(World world, float newYaw, Vec3d newPlacement, boolean rotateCurve) {
-        CubicCurve rotated = baseCurve;
-        if(rotateCurve) {
-            Matrix4 mat = new Matrix4();
-            mat.rotate(Math.toRadians(-newYaw), 0, 1, 0);
-            rotated = baseCurve.apply(mat);
-        }
-
+    private void updateBuilder(World world, float newYaw, Vec3d newPlacement, CubicCurve curve) {
         RailSettings settings = new RailSettings(
                 gauge, referenceTrack,
                 TrackItems.CUSTOM, TrackItems.CUSTOM,
@@ -437,8 +427,8 @@ public class TrackSingleGeometrySegment {
         );
         RailInfo info = new RailInfo(
                 settings,
-                new PlacementInfo(rotated.p1, TrackDirection.NONE, newYaw, rotated.ctrl1).offset(newPlacement),
-                new PlacementInfo(rotated.p2, TrackDirection.NONE, newYaw, rotated.ctrl2).offset(newPlacement),
+                new PlacementInfo(curve.p1, TrackDirection.NONE, newYaw, curve.ctrl1).offset(newPlacement),
+                new PlacementInfo(curve.p2, TrackDirection.NONE, newYaw, curve.ctrl2).offset(newPlacement),
                 null
         );
         builderCache = new BuilderCubicCurve(info, world, absPos, false);

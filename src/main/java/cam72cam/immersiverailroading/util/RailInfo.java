@@ -14,6 +14,7 @@ import cam72cam.immersiverailroading.track.*;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
@@ -108,6 +109,7 @@ public class RailInfo {
 		}
 		if (settings.type == TrackItems.TURNTABLE) {
 			id += Config.ConfigBalance.AnglePlacementSegmentation;
+			id += getTurnTableCenter().subtract(placementInfo.placementPosition);
 		}
 		if (settings.type == TrackItems.TRANSFERTABLE) {
 			id += this.settings.transfertableEntryCount;
@@ -133,8 +135,12 @@ public class RailInfo {
 	}
 
 	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, MultiSwitchInfo multiSwitchInfo) {
-		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE,
-				settings.type == TrackItems.TURNTABLE ? MathUtil.trueModulus(-settings.getTableYawOffset(), 360) : 0, multiSwitchInfo);
+		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0, multiSwitchInfo);
+	}
+
+	public Vec3d getTurnTableCenter() {
+		Vec3d center = placementInfo.placementPosition.add(VecUtil.fromYaw(settings.length, placementInfo.yaw));
+		return new Vec3d(Math.floor(center.x) + 0.5, center.y + 1, Math.floor(center.z) + 0.5);
 	}
 
 	public RailInfo withSettings(Consumer<RailSettings.Mutable> mod) {

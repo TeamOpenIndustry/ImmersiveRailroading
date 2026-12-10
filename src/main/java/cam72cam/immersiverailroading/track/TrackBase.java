@@ -30,8 +30,6 @@ public abstract class TrackBase {
 
 	private Vec3i parent;
 
-	public boolean solidNotRequired;
-
 	public TrackBase(BuilderBase builder, Vec3i rel, BlockRailBase block) {
 		this.builder = builder;
 		this.rel = rel;
@@ -48,8 +46,6 @@ public abstract class TrackBase {
 		return
             // Config to bypass solid block requirement
             !Config.ConfigDamage.requireSolidBlocks ||
-            // Turn table override
-            solidNotRequired ||
             // Valid block beneath
             world.isTopSolid(pos) ||
             // BlockType below is replaceable and we will replace it with something
