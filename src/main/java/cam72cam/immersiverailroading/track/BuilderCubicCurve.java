@@ -385,9 +385,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
 			}
 			Vec3i branchPos = branchStart.getParentPos();
-			branchInfos.add(info.settings.type == TrackItems.MULTISWITCH
-					? branch.info.offset(branch.pos.subtract(branchPos))
-					: branch.info);
+			branchInfos.add(branchStart.info.offset(branchStart.pos.subtract(branchPos)));
 			branchOffsets.add(branchPos.subtract(getParentPos()));
 		}
 
