@@ -15,19 +15,19 @@ public class TrackCircuitOccupancyPacket extends Packet {
     public static final int MAX_LINES = 640;
 
     @TagField
-    private int dimension;
+    private String dimension;
 
     public TrackCircuitOccupancyPacket() {}
 
     public TrackCircuitOccupancyPacket(World world, List<CircuitLine> lines) {
-        dimension = world.getId();
+        dimension = world.getStringId();
         raw = Codec.encode(lines);
     }
 
     @Override
     protected void handle() {
         World world = getWorld();
-        if (world == null || !world.isClient || world.getId() != dimension) return;
+        if (world == null || !world.isClient || !world.getStringId().equals(dimension)) return;
         List<CircuitLine> lines = Codec.decode(raw);
         if (lines != null) WorldData.getOrCreate(world).updateClientOccupiedCircuitLines(lines);
     }

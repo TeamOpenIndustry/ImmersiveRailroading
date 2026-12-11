@@ -14,13 +14,13 @@ import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker;
 import cam72cam.immersiverailroading.track.graph.TrackMultiGeometrySegment;
 import cam72cam.immersiverailroading.track.graph.TrackSingleGeometrySegment;
 import cam72cam.immersiverailroading.track.graph.WorldData;
+import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.entity.Player;
+import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.math.RayTraceResult;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -351,18 +351,34 @@ public class TrackSnapUtil {
         WorldData data = WorldData.get(world);
         if (data == null) return null;
         Vec3d origin = player.getPositionEyes();
-        double reach = player.internal.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue();
-        if (!player.isCreative()) reach -= 0.5;
-        if (!(reach > 0) || !Double.isFinite(reach)) return null;
+        double reach = player.isCreative() ? 5.0 : 4.5;
         if (block == null) {
-            RayTraceResult obstruction = player.internal.rayTrace(reach, 1);
             // A block click has its own handler. Air use should never act through that block.
-            if (obstruction != null && obstruction.typeOfHit == RayTraceResult.Type.BLOCK) return null;
-            hit = origin.add(player.getLookVector().scale(reach));
+            Vec3d ray = player.getLookVector().scale(reach);
+            if (world.isClient ? MinecraftClient.getBlockMouseOver() != null : isAirAimObstructed(world, origin, ray)) {
+                return null;
+            }
+            hit = origin.add(ray);
         } else if (origin.distanceToSquared(hit) > reach * reach) {
             return null;
         }
         return getTrackSampleAlongRay(data, world, origin, hit, radius, gauge, endpointsOnly, filter);
+    }
+
+    private static boolean isAirAimObstructed(World world, Vec3d origin, Vec3d ray) {
+        // UMC exposes collision boxes on the server. Short boxes follow the ray closely on diagonals.
+        if (!world.isBlockLoaded(new Vec3i(origin))) return true;
+        int steps = (int) Math.ceil(ray.length() * 8);
+        Vec3d padding = new Vec3d(1e-7, 1e-7, 1e-7);
+        Vec3d start = origin;
+        for (int i = 1; i <= steps; i++) {
+            Vec3d end = origin.add(ray.scale((double) i / steps));
+            if (!world.isBlockLoaded(new Vec3i(end))) return true;
+            IBoundingBox bounds = IBoundingBox.from(start, end).grow(padding);
+            if (!world.blocksInBounds(bounds).isEmpty()) return true;
+            start = end;
+        }
+        return false;
     }
 
     static TrackCircuitMarker.Anchor getTrackSampleAlongRay(WorldData data, World world, Vec3d origin, Vec3d end,

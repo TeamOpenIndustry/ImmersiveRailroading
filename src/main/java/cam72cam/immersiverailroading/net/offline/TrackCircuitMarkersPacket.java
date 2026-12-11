@@ -17,19 +17,19 @@ import java.util.List;
 public class TrackCircuitMarkersPacket extends Packet {
     public static final int MAX_MARKERS = Codec.MAX_MARKERS;
     @TagField
-    private int dimension;
+    private String dimension;
 
     public TrackCircuitMarkersPacket() {}
 
     public TrackCircuitMarkersPacket(World world, List<CircuitMarkerView> markers) {
-        dimension = world.getId();
+        dimension = world.getStringId();
         raw = Codec.encode(markers);
     }
 
     @Override
     protected void handle() {
         World world = getWorld();
-        if (world == null || !world.isClient || world.getId() != dimension) return;
+        if (world == null || !world.isClient || !world.getStringId().equals(dimension)) return;
         List<CircuitMarkerView> markers = Codec.decode(raw);
         if (markers != null) WorldData.getOrCreate(world).updateClientCircuitMarkers(markers);
     }
