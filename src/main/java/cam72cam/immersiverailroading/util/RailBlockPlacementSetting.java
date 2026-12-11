@@ -6,15 +6,11 @@ import java.util.function.Consumer;
 
 @TagMapped(RailBlockPlacementSetting.TagMapper.class)
 public record RailBlockPlacementSetting(
-        boolean placeRailGag,
+        boolean placeRailGag, // todo 我们是否需要一个破坏gag不影响整段的功能？
         double railPosition
 ){
     public RailBlockPlacementSetting() {
-        this(true);
-    }
-
-    public RailBlockPlacementSetting(boolean placeRailGag) {
-        this(placeRailGag, 0.5);
+        this(true, 0.5);
     }
 
     public RailBlockPlacementSetting {
