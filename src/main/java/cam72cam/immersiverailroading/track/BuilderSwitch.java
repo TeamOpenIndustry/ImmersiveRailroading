@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-public class BuilderSwitch extends BuilderBase implements IIterableTrack {
+public class BuilderSwitch extends BuilderBase implements IIterableTrack, SwitchRenderData.Source {
 
 	private BuilderCubicCurve turnBuilder;
 	private BuilderStraight straightBuilder;
@@ -147,9 +147,12 @@ public class BuilderSwitch extends BuilderBase implements IIterableTrack {
 
 	@Override
 	public List<VecYPR> getRenderData() {
-		List<VecYPR> data = straightBuilder.getRenderData();
-		data.addAll(turnBuilder.getRenderData());
-		return data;
+		return SwitchRenderData.flatten(this, getSwitchRenderData(false));
+	}
+
+	@Override
+	public List<SwitchRenderData> getSwitchRenderData(boolean allSections) {
+		return SwitchRenderData.create(info.switchState, List.of(straightBuilderReal, turnBuilder), allSections ? Integer.MAX_VALUE : 3);
 	}
 
 	@Override

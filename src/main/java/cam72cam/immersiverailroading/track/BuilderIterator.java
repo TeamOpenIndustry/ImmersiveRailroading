@@ -3,8 +3,6 @@ package cam72cam.immersiverailroading.track;
 import java.util.*;
 
 import cam72cam.immersiverailroading.Config;
-import cam72cam.immersiverailroading.library.SwitchState;
-import cam72cam.immersiverailroading.library.TrackDirection;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.library.TrackModelPart;
 import cam72cam.immersiverailroading.util.*;
@@ -345,6 +343,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 	@Override
 	public List<VecYPR> getRenderData() {
+		return getSegmentRenderData(true);
+	}
+
+	List<VecYPR> getSegmentRenderData(boolean correctOrientation) {
 		List<VecYPR> data = new ArrayList<>();
 
 		double scale = info.settings.gauge.scale();
@@ -356,69 +358,14 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			renderScale *= 1.005f;
 		}
 
-		// branchIndex 语义：
-		//   0  = 普通轨道（非道岔）
-		//   1  = straight
-		//   2  = turn1
-		//   3  = turn2（状态 TURN_BRANCH2 对应）
-		//   4  = turn3（状态 TURN_BRANCH3 对应）
-		//   5  = turn4（状态 TURN_BRANCH4 对应）
-		//
-		// 位置轴假设：所有分支按 switchBranchIndex 从 straight 一侧线性排列
-		//   straight=0, turn1=1, turn2=2, ..., turnN=N
-		// 非激活分支让路方向：
-		//   myPos < activePos → 在激活分支内侧，向 straight 方向偏
-		//   myPos > activePos → 在激活分支外侧，继续向外偏
-		//
-		// 该假设在"所有 turn 同方向（全 LEFT 或全 RIGHT）"时成立；
-		// 混合方向的多路道岔（部分左弯部分右弯）不在此模型覆盖范围内。
-		int branchIndex = info.switchBranchIndex;
-		boolean isSwitch = branchIndex >= 1;
-
-		int activePos;
-		if (info.switchState == SwitchState.STRAIGHT || info.switchState == SwitchState.NONE) {
-			activePos = 0;
-		} else {
-			activePos = info.switchState.ordinal() - SwitchState.TURN.ordinal() + 1;
-		}
-		int myPos = branchIndex - 1;
-
-		boolean branchActive = isSwitch && myPos == activePos;
-		boolean doOffset = isSwitch && !branchActive;
-
-		int switchSize = points.size() / 2;
-		TrackDirection direction = info.placementInfo.direction;
-		TrackDirection effectiveDirection = direction;
-		if (doOffset && myPos < activePos) {
-			// 在激活分支内侧，向 straight 方向让路
-			effectiveDirection = (direction == TrackDirection.RIGHT)
-					? TrackDirection.LEFT
-					: TrackDirection.RIGHT;
-		}
-		if (doOffset) {
-			for (int i = 0; i < points.size(); i++) {
-				VecYPR cur = points.get(i);
-				Vec3d flatPos = VecUtil.rotateYaw(cur, -info.placementInfo.yaw);
-				if (Math.abs(flatPos.z) >= 0.5 * scale) {
-					switchSize = i;
-					break;
-				}
-			}
-		}
-		// 保留旧行为：只有 straight 分支且在 straight 激活状态时豁免 rail part 修正
-		// （多路道岔的 turnK 激活时不豁免，避免引入新行为）
-		boolean applyMatrixCorrection = !(branchActive && branchIndex == 1);
-
-		boolean correctPartRailOrientation = true;
+		boolean correctPartRailOrientation = correctOrientation && points.size() >= 2 && info.settings.rollAndOffsetInfo != null;
 		List<Matrix3> correctLeftOrientation = new ArrayList<>();
 		List<Matrix3> correctRightOrientation = new ArrayList<>();
 
 		Vec3d[] leftPos;
 		Vec3d[] rightPos;
 
-		if (points.size() < 2 || info.settings.rollAndOffsetInfo == null) {
-			correctPartRailOrientation = false;
-		} else {
+		if (correctPartRailOrientation) {
 			double length = points.size() * info.settings.gauge.scale() * info.getTrackModel().spacing;
 			leftPos = new Vec3d[points.size()];
 			rightPos = new Vec3d[points.size()];
@@ -476,22 +423,6 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 		for (int i = 0; i < points.size(); i++) {
 			VecYPR cur = points.get(i);
-			VecYPR switchPos = cur;
-			boolean disableSwitchRailCorrection = false;
-			if (doOffset) {
-				double switchOffset = 1 - (i / (double)switchSize);
-				if (switchOffset > 0) {
-					double dist = 0.2 * switchOffset * scale * info.getTrackModel().spacing;
-					Vec3d offset = VecUtil.fromYaw(dist, cur.getYaw() + 90 + effectiveDirection.toYaw());
-					double offsetAngle = Math.toDegrees(0.2/switchSize); // This line took a whole page of scribbled math
-					if (effectiveDirection == TrackDirection.RIGHT)  {
-						offsetAngle = -offsetAngle;
-					}
-					switchPos = new VecYPR(cur.add(offset), cur.getYaw() + (float)offsetAngle, cur.getPitch(), cur.getRoll());
-					disableSwitchRailCorrection = true;
-				}
-			}
-
 			float angle;
 			if (points.size() == 1) {
 				angle = 0;
@@ -514,21 +445,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			//TODO: a track model part which doesnt roll with rails(maybe be something like "RAIL_BASE_NOROLL")
 			float leftLen = (1 - angle / 180);
 			float rightLen = (1 + angle / 180);
-			if (effectiveDirection == TrackDirection.RIGHT) {
-				if (correctPartRailOrientation && applyMatrixCorrection) {//correct rail part
-					cur = cur.withMatrix3(correctLeftOrientation.get(i));
-					if(!disableSwitchRailCorrection) switchPos = switchPos.withMatrix3(correctRightOrientation.get(i));
-				}
-				vec.addChild(new VecYPR(switchPos, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
-				vec.addChild(new VecYPR(cur, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
-			} else {
-				if (correctPartRailOrientation && applyMatrixCorrection) {//correct rail part
-					if(!disableSwitchRailCorrection) switchPos = switchPos.withMatrix3(correctLeftOrientation.get(i));
-					cur = cur.withMatrix3(correctRightOrientation.get(i));
-				}
-				vec.addChild(new VecYPR(cur, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
-				vec.addChild(new VecYPR(switchPos, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
-			}
+			VecYPR left = correctPartRailOrientation ? cur.withMatrix3(correctRightOrientation.get(i)) : cur;
+			VecYPR right = correctPartRailOrientation ? cur.withMatrix3(correctLeftOrientation.get(i)) : cur;
+			vec.addChild(new VecYPR(left, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
+			vec.addChild(new VecYPR(right, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
 			data.add(vec);
 		}
 

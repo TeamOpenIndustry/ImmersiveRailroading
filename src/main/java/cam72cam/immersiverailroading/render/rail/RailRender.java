@@ -4,6 +4,7 @@ import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.mod.util.collection.ExpireableMap;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.BuilderBase;
+import cam72cam.immersiverailroading.track.SwitchRenderData;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.MinecraftClient;
@@ -13,6 +14,7 @@ import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.world.World;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.concurrent.*;
 
 public class RailRender {
@@ -23,6 +25,9 @@ public class RailRender {
 	}
 
 	private static final ExpireableMap<PlacementKey, RailRender> cache = new ExpireableMap<>();
+	private static final ExpireableMap<PlacementKey, RailRender> splitSwitchCache = new ExpireableMap<>();
+	private record PlacedSwitchKey(PlacementKey root, List<PlacementKey> branches, List<Vec3i> positions) {}
+	private static final ExpireableMap<PlacedSwitchKey, CompletableFuture<List<SwitchRenderData>>> placedSwitchCache = new ExpireableMap<>();
 
 	private static final ExecutorService pool = new ThreadPoolExecutor(0, Runtime.getRuntime().availableProcessors(),
 			5L, TimeUnit.SECONDS,
@@ -36,13 +41,16 @@ public class RailRender {
 
 
 	private final RailInfo info;
-	private boolean isLoaded;
+	private final boolean allSections;
+	private volatile boolean isLoaded;
 	private boolean isLoading;
 	private List<VecYPR> renderData;
+	private List<SwitchRenderData> switchData;
 	private List<TrackBase> tracks;
 
-	private RailRender(RailInfo info) {
+	private RailRender(RailInfo info, boolean allSections) {
 		this.info = info;
+		this.allSections = allSections;
 		this.isLoaded = false;
 	}
 
@@ -57,7 +65,11 @@ public class RailRender {
 		// This may have some thread safety problems client side...
 		// Might need to add synchronization inside the builders
 		BuilderBase builder = info.getBuilder(MinecraftClient.getPlayer().getWorld());
-		renderData = builder.getRenderData();
+		if (builder instanceof SwitchRenderData.Source source) {
+			switchData = source.getSwitchRenderData(allSections);
+		} else {
+			renderData = builder.getRenderData();
+		}
 		tracks = builder.getTracksForRender();
 		isLoaded = true;
 		isLoading = false;
@@ -70,7 +82,42 @@ public class RailRender {
 		if (!isLoaded) {
 			startLoad();
 		} else {
-			RailBuilderRender.renderRailBuilder(info, renderData, state);
+			if (switchData != null) {
+				for (SwitchRenderData section : switchData) {
+					Vec3d offset = section.origin().subtract(info.placementInfo.placementPosition);
+					renderSwitchSection(section, state.clone().translate(offset));
+				}
+			} else {
+				RailBuilderRender.renderRailBuilder(info, renderData, state);
+			}
+		}
+	}
+
+	private static void renderSwitchSection(SwitchRenderData section, RenderState state) {
+		RailBuilderRender.renderRailBuilder(section.info(), section.pieces(), section.modelKey(), state);
+	}
+
+	public static List<SwitchRenderData> getSplitSwitchSections(RailInfo info) {
+		RailRender render = get(info, true);
+		if (render.isLoaded) return render.switchData;
+		render.startLoad();
+		return List.of();
+	}
+
+	public static void renderPlacedSwitch(World world, RailInfo root, List<RailInfo> branches,
+										  List<Vec3i> positions, Vec3i rootPos, RenderState state) {
+		int count = branches == null || positions == null ? 0 : Math.min(branches.size(), positions.size());
+		List<RailInfo> branchInfos = count == 0 ? List.of() : List.copyOf(branches.subList(0, count));
+		List<Vec3i> offsets = IntStream.range(0, count).mapToObj(i -> positions.get(i).subtract(rootPos)).toList();
+		PlacedSwitchKey key = new PlacedSwitchKey(new PlacementKey(root),
+				branchInfos.stream().map(PlacementKey::new).toList(), offsets);
+		CompletableFuture<List<SwitchRenderData>> sections = placedSwitchCache.get(key);
+		if (sections == null) {
+			sections = CompletableFuture.supplyAsync(() -> SwitchRenderData.forPlacedSwitch(world, root, branchInfos, offsets), pool);
+			placedSwitchCache.put(key, sections);
+		}
+		for (SwitchRenderData section : sections.getNow(List.of())) {
+			renderSwitchSection(section, state.clone().translate(section.origin()));
 		}
 	}
 
@@ -92,11 +139,16 @@ public class RailRender {
 	}
 
 	public static RailRender get(RailInfo info) {
+		return get(info, false);
+	}
+
+	private static RailRender get(RailInfo info, boolean allSections) {
+		ExpireableMap<PlacementKey, RailRender> lookup = allSections ? splitSwitchCache : cache;
 		PlacementKey key = new PlacementKey(info);
-		RailRender cached = cache.get(key);
+		RailRender cached = lookup.get(key);
 		if (cached == null) {
-			cached = new RailRender(info);
-			cache.put(key, cached);
+			cached = new RailRender(info, allSections);
+			lookup.put(key, cached);
 		}
 		return cached;
 	}
@@ -105,6 +157,10 @@ public class RailRender {
 
 	// The input state is positioned at the builder's block origin.
 	public static void renderPreview(RailInfo info, World world, Vec3i pos, RenderState state, Double previewHitY) {
+		renderPreview(info, world, pos, state, previewHitY, null);
+	}
+
+	public static void renderPreview(RailInfo info, World world, Vec3i pos, RenderState state, Double previewHitY, SwitchRenderData section) {
 		state.lighting(false);
 
 		RailRender renderer = get(info);
@@ -114,7 +170,11 @@ public class RailRender {
 		RenderState railState = state.clone().translate(near);
 
 		MinecraftClient.startProfiler("rail");
-		renderer.renderRailModel(railState);
+		if (section != null) {
+			renderSwitchSection(section, railState);
+		} else {
+			renderer.renderRailModel(railState);
+		}
 		MinecraftClient.endProfiler();
 
 		RenderState bedState = state;

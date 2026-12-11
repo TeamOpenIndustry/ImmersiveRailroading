@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
+public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack, SwitchRenderData.Source {
 
     private List<BuilderCubicCurve> nonMainBuilders = new ArrayList<>();
     private BuilderCubicCurve mainBranchBuilder;
@@ -171,11 +171,15 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
 
     @Override
     public List<VecYPR> getRenderData() {
-        List<VecYPR> data = mainBranchBuilder.getRenderData();
-        for(BuilderCubicCurve builder : nonMainBuilders) {
-            data.addAll(builder.getRenderData());
-        }
-        return data;
+        return SwitchRenderData.flatten(this, getSwitchRenderData(false));
+    }
+
+    @Override
+    public List<SwitchRenderData> getSwitchRenderData(boolean allSections) {
+        List<BuilderCubicCurve> routes = new ArrayList<>();
+        routes.add(mainBranchBuilder);
+        routes.addAll(nonMainBuilders);
+        return SwitchRenderData.create(info.switchState, routes, allSections ? Integer.MAX_VALUE : 3);
     }
 
     @Override
