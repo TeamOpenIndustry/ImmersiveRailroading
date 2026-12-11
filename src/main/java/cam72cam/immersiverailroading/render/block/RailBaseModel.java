@@ -36,7 +36,8 @@ public class RailBaseModel {
 				model.addCustom((state, pt) -> {
 					RailInfo info = ((TileRail) te).info;
 					if (info.settings.type.isSwitch()) {
-						RailRender.renderPlacedSwitch((TileRail) te, state, pt);
+						TileRail rail = (TileRail) te;
+						RailRender.renderPlacedSwitch(rail.getWorld(), info, rail.subInfos, rail.subInfoPos, rail.getPos(), state);
 						return;
 					}
 					if (info.settings.type.isTable()) {

@@ -35,7 +35,6 @@ public class RailInfo {
 	public final double tablePos;
 
 	public final String uniqueID;
-	public final String geometryID;
 	public final boolean itemHeld;
 
 	// compat, 0 = normal, 1 = switch parent branch, >2 = turn branches
@@ -70,10 +69,9 @@ public class RailInfo {
 		this.itemHeld = itemHeld;
 		this.switchBranchIndex = switchBranchIndex;
 		this.multiSwitchInfo = multiSwitchInfo;
-		this.geometryID = generateGeometryID();
-		this.uniqueID = geometryID + "|" + switchState + "|" + switchForced;
+		this.uniqueID = generateID();
 	}
-	private String generateGeometryID() {
+	private String generateID() {
 		Object[] props = new Object [] {
 				this.settings.type,
 				this.settings.pickType,
@@ -90,6 +88,8 @@ public class RailInfo {
 				this.settings.track,
 				this.settings.smoothing,
 				this.settings.isGradeCrossing,
+				this.switchState,
+				this.switchForced,
 				this.tablePos,
 				this.placementInfo.yaw,
 				this.placementInfo.direction,
