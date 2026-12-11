@@ -105,6 +105,7 @@ public enum GuiText {
 	TRACK_MAIN_TO_END_POINT("track.endpointgui"),
 
 	TRACK_PLACE_RAIL_GAG("track.place_rail_gag"),
+	TRACK_RAIL_POSITION("track.rail_position"),
 	
 	LOCO_WORKS("loco.works"),
 //	LOCO_HORSE_POWER("loco.horse_power"),

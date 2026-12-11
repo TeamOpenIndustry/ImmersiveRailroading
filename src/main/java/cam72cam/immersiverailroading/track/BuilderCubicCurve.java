@@ -72,6 +72,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 					}
 				} else {
 					tracks = subBuilder.tracks;
+					setParentPos(subBuilder.getParentPos().subtract(pos));
 				}
 				subBuilders.add(subBuilder);
 			}

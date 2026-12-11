@@ -70,11 +70,9 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		VecYPR start = path.getFirst();
 		VecYPR end = path.getLast();
 
-		Vec3i mainPos = new Vec3i(
-				(int) Math.floor(path.get(path.size() / 2).x),
-				(int) Math.floor(path.get(path.size() / 2).y),
-				(int) Math.floor(path.get(path.size() / 2).z)
-		);
+		int mainSample = endOfTrack ? path.size() / 2
+				: (int) Math.round((path.size() - 1) * info.settings.railBlockPlacementSetting.railPosition());
+		Vec3i mainPos = new Vec3i(path.get(mainSample));
 		int flexDist = (int) Math.max(1, 3 * (0.5 + info.settings.gauge.scale() / 2));
 
 		boolean rollEffectTile = info.settings.rollAndOffsetInfo != null && info.settings.rollAndOffsetInfo.rollEffectTile();
@@ -169,12 +167,8 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 					flexPositions.add(gag);
 				}
 			}
-			if (!isFlex && endOfTrack) {
-				mainPos = new Vec3i(
-						(int) Math.floor(facePivot.x),
-						(int) Math.floor(facePivot.y),
-						(int) Math.floor(facePivot.z)
-				);
+			if (endOfTrack ? !isFlex : i == mainSample) {
+				mainPos = new Vec3i(facePivot);
 			}
 		}
 

@@ -139,6 +139,7 @@ public record MultiSwitchBranch(
                 this.settings.nearPointData,
                 this.settings.farPointData,
                 this.settings.trackFaceTransSetting,
+                this.settings.railBlockPlacementSetting.railPosition(),
                 this.settings.railBed,
                 this.settings.gauge,
                 this.settings.track,

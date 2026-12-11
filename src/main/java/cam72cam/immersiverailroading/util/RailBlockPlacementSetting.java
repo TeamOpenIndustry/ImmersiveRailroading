@@ -6,30 +6,40 @@ import java.util.function.Consumer;
 
 @TagMapped(RailBlockPlacementSetting.TagMapper.class)
 public record RailBlockPlacementSetting(
-        boolean placeRailGag
+        boolean placeRailGag,
+        double railPosition
 ){
     public RailBlockPlacementSetting() {
         this(true);
     }
 
+    public RailBlockPlacementSetting(boolean placeRailGag) {
+        this(placeRailGag, 0.5);
+    }
+
+    public RailBlockPlacementSetting {
+        railPosition = Double.isFinite(railPosition) ? MathUtil.clamp(railPosition, 0, 1) : 0.5;
+    }
+
     public static class Mutable {
         @TagField("placeRailGag")
         public boolean placeRailGag;
+        @TagField("railPosition")
+        public double railPosition;
 
         public Mutable(RailBlockPlacementSetting setting) {
             this.placeRailGag = setting.placeRailGag;
+            this.railPosition = setting.railPosition;
         }
 
         public Mutable(TagCompound data) throws SerializationException {
-            // Defaults
-            RailBlockPlacementSetting setting = new RailBlockPlacementSetting(true);
-
+            this(new RailBlockPlacementSetting());
             TagSerializer.deserialize(data, this);
         }
 
         public RailBlockPlacementSetting immutable() {
             return new RailBlockPlacementSetting(
-                    placeRailGag
+                    placeRailGag, railPosition
             );
         }
     }

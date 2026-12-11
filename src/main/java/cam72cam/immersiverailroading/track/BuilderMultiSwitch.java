@@ -7,7 +7,6 @@ import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.MultiSwitchBranch;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
@@ -34,11 +33,6 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
         }
 
         mainBranchBuilder = constructBuilder(mainInfo, info.multiSwitchInfo.realShapeType(), pos);
-        Set<Vec3i> reserved = new HashSet<>();
-        for (BuilderBase segment : placementBuilders(mainBranchBuilder)) {
-            reserved.add(segment.getParentPos());
-        }
-
         for(int i = 0; i < info.multiSwitchInfo.multiSwitchBranches().size(); i++) {
             MultiSwitchBranch branch = info.multiSwitchInfo.multiSwitchBranches().get(i);
             RailInfo branchInfo = new RailInfo(
@@ -52,29 +46,14 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
             branchInfo = branchInfo.withSettings(mutable -> {
                 mutable.railBed = info.settings.railBed;
                 mutable.railBedFill = info.settings.railBedFill;
-                mutable.railBlockPlacementSetting = info.settings.railBlockPlacementSetting;
             });
             BuilderCubicCurve branchBuilder = constructBuilder(branchInfo, branchInfo.settings.type, pos);
 
             branchBuilder.overrideFlexible = true;
 
-            List<BuilderBase> branchSegments = placementBuilders(branchBuilder);
-            for (int j = 1; j < branchSegments.size(); j++) {
-                reserved.add(branchSegments.get(j).getParentPos());
-            }
+            placementBuilders(branchBuilder).getFirst().tracks.getFirst().overrideParent(mainBranchBuilder.getParentPos());
 
             nonMainBuilders.add(branchBuilder);
-        }
-
-        for (BuilderCubicCurve branch : nonMainBuilders) {
-            List<BuilderBase> branchSegments = placementBuilders(branch);
-            BuilderCubicCurve first = (BuilderCubicCurve) branchSegments.getFirst();
-            moveRailToEnd(first, reserved);
-            reserved.add(first.getParentPos());
-            first.tracks.getFirst().overrideParent(mainBranchBuilder.getParentPos());
-            for (int i = 1; i < branchSegments.size(); i++) {
-                branchSegments.get(i).tracks.getFirst().overrideParent(first.getParentPos());
-            }
         }
 
         for (TrackBase straight : mainBranchBuilder.tracks) {
@@ -87,37 +66,6 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack {
     private static List<BuilderBase> placementBuilders(BuilderCubicCurve builder) {
         List<BuilderBase> subBuilders = builder.getSubBuilders();
         return subBuilders == null ? List.of(builder) : subBuilders;
-    }
-
-    private static void moveRailToEnd(BuilderCubicCurve branch, Set<Vec3i> reserved) {
-        Vec3d end = branch.getPath(0.25).getLast().add(branch.info.placementInfo.placementPosition);
-        int bestIndex = -1;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < branch.tracks.size(); i++) {
-            TrackBase track = branch.tracks.get(i);
-            if (reserved.contains(track.getPos())) {
-                continue;
-            }
-            double distance = new Vec3d(track.rel).add(0.5, 0.5, 0.5).subtract(end).lengthSquared();
-            if (distance < bestDistance) {
-                bestIndex = i;
-                bestDistance = distance;
-            }
-        }
-        if (bestIndex > 0) {
-            TrackBase oldRail = branch.tracks.getFirst();
-            TrackBase endGag = branch.tracks.get(bestIndex);
-            branch.tracks.set(0, copyBed(endGag, new TrackRail(branch, endGag.rel)));
-            branch.tracks.set(bestIndex, copyBed(oldRail, new TrackGag(branch, oldRail.rel)));
-            branch.setParentPos(endGag.rel);
-        }
-    }
-
-    private static TrackBase copyBed(TrackBase source, TrackBase target) {
-        target.setRailHeight(source.getRailHeight());
-        target.setBedHeight(source.getBedHeight());
-        target.setBedFace(source.getBedFace());
-        return target;
     }
 
     private BuilderCubicCurve constructBuilder(RailInfo railInfo, TrackItems type, Vec3i pos) {

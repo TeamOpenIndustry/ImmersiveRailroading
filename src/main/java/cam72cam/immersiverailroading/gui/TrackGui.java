@@ -105,6 +105,7 @@ public class TrackGui implements IScreen {
 
 	// railBlockPlacement
 	private Button railBlockPlacementButton;
+	private Slider railPositionSlider;
 
 	// Other Gui
 	private Button trackExtraGuiButton;
@@ -186,7 +187,6 @@ public class TrackGui implements IScreen {
 				s.railBedFill = settings.railBedFill;
 				s.isPreview = settings.isPreview;
 				s.isGradeCrossing = settings.isGradeCrossing;
-				s.railBlockPlacementSetting = settings.railBlockPlacementSetting;
 			}));
 			multiSwitchInfo.multiSwitchBranches.set(i, updated);
 		}
@@ -203,6 +203,24 @@ public class TrackGui implements IScreen {
 
 	private void applyGlobal(Consumer<RailSettings.Mutable> mod) {
 		mod.accept(settings);
+	}
+
+	private RailBlockPlacementSetting currentRailBlockPlacement() {
+		if (currentType() == TrackItems.SWITCH && selectedWaySettings.switchTurnPlacementSetting != null) {
+			return selectedWaySettings.switchTurnPlacementSetting;
+		}
+		return selectedWaySettings.railBlockPlacementSetting;
+	}
+
+	private void editRailBlockPlacement(Consumer<RailBlockPlacementSetting.Mutable> edit) {
+		RailBlockPlacementSetting placement = currentRailBlockPlacement().with(edit);
+		applyLocal(m -> {
+			if (currentType() == TrackItems.SWITCH) {
+				m.switchTurnPlacementSetting = placement;
+			} else {
+				m.railBlockPlacementSetting = placement;
+			}
+		});
 	}
 
 	private TrackItems currentType() {
@@ -711,14 +729,22 @@ public class TrackGui implements IScreen {
 			}
 		};
 
-		railBlockPlacementButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height * 6, width / 2, height, GuiText.TRACK_PLACE_RAIL_GAG.toString(settings.railBlockPlacementSetting.placeRailGag())) {
+		int placementX = GUIHelpers.getScreenWidth() / 2 - width / 2;
+		int placementY = -GUIHelpers.getScreenHeight() / 4 + height * 6;
+		railBlockPlacementButton = new Button(screen, placementX, placementY, width / 2, height, "") {
 			@Override
 			public void onClick(Player.Hand hand) {
-				RailBlockPlacementSetting setting = new RailBlockPlacementSetting(!settings.railBlockPlacementSetting.placeRailGag());
-				applyGlobal(m -> m.railBlockPlacementSetting = setting);
-				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(settings.railBlockPlacementSetting.placeRailGag()));
+				editRailBlockPlacement(m -> m.placeRailGag = !m.placeRailGag);
+				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(currentRailBlockPlacement().placeRailGag()));
 			}
 		};
+		railPositionSlider = new Slider(screen, placementX, placementY + height, width / 2, height, "", 0, 1,
+				currentRailBlockPlacement().railPosition(), true, slider -> {
+			double position = slider.getValue();
+			editRailBlockPlacement(m -> m.railPosition = position);
+			slider.setText(GuiText.TRACK_RAIL_POSITION.toString(Math.round(position * 100)));
+		});
+		refreshRailBlockPlacement();
 
 		zoomSlider = new Slider(screen, GUIHelpers.getScreenWidth() / 2 - 150, (int) (GUIHelpers.getScreenHeight() * 0.75 - height),
 				GuiText.SLIDER_ZOOM.toString(), 0.1, 2, zoom, true) {
@@ -727,6 +753,14 @@ public class TrackGui implements IScreen {
 				zoom = this.getValue();
 			}
 		};
+	}
+
+	private void refreshRailBlockPlacement() {
+		RailBlockPlacementSetting placement = currentRailBlockPlacement();
+		railBlockPlacementButton.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(placement.placeRailGag()));
+		railPositionSlider.setValue(placement.railPosition());
+		railPositionSlider.setText(GuiText.TRACK_RAIL_POSITION.toString(Math.round(placement.railPosition() * 100)));
+		railPositionSlider.setVisible(currentType().canRoll() || currentType() == TrackItems.SWITCH);
 	}
 
 	private void refreshUI() {
@@ -768,6 +802,7 @@ public class TrackGui implements IScreen {
 		transfertableEntrySpacingSlider.setVisible(isTransferMain);
 
 		branchIndexButton.setText(branchLabel());
+		refreshRailBlockPlacement();
 	}
 
 	private void showSelector(ListSelector<?> selector) {
@@ -796,6 +831,7 @@ public class TrackGui implements IScreen {
 		insertBranchButton.setVisible(isVisible);
 		removeBranchButton.setVisible(isVisible);
 		railBlockPlacementButton.setVisible(isVisible);
+		railPositionSlider.setVisible(isVisible && (currentType().canRoll() || currentType() == TrackItems.SWITCH));
 
 		zoomSlider.setVisible(isVisible);
 

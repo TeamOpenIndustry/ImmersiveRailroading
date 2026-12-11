@@ -8,7 +8,10 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 public class BuilderSwitch extends BuilderBase implements IIterableTrack {
 
@@ -21,7 +24,12 @@ public class BuilderSwitch extends BuilderBase implements IIterableTrack {
 		super(info, world, pos);
 		
 		RailInfo turnInfo = info
-				.withSettings(b -> b.type = info.customInfo.placementPosition.equals(info.placementInfo.placementPosition) ? TrackItems.TURN : TrackItems.CUSTOM)
+				.withSettings(b -> {
+					b.type = info.customInfo.placementPosition.equals(info.placementInfo.placementPosition) ? TrackItems.TURN : TrackItems.CUSTOM;
+					if (b.switchTurnPlacementSetting != null) {
+						b.railBlockPlacementSetting = b.switchTurnPlacementSetting;
+					}
+				})
 				.with(mutable -> mutable.switchBranchIndex = 2);
 		RailInfo straightInfo = info.with(mutable -> mutable.switchBranchIndex = 1);
 
@@ -113,7 +121,10 @@ public class BuilderSwitch extends BuilderBase implements IIterableTrack {
 
 	@Override
 	public boolean canBuild() {
-		return straightBuilder.canBuild() && turnBuilder.canBuild();
+		Set<Vec3i> railPositions = new HashSet<>();
+		return Stream.of(straightBuilder, turnBuilder)
+				.flatMap(builder -> builder.getSubBuilders() == null ? Stream.of(builder) : builder.getSubBuilders().stream())
+				.allMatch(builder -> railPositions.add(builder.getParentPos()) && builder.canBuild());
 	}
 	
 	@Override

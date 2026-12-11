@@ -410,10 +410,11 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 
 	public TileRail getParentTileWithoutDamage() {
-		if (this.getParentWithoutDamage() == null) {
+		Vec3i parent = this.getParentWithoutDamage();
+		if (parent == null) {
 			return null;
 		}
-		TileRail te = getWorld().getBlockEntity(this.getParent(), TileRail.class);
+		TileRail te = getWorld().getBlockEntity(parent, TileRail.class);
 		if (te == null || te.info == null) {
 			return null;
 		}
@@ -1009,18 +1010,18 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			return null;
 		}
 
-		if (cur instanceof TileRail curTR) {
+		if (cur instanceof TileRail curTR && curTR.info != null) {
             if (curTR.info.settings.type.isSwitch()) {
 				return curTR;
 			}
 		}
 
-		// Prevent infinite recursion
-		if (cur.getPos().equals(cur.getParentTile().getPos())) {
+		TileRail parent = cur.getParentTileWithoutDamage();
+		if (parent == null || cur.getPos().equals(parent.getPos())) {
 			return null;
 		}
 
-		return findSwitchParent(cur.getParentTile());
+		return findSwitchParent(parent);
 	}
 
 	/* NEW STUFF */
@@ -1216,7 +1217,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 	private void breakParentIfExists() {
 		TileRail parent = getParentTile();
-		if (parent != null && !getWillBeReplaced()) {
+		if (parent != null && !parent.getPos().equals(getPos()) && !getWillBeReplaced()) {
 			parent.spawnDrops();
 			//if (tryBreak(getWorld(), te.getPos())) {
 			getWorld().setToAir(parent.getPos());
@@ -1235,6 +1236,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		try {
 			TileRailBase rail = this;
 			if (rail.getReplaced() != null) {
+				TileRail switchParent = findSwitchParent();
 				// new object here is important
 				TileRailGag newGag = (TileRailGag) getWorld().reconstituteBlockEntity(rail.getReplaced());
 				if (newGag == null) {
@@ -1243,9 +1245,15 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 				while(true) {
 					TileRail owner = newGag.getParentTileWithoutDamage();
-					if (owner != null && canRestoreGag(owner)) {
-						getWorld().setBlockEntity(getPos(), newGag);
-						rail.breakParentIfExists();
+					if (owner != null && canRestoreGag(owner)
+							&& (switchParent == null || owner.findSwitchParent() != switchParent)) {
+						if (getWorld().isBlock(getPos(), IRBlocks.BLOCK_RAIL)) {
+							getWorld().setBlock(getPos(), IRBlocks.BLOCK_RAIL_GAG);
+							getWorld().setBlockEntity(getPos(), newGag);
+						} else {
+							getWorld().setBlockEntity(getPos(), newGag);
+							rail.breakParentIfExists();
+						}
 						return false;
 					}
 					// Only do replacement if parent still exists
@@ -1275,12 +1283,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		if (type.isTable() || type == TrackItems.CROSSING) {
 			return true;
 		}
-		if (!owner.info.settings.railBlockPlacementSetting.placeRailGag()) {
-			return false;
-		}
-		TileRail parent = owner.getParentTileWithoutDamage();
-		return parent == null || !parent.info.settings.type.isSwitch()
-				|| parent.info.settings.railBlockPlacementSetting.placeRailGag();
+		return owner.info.settings.railBlockPlacementSetting.placeRailGag();
 	}
 
     public boolean clacks() {

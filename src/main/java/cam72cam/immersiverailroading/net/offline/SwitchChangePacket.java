@@ -42,14 +42,15 @@ public class SwitchChangePacket extends Packet {
                 tile.setSwitchForced(targetState);
                 tile.markAllDirty();
 
-                if(tile.info.settings.type.isSwitch() && !tile.info.settings.railBlockPlacementSetting.placeRailGag()
-                        && tile.subInfoPos != null && !tile.subInfoPos.isEmpty()) {
-                    Vec3i childPos = tile.subInfoPos.get(0);
-                    world.forceLoadChunkAt(childPos);
-
-                    TileRail childTile = world.getBlockEntity(childPos, cam72cam.immersiverailroading.tile.TileRail.class);
-                    if(childTile != null) {
-                        childTile.onNeighborChange(childTile.getPos());
+                if (tile.info.settings.type.isSwitch() && tile.subInfos != null && tile.subInfoPos != null) {
+                    for (int i = 0; i < Math.min(tile.subInfos.size(), tile.subInfoPos.size()); i++) {
+                        if (tile.subInfos.get(i).settings.railBlockPlacementSetting.placeRailGag()) continue;
+                        Vec3i childPos = tile.subInfoPos.get(i);
+                        world.forceLoadChunkAt(childPos);
+                        TileRail child = world.getBlockEntity(childPos, TileRail.class);
+                        if (child != null) {
+                            child.onNeighborChange(childPos);
+                        }
                     }
                 }
             }

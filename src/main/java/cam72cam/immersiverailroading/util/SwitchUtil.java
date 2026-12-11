@@ -52,7 +52,7 @@ public class SwitchUtil {
 			return parent.info.switchForced;
 		}
 
-		if (parent.info.settings.type.isSwitch() && !parent.info.settings.railBlockPlacementSetting.placeRailGag()) {
+		if (!rail.info.settings.railBlockPlacementSetting.placeRailGag()) {
 			if (isRailSelfPowered(rail)) {
 				return SwitchState.TURN;
 			}
