@@ -343,10 +343,6 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 	@Override
 	public List<VecYPR> getRenderData() {
-		return getSegmentRenderData(true);
-	}
-
-	List<VecYPR> getSegmentRenderData(boolean correctOrientation) {
 		List<VecYPR> data = new ArrayList<>();
 
 		double scale = info.settings.gauge.scale();
@@ -358,7 +354,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			renderScale *= 1.005f;
 		}
 
-		boolean correctPartRailOrientation = correctOrientation && points.size() >= 2 && info.settings.rollAndOffsetInfo != null;
+		boolean correctPartRailOrientation = points.size() >= 2 && info.settings.rollAndOffsetInfo != null;
 		List<Matrix3> correctLeftOrientation = new ArrayList<>();
 		List<Matrix3> correctRightOrientation = new ArrayList<>();
 

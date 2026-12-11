@@ -9,6 +9,8 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.model.common.ModelLoader;
 import cam72cam.mod.model.common.mesh.Model;
 import cam72cam.mod.model.common.mesh.ModelSetBuilder;
+import cam72cam.mod.render.common.ModelRenderer;
+import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.VBO;
 import cam72cam.mod.resource.Identifier;
 import trackapi.lib.Gauges;
@@ -189,7 +191,7 @@ public class TrackModel {
         return builder.buildVBO();
     }
 
-    private void renderPiece(RailInfo info, VecYPR piece, ModelSetBuilder builder, Map<TrackModelPart, List<String>> groupNames) {
+    private Matrix4 pieceTransform(RailInfo info, VecYPR piece) {
         Matrix4 matrix = new Matrix4();
         matrix.translate(piece.x, piece.y, piece.z);
 
@@ -204,7 +206,11 @@ public class TrackModel {
 
         double scale = info.settings.gauge.scale();
         matrix.scale(scale, scale, scale);
+        return matrix;
+    }
 
+    private void renderPiece(RailInfo info, VecYPR piece, ModelSetBuilder builder, Map<TrackModelPart, List<String>> groupNames) {
+        Matrix4 matrix = pieceTransform(info, piece);
         List<String> tables = groupNames.get(TrackModelPart.TABLE);
 
         if(piece.getParts().contains(TrackModelPart.TABLE)){
@@ -231,6 +237,68 @@ public class TrackModel {
             for(VecYPR vec : piece.getChildren()){
                 renderPiece(info, vec, builder, groupNames);
             }
+        }
+    }
+
+    public SwitchModel getSwitchModel(RailInfo info, List<VecYPR> pieces, BitSet movingRails) {
+        ModelSetBuilder builder = ModelSetBuilder.of(model);
+        List<List<String>> movingGroups = new ArrayList<>();
+        List<String> names = order.getRenderOrder(pieces.size());
+        for (int i = 0; i < names.size(); i++) {
+            Map<TrackModelPart, List<String>> groups = groupNamesMapper.get(randomMap.get(names.get(i)).get());
+            VecYPR piece = pieces.get(i);
+            appendRailPiece(builder, info, piece, groups.get(TrackModelPart.RAIL_BASE));
+            for (int side = 0; side < piece.getChildren().size(); side++) {
+                VecYPR rail = piece.getChildren().get(side);
+                List<String> railGroups = groups.get(rail.getParts().getFirst());
+                if (movingRails.get(2 * i + side)) {
+                    movingGroups.add(railGroups);
+                } else {
+                    appendRailPiece(builder, info, rail, railGroups);
+                }
+            }
+        }
+        return new SwitchModel(info, builder.buildVBO(), movingGroups);
+    }
+
+    private void appendRailPiece(ModelSetBuilder builder, RailInfo info, VecYPR piece, List<String> groups) {
+        if (!groups.isEmpty()) builder.append(groups, railTransform(info, piece));
+    }
+
+    private Matrix4 railTransform(RailInfo info, VecYPR piece) {
+        Matrix4 matrix = pieceTransform(info, piece);
+        if (piece.getLength() != -1) matrix.scale(piece.getLength() / info.settings.gauge.scale(), 1, 1);
+        return matrix;
+    }
+
+    public final class SwitchModel {
+        private final RailInfo info;
+        private final VBO fixed;
+        private final List<List<String>> movingGroups;
+
+        private SwitchModel(RailInfo info, VBO fixed, List<List<String>> movingGroups) {
+            this.info = info;
+            this.fixed = fixed;
+            this.movingGroups = movingGroups;
+        }
+
+        public void draw(RenderState state, List<VecYPR> rails) {
+            try (VBO.Binding binding = fixed.bind(state.clone())) {
+                binding.draw();
+            }
+            if (movingGroups.isEmpty()) return;
+            try (ModelRenderer.Binding binding = ModelRenderer.getRendererFor(model).bind(state)) {
+                for (int i = 0; i < rails.size(); i++) {
+                    List<String> groups = movingGroups.get(i);
+                    if (groups.isEmpty()) continue;
+                    Matrix4 matrix = railTransform(info, rails.get(i));
+                    binding.enqueueOpaque(groups, draw -> draw.model_view().multiply(matrix));
+                }
+            }
+        }
+
+        public void free() {
+            fixed.free();
         }
     }
 

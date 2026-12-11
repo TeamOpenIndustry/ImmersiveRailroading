@@ -1,6 +1,7 @@
 package cam72cam.immersiverailroading.render.rail;
 
 import cam72cam.immersiverailroading.library.TrackItems;
+import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.mod.util.collection.ExpireableMap;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.BuilderBase;
@@ -8,12 +9,15 @@ import cam72cam.immersiverailroading.track.SwitchRenderData;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.MinecraftClient;
+import cam72cam.mod.event.ClientEvents;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.world.World;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.IntStream;
 import java.util.concurrent.*;
 
@@ -27,7 +31,21 @@ public class RailRender {
 	private static final ExpireableMap<PlacementKey, RailRender> cache = new ExpireableMap<>();
 	private static final ExpireableMap<PlacementKey, RailRender> splitSwitchCache = new ExpireableMap<>();
 	private record PlacedSwitchKey(PlacementKey root, List<PlacementKey> branches, List<Vec3i> positions) {}
-	private static final ExpireableMap<PlacedSwitchKey, CompletableFuture<List<SwitchRenderData>>> placedSwitchCache = new ExpireableMap<>();
+	private static final ExpireableMap<PlacedSwitchKey, CompletableFuture<SwitchAnimation.Plan>> placedSwitchCache =
+			new ExpireableMap<>((key, future) -> {
+				if (future.isCompletedExceptionally()) return;
+				SwitchAnimation.Plan plan = future.getNow(null);
+				if (plan != null) plan.free();
+			});
+	private static final Map<TileRail, SwitchAnimation> switchAnimations = new WeakHashMap<>();
+	private static long switchAnimationTicks;
+
+	static {
+		// World time can be corrected by server packets while the points are moving.
+		ClientEvents.TICK.subscribe(() -> {
+			if (!MinecraftClient.isPaused()) switchAnimationTicks++;
+		});
+	}
 
 	private static final ExecutorService pool = new ThreadPoolExecutor(0, Runtime.getRuntime().availableProcessors(),
 			5L, TimeUnit.SECONDS,
@@ -104,21 +122,37 @@ public class RailRender {
 		return List.of();
 	}
 
-	public static void renderPlacedSwitch(World world, RailInfo root, List<RailInfo> branches,
-										  List<Vec3i> positions, Vec3i rootPos, RenderState state) {
+	public static void renderPlacedSwitch(TileRail rail, RenderState state, float partialTicks) {
+		World world = rail.getWorld();
+		RailInfo root = rail.info;
+		List<RailInfo> branches = rail.subInfos;
+		List<Vec3i> positions = rail.subInfoPos;
+		Vec3i rootPos = rail.getPos();
 		int count = branches == null || positions == null ? 0 : Math.min(branches.size(), positions.size());
 		List<RailInfo> branchInfos = count == 0 ? List.of() : List.copyOf(branches.subList(0, count));
 		List<Vec3i> offsets = IntStream.range(0, count).mapToObj(i -> positions.get(i).subtract(rootPos)).toList();
-		PlacedSwitchKey key = new PlacedSwitchKey(new PlacementKey(root),
-				branchInfos.stream().map(PlacementKey::new).toList(), offsets);
-		CompletableFuture<List<SwitchRenderData>> sections = placedSwitchCache.get(key);
+		PlacedSwitchKey key = new PlacedSwitchKey(switchPlacementKey(root),
+				branchInfos.stream().map(RailRender::switchPlacementKey).toList(), offsets);
+		CompletableFuture<SwitchAnimation.Plan> sections = placedSwitchCache.get(key);
 		if (sections == null) {
-			sections = CompletableFuture.supplyAsync(() -> SwitchRenderData.forPlacedSwitch(world, root, branchInfos, offsets), pool);
+			sections = CompletableFuture.supplyAsync(
+					() -> new SwitchAnimation.Plan(SwitchRenderData.placedPoses(world, root, branchInfos, offsets)), pool);
 			placedSwitchCache.put(key, sections);
 		}
-		for (SwitchRenderData section : sections.getNow(List.of())) {
-			renderSwitchSection(section, state.clone().translate(section.origin()));
+		SwitchAnimation.Plan plan = sections.getNow(null);
+		if (plan == null) return;
+		int target = SwitchRenderData.activeRoute(root.switchState, plan.poseCount);
+		double tick = switchAnimationTicks + (double) partialTicks;
+		SwitchAnimation animation = switchAnimations.get(rail);
+		if (animation == null || !animation.uses(plan)) {
+			animation = new SwitchAnimation(plan, target, tick);
+			switchAnimations.put(rail, animation);
 		}
+		animation.draw(plan, state, target, tick);
+	}
+
+	private static PlacementKey switchPlacementKey(RailInfo info) {
+		return new PlacementKey(info.geometryID, info.placementInfo.placementPosition, !info.settings.railBedFill.isEmpty());
 	}
 
 	public void renderRailBase(RenderState state) {
