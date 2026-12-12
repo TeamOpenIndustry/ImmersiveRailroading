@@ -44,8 +44,6 @@ public class OffWorldMovementTrack {
 
         double[] posOut = new double[4];
         Set<TrackEdge> zeroVisited = new HashSet<>();
-        TrackNodeId enteredAt = null;
-        Vec3d heading = motion;
 
         for (int iter = 0; iter < MAX_ITERATIONS && motionDist > EPS; iter++) {
             TrackEdge edge = current.getTopoEdge();
@@ -56,18 +54,16 @@ public class OffWorldMovementTrack {
             if (from == null || to == null) return;
 
             double edgeDist = edgeDistance(edge, from, to);
-            boolean startingOnZeroEdge = enteredAt == null && edgeDist < EPS;
-            boolean towardTo = enteredAt == null || enteredAt.equals(edge.from);
-            if (edgeDist < EPS) {
+            boolean zeroLength = edgeDist < EPS;
+            TrackNodeId endNodeId;
+            if (zeroLength) {
                 // Zero-length edges can form a loop without consuming the distance budget.
                 if (!zeroVisited.add(edge)) return;
+                endNodeId = edge.to;
             } else {
-                if (enteredAt == null) {
-                    Vec3d edgeDir = edgeDirection(edge, from, to, world);
-                    if (edgeDir == null) return;
-                    towardTo = edgeDir.dotProduct(motion) >= 0;
-                }
-
+                Vec3d edgeDir = edgeDirection(edge, from, to, world);
+                if (edgeDir == null) return;
+                boolean towardTo = edgeDir.dotProduct(motion) >= 0;
                 double tTarget = towardTo ? 1.0 : 0.0;
                 double t = Math.max(0.0, Math.min(1.0, current.getTopoT()));
                 double distToEnd = edgeDist * Math.abs(tTarget - t);
@@ -81,20 +77,13 @@ public class OffWorldMovementTrack {
 
                 motionDist -= distToEnd;
                 advanceOnEdge(current, edge, from, to, tTarget, towardTo, world, posOut);
-                if (distToEnd > EPS) {
-                    TrackNode entry = towardTo ? from : to;
-                    TrackNode exit = towardTo ? to : from;
-                    Vec3d arrival = arrivalDirection(edge, entry, exit, edgeDist);
-                    if (arrival != null) heading = arrival;
-                }
+                endNodeId = towardTo ? edge.to : edge.from;
             }
 
-            TrackNodeId endNodeId = towardTo ? edge.to : edge.from;
-            TrackEdge next = pickNextEdgeFrom(data, edge, endNodeId, heading, startingOnZeroEdge, world);
-            if (next == null && startingOnZeroEdge) {
-                // An initial cursor on a coincident seam has no known entry side.
+            TrackEdge next = pickNextEdgeFrom(data, edge, endNodeId, motion, world);
+            if (next == null && zeroLength) {
                 endNodeId = edge.from;
-                next = pickNextEdgeFrom(data, edge, endNodeId, heading, true, world);
+                next = pickNextEdgeFrom(data, edge, endNodeId, motion, world);
             }
             if (next == null) return;
 
@@ -102,9 +91,9 @@ public class OffWorldMovementTrack {
             TrackNode nTo = data.topology.getNode(next.to);
             if (nFrom == null || nTo == null) return;
 
-            enteredAt = endNodeId;
-            boolean nextTowardTo = next.from.equals(enteredAt);
-            double startT = nextTowardTo ? 0.0 : 1.0;
+            double startT = next.from.equals(endNodeId) ? 0.0 : 1.0;
+            Vec3d nextDir = edgeDistance(next, nFrom, nTo) >= EPS ? edgeDirection(next, nFrom, nTo, world) : null;
+            boolean nextTowardTo = nextDir == null || nextDir.dotProduct(motion) >= 0;
             advanceOnEdge(current, next, nFrom, nTo, startT, nextTowardTo, world, posOut);
         }
     }
@@ -288,22 +277,8 @@ public class OffWorldMovementTrack {
         return dir.length() < EPS ? null : dir;
     }
 
-    private static Vec3d arrivalDirection(TrackEdge edge, TrackNode entry, TrackNode exit, double edgeDist) {
-        if (edge.edgeType == TrackEdge.EdgeType.GAP) {
-            // The chord of a nearly coincident seam does not describe the approach.
-            return edgeDist >= TrackNode.GAP_MIN_DIST + EPS ? tangent(entry.point, exit.point) : null;
-        }
-
-        List<VecYPR> points = exit.trackSingleGeometrySegment.pointsCache;
-        int step = Integer.compare(entry.index, exit.index);
-        int previousIndex = exit.index + step;
-        if (step == 0 || exit.index < 0 || exit.index >= points.size()
-                || previousIndex < 0 || previousIndex >= points.size()) return null;
-        return tangent(points.get(previousIndex), points.get(exit.index));
-    }
-
     private static TrackEdge pickNextEdgeFrom(WorldData data, TrackEdge incoming, TrackNodeId endNodeId,
-                                              Vec3d heading, boolean allowReverse, World world) {
+                                              Vec3d motion, World world) {
         TrackTopology.SwitchInfo si = data.topology.getSwitch(endNodeId);
         if (si != null) return pickFromHub(data, incoming, endNodeId, si);
 
@@ -311,12 +286,10 @@ public class OffWorldMovementTrack {
         if (candidates.isEmpty()) return null;
 
         TrackEdge best = null;
-        TrackNodeId previousNode = incoming.to.equals(endNodeId) ? incoming.from : incoming.to;
-        double bestCos = allowReverse ? -1 - EPS : Double.NEGATIVE_INFINITY;
+        double bestCos = -1 - EPS;
 
         for (TrackEdge e : candidates) {
             if (e.equals(incoming)) continue;
-            if (!allowReverse && e.to.equals(previousNode) && e.edgeType == incoming.edgeType) continue;
 
             TrackNode eFrom = data.topology.getNode(e.from);
             TrackNode eTo = data.topology.getNode(e.to);
@@ -327,7 +300,7 @@ public class OffWorldMovementTrack {
             Vec3d dir = edgeDirection(e, eFrom, eTo, world);
             if (dir == null) continue;
 
-            double cos = dir.dotProduct(heading);
+            double cos = dir.dotProduct(motion);
             if (cos > bestCos) {
                 bestCos = cos;
                 best = e;
