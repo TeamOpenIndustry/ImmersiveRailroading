@@ -14,7 +14,6 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.text.TextColor;
-import cam72cam.mod.util.Facing;
 import cam72cam.mod.world.World;
 
 import java.util.ArrayList;
@@ -75,12 +74,12 @@ public class ItemRollingStockComponent extends BaseItemRollingStock {
 	}
 
 	@Override
-	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
+	protected ClickResult placeStock(Player player, World world, Vec3i block, Vec3d hit, Player.Hand hand) {
 		if (new Data(player.getHeldItem(hand)).componentType != ItemComponentType.FRAME) {
 			return ClickResult.REJECTED;
 		}
 		
-		return tryPlaceStock(player, world, pos, hand, Collections.singletonList(ItemComponentType.FRAME));
+		return tryPlaceStock(player, world, block, hit, hand, Collections.singletonList(ItemComponentType.FRAME));
 	}
 
 	public static class Data extends BaseItemRollingStock.Data {

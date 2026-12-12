@@ -2,6 +2,7 @@ package cam72cam.immersiverailroading.items.nbt;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.library.*;
+import cam72cam.immersiverailroading.util.RailBlockPlacementSetting;
 import cam72cam.immersiverailroading.util.TrackFaceTransSetting;
 import cam72cam.immersiverailroading.util.EndPointData;
 import cam72cam.immersiverailroading.util.RollAndOffsetInfo;
@@ -34,6 +35,8 @@ public class RailSettings {
     public final String track;
     public final int transfertableEntryCount;
     public final int transfertableEntrySpacing;
+    public final RailBlockPlacementSetting railBlockPlacementSetting;
+    public final RailBlockPlacementSetting switchTurnPlacementSetting;
 
     public RailSettings(
             Gauge gauge,
@@ -51,7 +54,21 @@ public class RailSettings {
             ItemStack railBed, ItemStack railBedFill,
             boolean isPreview,
             boolean isGradeCrossing,
-            int count, int spacing
+            int count, int spacing,
+            RailBlockPlacementSetting railBlockPlacementSetting
+    ) {
+        this(gauge, track, type, pickType, length, degrees, curvosity, smoothing, nearPointData, farPointData,
+                rollAndOffsetInfo, pickRollAndOffsetInfo, direction, trackFaceTransSetting, railBed, railBedFill,
+                isPreview, isGradeCrossing, count, spacing, railBlockPlacementSetting, null);
+    }
+
+    private RailSettings(
+            Gauge gauge, String track, TrackItems type, TrackItems pickType, int length,
+            float degrees, float curvosity, TrackSmoothing smoothing, EndPointData nearPointData, EndPointData farPointData,
+            RollAndOffsetInfo rollAndOffsetInfo, RollAndOffsetInfo pickRollAndOffsetInfo,
+            TrackDirection direction, TrackFaceTransSetting trackFaceTransSetting, ItemStack railBed, ItemStack railBedFill,
+            boolean isPreview, boolean isGradeCrossing, int count, int spacing,
+            RailBlockPlacementSetting railBlockPlacementSetting, RailBlockPlacementSetting switchTurnPlacementSetting
     ) {
         this.gauge = gauge;
         this.track = track;
@@ -73,6 +90,8 @@ public class RailSettings {
         this.curvosity = curvosity;
         this.transfertableEntryCount = count;
         this.transfertableEntrySpacing = spacing;
+        this.railBlockPlacementSetting = railBlockPlacementSetting;
+        this.switchTurnPlacementSetting = switchTurnPlacementSetting;
     }
 
     public void write(ItemStack stack) {
@@ -184,6 +203,11 @@ public class RailSettings {
         @TagField("transfertableEntrySpacing")
         public int transfertableEntrySpacing;
 
+        @TagField("railBlockPlacementSetting")
+        public RailBlockPlacementSetting railBlockPlacementSetting;
+        @TagField("switchTurnPlacementSetting")
+        public RailBlockPlacementSetting switchTurnPlacementSetting;
+
         private Mutable(RailSettings settings) {
             this.gauge = settings.gauge;
             this.track = settings.track;
@@ -211,6 +235,9 @@ public class RailSettings {
 
             this.transfertableEntryCount = settings.transfertableEntryCount;
             this.transfertableEntrySpacing = settings.transfertableEntrySpacing;
+
+            this.railBlockPlacementSetting = settings.railBlockPlacementSetting;
+            this.switchTurnPlacementSetting = settings.switchTurnPlacementSetting;
         }
 
         private Mutable(TagCompound data) throws SerializationException {
@@ -240,6 +267,7 @@ public class RailSettings {
 
             transfertableEntryCount = 1;
             transfertableEntrySpacing = 1;
+            railBlockPlacementSetting = new RailBlockPlacementSetting();
 
             TagSerializer.deserialize(data, this);
         }
@@ -265,7 +293,9 @@ public class RailSettings {
                     isPreview,
                     isGradeCrossing,
                     transfertableEntryCount,
-                    transfertableEntrySpacing
+                    transfertableEntrySpacing,
+                    railBlockPlacementSetting,
+                    switchTurnPlacementSetting
             );
         }
 

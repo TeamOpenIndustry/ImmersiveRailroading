@@ -61,7 +61,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 					if(subRollAndOffsetInfos != null) {
 						b.rollAndOffsetInfo = subRollAndOffsetInfos.get(finalI);
 					}
-				}), startPos, endPos, SwitchState.NONE, SwitchState.NONE, 0);
+				}), startPos, endPos, SwitchState.NONE, SwitchState.NONE, 0, info.multiSwitchInfo);
 
 				BuilderCubicCurve subBuilder = new BuilderCubicCurve(subInfo, world, sPos);
 				if (!subBuilders.isEmpty()) {
@@ -72,6 +72,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 					}
 				} else {
 					tracks = subBuilder.tracks;
+					setParentPos(subBuilder.getParentPos().subtract(pos));
 				}
 				subBuilders.add(subBuilder);
 			}
@@ -373,6 +374,37 @@ public class BuilderCubicCurve extends BuilderIterator {
 		}
 	}
 
+	void buildSwitch(List<BuilderCubicCurve> branches) {
+		List<RailInfo> branchInfos = new ArrayList<>();
+		List<Vec3i> branchOffsets = new ArrayList<>();
+		for (int i = 0; i < branches.size(); i++) {
+			BuilderCubicCurve branch = branches.get(i);
+			BuilderBase branchStart = branch;
+			if (branch.subBuilders != null) {
+				branchStart = branch.subBuilders.getFirst();
+				int branchIndex = i + 2;
+				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
+			}
+			Vec3i branchPos = branchStart.getParentPos();
+			branchInfos.add(branchStart.info.offset(branchStart.pos.subtract(branchPos)));
+			branchOffsets.add(branchPos.subtract(getParentPos()));
+		}
+
+		if (subBuilders == null) {
+			super.build(rail -> {
+				rail.subInfos = branchInfos;
+				rail.subInfoPos = new ArrayList<>();
+				for (Vec3i offset : branchOffsets) {
+					rail.subInfoPos.add(rail.getPos().add(offset));
+				}
+			});
+		} else {
+			// Keep the normal CUSTOM segment build for a split main track.
+			build();
+		}
+		branches.forEach(BuilderBase::build);
+	}
+
 	@Override
 	public void clearArea() {
 		if (subBuilders == null) {
@@ -406,8 +438,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 		} else {
 			List<VecYPR> data = new ArrayList<>();
 			for (BuilderBase curve : subBuilders.subList(0, Math.min(subBuilders.size(), 3))) {
-				Vec3d offset = new Vec3d(curve.pos.subtract(pos));
-				curve.getRenderData().stream().map(rd -> rd.add(offset)).forEach(data::add);
+				Vec3d offset = curve.info.placementInfo.placementPosition.add(curve.pos.subtract(pos))
+						.subtract(info.placementInfo.placementPosition);
+				for (VecYPR piece : curve.getRenderData()) {
+					data.add(piece.translateWithChildren(offset));
+				}
 			}
 			return data;
 		}

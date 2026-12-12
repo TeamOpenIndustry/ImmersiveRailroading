@@ -1,5 +1,6 @@
 package cam72cam.immersiverailroading.items;
 
+import cam72cam.immersiverailroading.Config.ConfigDebug;
 import cam72cam.immersiverailroading.library.ChatText;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.ItemComponentType;
@@ -10,8 +11,10 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.CustomItem;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagField;
+import cam72cam.mod.util.Facing;
 import cam72cam.mod.world.World;
 
 import java.util.List;
@@ -28,7 +31,27 @@ public abstract class BaseItemRollingStock extends CustomItem {
         return def == null ? null : def.name();
 	}
 
-	public static ClickResult tryPlaceStock(Player player, World worldIn, Vec3i pos, Player.Hand hand, List<ItemComponentType> parts) {
+	@Override
+	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
+		return placeStock(player, world, pos, hit.add(pos), hand);
+	}
+
+	@Override
+	public void onClickAir(Player player, World world, Player.Hand hand) {
+		if (world.isServer && ConfigDebug.offWorldPathing) {
+			placeStock(player, world, null, null, hand);
+		}
+	}
+
+	protected ClickResult placeStock(Player player, World world, Vec3i block, Vec3d hit, Player.Hand hand) {
+		return tryPlaceStock(player, world, block, hit, hand, null);
+	}
+
+	public static ClickResult tryPlaceStock(Player player, World world, Vec3i pos, Player.Hand hand, List<ItemComponentType> parts) {
+		return tryPlaceStock(player, world, pos, null, hand, parts);
+	}
+
+	protected static ClickResult tryPlaceStock(Player player, World worldIn, Vec3i pos, Vec3d hit, Player.Hand hand, List<ItemComponentType> parts) {
 		if (!player.hasPermission(Permissions.STOCK_ASSEMBLY)) {
 			return ClickResult.REJECTED;
 		}
@@ -45,7 +68,7 @@ public abstract class BaseItemRollingStock extends CustomItem {
 			parts = def.getItemComponents();
 		}
 
-		return SpawnUtil.placeStock(player, hand, worldIn, pos, def, parts);
+		return SpawnUtil.placeStock(player, hand, worldIn, pos, hit, def, parts);
 	}
 
 	protected static class Data extends ItemDataSerializer {

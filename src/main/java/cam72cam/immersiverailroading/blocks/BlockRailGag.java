@@ -9,6 +9,11 @@ public class BlockRailGag extends BlockRailBase {
 	}
 
 	@Override
+	protected boolean ticksOnClient() {
+		return false;
+	}
+
+	@Override
 	public BlockEntity constructBlockEntity() {
 		return new TileRailGag();
 	}

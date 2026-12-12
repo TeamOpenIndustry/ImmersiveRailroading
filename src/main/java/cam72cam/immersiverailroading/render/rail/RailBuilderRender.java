@@ -15,15 +15,19 @@ public class RailBuilderRender {
     private static final ExpireableMap<String, VBO> cache = new ExpireableMap<>((k, v) -> v.free());
 
     public static void renderRailBuilder(RailInfo info, List<VecYPR> renderData, RenderState state) {
+        renderRailBuilder(info, renderData, info.uniqueID, state);
+    }
+
+    static void renderRailBuilder(RailInfo info, List<VecYPR> renderData, String modelKey, RenderState state) {
         TrackModel track = DefinitionManager.getTrack(info.settings.track, info.settings.gauge.value());
         if (track == null) {
             return;
         }
 
-        VBO cached = cache.get(info.uniqueID);
+        VBO cached = cache.get(modelKey);
         if (cached == null) {
             cached = track.getModel(info, renderData);
-            cache.put(info.uniqueID, cached);
+            cache.put(modelKey, cached);
         }
 
         MinecraftClient.startProfiler("irTrackModel");
