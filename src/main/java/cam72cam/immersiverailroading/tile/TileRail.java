@@ -12,7 +12,7 @@ import cam72cam.immersiverailroading.registry.DefinitionManager;
 import cam72cam.immersiverailroading.track.BuilderBase;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Attachment;
-import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
+import cam72cam.immersiverailroading.track.graph.TrackCircuitMarkerCodec.AttachmentsMapper;
 import cam72cam.immersiverailroading.track.graph.TrackMultiGeometrySegment;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.immersiverailroading.util.MathUtil;
@@ -28,13 +28,12 @@ import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagMapper;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public class TileRail extends TileRailBase {
 	private static final int CIRCUIT_SYNC_RETRY_TICKS = 20;
-	@TagField(value = "circuitAttachments", mapper = CircuitAttachmentsMapper.class)
+	@TagField(value = "circuitAttachments", mapper = AttachmentsMapper.class)
 	private Set<Attachment> circuitAttachments = Set.of();
 	private long nextCircuitSyncTick = Long.MAX_VALUE;
 
@@ -436,50 +435,6 @@ public class TileRail extends TileRailBase {
 				TrackMultiGeometrySegment trackBlock = new TrackMultiGeometrySegment(this, getWorld());
 				WorldData.get(getWorld()).setTrackBlock(getPos(), trackBlock);
 			}
-		}
-	}
-
-	private static class CircuitAttachmentsMapper implements TagMapper<Set<Attachment>> {
-		@Override
-		public TagAccessor<Set<Attachment>> apply(Class<Set<Attachment>> type, String fieldName, TagField tag) {
-			return new TagAccessor<Set<Attachment>>(
-					(nbt, attachments) -> {
-						if (attachments.isEmpty()) {
-							nbt.remove(fieldName);
-							return;
-						}
-						nbt.setList(fieldName, List.copyOf(attachments), attachment -> new TagCompound()
-								.setDouble("gauge", attachment.gauge())
-								.setInteger("sampleIndex", attachment.sampleIndex())
-								.setString("kind", attachment.kind().id())
-								.setInteger("side", attachment.side()));
-					},
-					nbt -> {
-						List<TagCompound> entries = nbt.getList(fieldName, entry -> entry);
-						if (entries == null || entries.isEmpty()) return Set.of();
-
-						Set<Attachment> attachments = new HashSet<>();
-						for (TagCompound entry : entries) {
-							Double gauge = entry.getDouble("gauge");
-							Integer sampleIndex = entry.getInteger("sampleIndex");
-							Integer side = entry.getInteger("side");
-							try {
-								if (gauge == null || sampleIndex == null || side == null) {
-									throw new IllegalArgumentException("Missing attachment data");
-								}
-								attachments.add(new Attachment(gauge, sampleIndex, Kind.fromId(entry.getString("kind")), side));
-							} catch (IllegalArgumentException ex) {
-								ImmersiveRailroading.warn("Invalid circuit attachment in %s: %s", fieldName, ex.getMessage());
-							}
-						}
-						return Set.copyOf(attachments);
-					}
-			) {
-				@Override
-				public boolean applyIfMissing() {
-					return true;
-				}
-			};
 		}
 	}
 

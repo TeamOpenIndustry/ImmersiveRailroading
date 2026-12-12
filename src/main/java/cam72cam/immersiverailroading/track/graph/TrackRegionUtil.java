@@ -26,10 +26,7 @@ import java.util.function.LongConsumer;
 
 public class TrackRegionUtil {
     static TrackRegion readRegion(File file, long regionId, World world) throws IOException {
-        ByteBuffer buffer = readBuffer(file);
-        TrackRegion region = new TrackRegion(regionId, buffer, world);
-        region.readCircuitMarkers(buffer);
-        return region;
+        return TrackRegion.readForDisk(regionId, readBuffer(file), world);
     }
 
     static void writeRegion(File file, TrackRegion region) throws IOException {

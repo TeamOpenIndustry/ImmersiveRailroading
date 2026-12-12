@@ -23,7 +23,7 @@ public class TrackRegionPacket extends Packet {
         this.id = id;
         // This is stupidly inefficient
         // TODO LZ4 compress?
-        this.raw = region == null ? new byte[0] : region.write().array();
+        this.raw = region == null ? new byte[0] : region.writeGeometry().array();
     }
 
     @Override

@@ -61,10 +61,7 @@ final class TrackCircuitData {
     }
 
     void loadRegionMarkers(TrackRegion region) {
-        Map<Path, Set<TrackCircuitMarker>> byPath = new HashMap<>();
-        for (TrackCircuitMarker marker : region.circuitMarkers()) {
-            byPath.computeIfAbsent(marker.anchor().path(), ignored -> new HashSet<>()).add(marker);
-        }
+        Map<Path, Set<TrackCircuitMarker>> byPath = region.circuitMarkersByPath();
         for (Vec3i relative : region.trackBlocks.keySet()) {
             Set<Path> previous = pathsByTrack.get(region.toBlockPos(relative));
             if (previous == null) continue;

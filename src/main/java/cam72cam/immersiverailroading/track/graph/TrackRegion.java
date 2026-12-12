@@ -1,22 +1,17 @@
 package cam72cam.immersiverailroading.track.graph;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
-import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Anchor;
-import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
 import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Path;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
 import java.io.IOException;
-import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class TrackRegion {
     private static final int VERSION = 1;
-    private static final int CIRCUIT_TRAILER = 0x49524331; // IRC1
-    private static final int MARKER_FIXED_BYTES = 5 * Integer.BYTES + Double.BYTES + Byte.BYTES;
 
     public final long regionPos;// addition, not necessary
 
@@ -48,15 +43,10 @@ public class TrackRegion {
     }
 
     public Vec3i toBlockPos(Vec3i regionBlockPos) {
-        int rx = (int) (regionPos >> 32);
-        int rz = (int) regionPos;
-        return new Vec3i(
-                (rx << 9) + regionBlockPos.x,
-                regionBlockPos.y,
-                (rz << 9) + regionBlockPos.z
-        );
+        return TrackRegionUtil.toBlockPos(regionPos, regionBlockPos);
     }
 
+    /** Reads the geometry payload used in region sync. */
     public TrackRegion(long regionPos, ByteBuffer buffer, World world) {
         this.regionPos = regionPos;
         int version = buffer.getInt();
@@ -77,7 +67,7 @@ public class TrackRegion {
         }
     }
 
-    private int sizeBytes() {
+    private int geometrySizeBytes() {
         int bytes = 0;
         bytes += Integer.BYTES; // version
         bytes += Long.BYTES;    // buildTime
@@ -90,106 +80,50 @@ public class TrackRegion {
         return bytes;
     }
 
-    public ByteBuffer write() {
-        return write(false);
+    private void writeGeometry(ByteBuffer buffer) {
+        buffer.putInt(VERSION);
+        buffer.putLong(buildTime);
+        buffer.putInt(trackBlocks.size());
+        for (Map.Entry<Vec3i, TrackMultiGeometrySegment> entry : trackBlocks.entrySet()) {
+            Vec3i pos = entry.getKey();
+            buffer.putInt(pos.x);
+            buffer.putInt(pos.y);
+            buffer.putInt(pos.z);
+            entry.getValue().write(buffer);
+        }
     }
 
-    ByteBuffer writeForDisk() {
-        return write(true);
-    }
-
-    private ByteBuffer write(boolean includeCircuits) {
-        // Could be faster with a CoW, not sure how long this blocking is
+    /** Writes the geometry payload used in region sync. */
+    public ByteBuffer writeGeometry() {
         synchronized (trackBlocks) {
-            int size = sizeBytes();
-            int markerCount = 0;
-            if (includeCircuits && !markersByPath.isEmpty()) {
-                size += 2 * Integer.BYTES;
-                for (Set<TrackCircuitMarker> markers : markersByPath.values()) {
-                    markerCount += markers.size();
-                    for (TrackCircuitMarker marker : markers) {
-                        size += MARKER_FIXED_BYTES + TrackRegionUtil.sizeString(marker.kind().id());
-                    }
-                }
-            }
-            ByteBuffer buffer = ByteBuffer.allocate(size);
-
-            buffer.putInt(VERSION);
-            buffer.putLong(buildTime);
-            buffer.putInt(trackBlocks.size());
-            for (Map.Entry<Vec3i, TrackMultiGeometrySegment> entry : trackBlocks.entrySet()) {
-                Vec3i pos = entry.getKey();// rel pos in region
-                buffer.putInt(pos.x);
-                buffer.putInt(pos.y);
-                buffer.putInt(pos.z);
-                entry.getValue().write(buffer);
-            }
-            if (markerCount > 0) writeCircuitMarkers(buffer, markerCount);
+            ByteBuffer buffer = ByteBuffer.allocate(geometrySizeBytes());
+            writeGeometry(buffer);
             return buffer;
         }
     }
 
-    private void writeCircuitMarkers(ByteBuffer buffer, int markerCount) {
-        buffer.putInt(CIRCUIT_TRAILER);
-        buffer.putInt(markerCount);
-        for (Set<TrackCircuitMarker> markers : markersByPath.values()) {
-            for (TrackCircuitMarker marker : markers) {
-                Anchor anchor = marker.anchor();
-                Vec3i parent = TrackRegionUtil.toRegionBlockPos(anchor.trackPos());
-                buffer.putInt(parent.x);
-                buffer.putInt(parent.y);
-                buffer.putInt(parent.z);
-                buffer.putInt(anchor.pathIndex());
-                buffer.putDouble(anchor.gauge());
-                buffer.putInt(anchor.sampleIndex());
-                TrackRegionUtil.writeString(marker.kind().id(), buffer);
-                buffer.put((byte) marker.side());
-            }
-        }
-    }
-
-    void readCircuitMarkers(ByteBuffer buffer) throws IOException {
-        if (!buffer.hasRemaining()) return;
-
-        Map<Path, Set<TrackCircuitMarker>> decoded = new HashMap<>();
-        Map<Anchor, EnumSet<Kind>> kindsByAnchor = new HashMap<>();
-        try {
-            if (buffer.getInt() != CIRCUIT_TRAILER) throw new IOException("Unknown circuit marker trailer");
-            int markerCount = buffer.getInt();
-            if (markerCount <= 0 || markerCount > buffer.remaining() / (MARKER_FIXED_BYTES + Integer.BYTES + 1)) {
-                throw new IOException("Invalid circuit marker count " + markerCount);
-            }
-            for (int i = 0; i < markerCount; i++) {
-                Vec3i parent = new Vec3i(buffer.getInt(), buffer.getInt(), buffer.getInt());
-                if (!TrackRegionUtil.toRegionBlockPos(parent).equals(parent)) {
-                    throw new IOException("Invalid parent position in circuit marker trailer");
-                }
-                Anchor anchor = new Anchor(toBlockPos(parent), buffer.getInt(), buffer.getDouble(), buffer.getInt());
-
-                int kindLength = buffer.getInt(buffer.position());
-                if (kindLength <= 0 || kindLength > buffer.remaining() - Integer.BYTES - Byte.BYTES) {
-                    throw new IOException("Invalid circuit marker type length");
-                }
-                Kind kind = Kind.fromId(TrackRegionUtil.readString(buffer));
-                TrackCircuitMarker marker = new TrackCircuitMarker(anchor, kind, buffer.get());
-                if (!kindsByAnchor.computeIfAbsent(anchor, ignored -> EnumSet.noneOf(Kind.class)).add(kind)) {
-                    throw new IOException("Duplicate circuit marker at " + anchor);
-                }
-                decoded.computeIfAbsent(anchor.path(), ignored -> new HashSet<>()).add(marker);
-            }
-            if (buffer.hasRemaining()) throw new IOException("Unexpected bytes after circuit marker trailer");
-        } catch (BufferUnderflowException | IndexOutOfBoundsException | IllegalArgumentException ex) {
-            throw new IOException("Invalid circuit marker trailer", ex);
-        }
-        markersByPath.putAll(decoded);
-    }
-
-    Collection<TrackCircuitMarker> circuitMarkers() {
+    ByteBuffer writeForDisk() {
         synchronized (trackBlocks) {
-            if (markersByPath.isEmpty()) return List.of();
-            List<TrackCircuitMarker> markers = new ArrayList<>();
-            for (Set<TrackCircuitMarker> entries : markersByPath.values()) markers.addAll(entries);
-            return markers;
+            List<TrackCircuitMarker> markers = markersByPath.values().stream().flatMap(Set::stream).toList();
+            ByteBuffer buffer = ByteBuffer.allocate(geometrySizeBytes() + TrackCircuitMarkerCodec.regionSizeBytes(markers));
+            writeGeometry(buffer);
+            TrackCircuitMarkerCodec.writeRegionMarkers(buffer, markers);
+            return buffer;
+        }
+    }
+
+    static TrackRegion readForDisk(long regionPos, ByteBuffer buffer, World world) throws IOException {
+        TrackRegion region = new TrackRegion(regionPos, buffer, world);
+        for (TrackCircuitMarker marker : TrackCircuitMarkerCodec.readRegionMarkers(buffer, regionPos)) {
+            region.markersByPath.computeIfAbsent(marker.anchor().path(), ignored -> new HashSet<>()).add(marker);
+        }
+        region.markersByPath.replaceAll((path, markers) -> Set.copyOf(markers));
+        return region;
+    }
+
+    Map<Path, Set<TrackCircuitMarker>> circuitMarkersByPath() {
+        synchronized (trackBlocks) {
+            return new HashMap<>(markersByPath);
         }
     }
 
