@@ -176,6 +176,7 @@ public class SimulationState {
         public Gauge gauge;
         public World world;
         public boolean offline;
+        private final boolean blockInteractions;
 
         public double width;
         public double length;
