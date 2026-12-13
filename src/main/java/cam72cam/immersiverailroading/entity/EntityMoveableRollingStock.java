@@ -253,14 +253,17 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
                             .sendToObserving(this);
                 }
 
-                for (Vec3i bp : state.blocksToBreak) {
-                    getWorld().breakBlock(bp, Config.ConfigDamage.dropSnowBalls || !getWorld().isSnow(bp));
-                }
-                for (Vec3i bp : state.trackToUpdate) {
-                    TileRailBase te = getWorld().getBlockEntity(bp, TileRailBase.class);
-                    if (te != null) {
-                        te.cleanSnow(this.getDefinition().getSnowLayers());
-                        te.stockOverhead(this);
+                // A predicted state can outlive the stock's attachment to its chunk.
+                if (isAddedToChunk() || Config.ConfigDebug.offlineVehicleLoadChunks) {
+                    for (Vec3i bp : state.blocksToBreak) {
+                        getWorld().breakBlock(bp, Config.ConfigDamage.dropSnowBalls || !getWorld().isSnow(bp));
+                    }
+                    for (Vec3i bp : state.trackToUpdate) {
+                        TileRailBase te = getWorld().getBlockEntity(bp, TileRailBase.class);
+                        if (te != null) {
+                            te.cleanSnow(this.getDefinition().getSnowLayers());
+                            te.stockOverhead(this);
+                        }
                     }
                 }
             }

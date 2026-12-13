@@ -254,6 +254,7 @@ public class SimulationState {
             this.rollingResistanceCoefficient = stock.getDefinition().rollingResistanceCoefficient;
 
             this.offline = !stock.isAddedToChunk();
+            this.blockInteractions = !offline || Config.ConfigDebug.offlineVehicleLoadChunks;
         }
 
         @Override
@@ -514,7 +515,7 @@ public class SimulationState {
     }
 
     public void calculateBlockCollisions(List<Vec3i> blocksAlreadyBroken) {
-        if (config.offline && !Config.ConfigDebug.offlineVehicleLoadChunks) {
+        if (!config.blockInteractions) {
             this.collidingBlocks = Collections.emptyList();
             this.trackToUpdate = Collections.emptyList();
             this.interferingBlocks = Collections.emptyList();
@@ -581,6 +582,15 @@ public class SimulationState {
     public void update(EntityCoupleableRollingStock stock) {
         Configuration oldConfig = config;
         config = new Configuration(stock);
+        // Stationary predictions share the previous collision lists indefinitely. Drop them
+        // when pooled, and rebuild them even without movement when the stock returns.
+        if (config.blockInteractions != oldConfig.blockInteractions) {
+            blocksToBreak = Collections.emptyList();
+            calculateBlockCollisions(Collections.emptyList());
+            recalculatedAt = position;
+            directResistance = config.directResistanceNewtons.apply(trackToUpdate);
+            dirty = true;
+        }
         dirty = dirty || !config.equals(oldConfig);
     }
 
