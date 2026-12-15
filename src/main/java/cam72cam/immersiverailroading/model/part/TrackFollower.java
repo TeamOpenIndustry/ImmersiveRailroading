@@ -87,8 +87,9 @@ public class TrackFollower {
                     toPointYaw = VecUtil.toYaw(delta) + stock.getRotationYaw() + 180;
                     atPointYaw = VecUtil.toYaw(pointPos.getUMCPos().subtract(pointPosNext.getUMCPos())) + stock.getRotationYaw() + 180 - toPointYaw ;
 
-                    toPointPitch = -VecUtil.toPitch(VecUtil.rotateYaw(delta, stock.getRotationYaw() + 180)) + 90 + stock.getRotationPitch();
-                    atPointPitch = -VecUtil.toPitch(VecUtil.rotateYaw(pointPos.getUMCPos().subtract(pointPosNext.getUMCPos()), stock.getRotationYaw() + 180)) + 90 + stock.getRotationPitch() - toPointPitch;
+                    toPointPitch = VecUtil.toPitch(VecUtil.rotateYaw(delta, stock.getRotationYaw() + 180)) + stock.getRotationPitch();
+                    atPointPitch = VecUtil.toPitch(VecUtil.rotateYaw(pointPos.getUMCPos().subtract(pointPosNext.getUMCPos()), stock.getRotationYaw() + 180))
+                            + stock.getRotationPitch() - toPointPitch;
                 } else {
                     pos = null; // Force recompute
                 }

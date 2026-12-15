@@ -9,6 +9,7 @@ public enum ChatText {
 	STOCK_MISSING("stock.missing"),
 	STOCK_INVALID("stock.invalid"),
 	STOCK_WRONG_GAUGE("stock.wrong_gauge"),
+	STOCK_WRONG_PLACEMENT("stock.wrong_placement"),
 	DEADMANS_SWITCH_ENABLED("stock.deadmans_switch_enabled"),
 	DEADMANS_SWITCH_DISABLED("stock.deadmans_switch_disabled"),
 	COUPLER_FRONT("coupler.front"),
