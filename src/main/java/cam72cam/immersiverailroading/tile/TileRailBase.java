@@ -379,6 +379,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				tr.info = tr.info.with(mutable -> mutable.placementInfo = mutable.placementInfo.withYaw(yaw));
 			}
 		}
+		if(ConfigDebug.convertNegativeBedHeight && bedHeight < 0) {
+			bedHeight = 0.001f; // todo
+		}
 		this.compileFilter();
 	}
 	@Override

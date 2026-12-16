@@ -316,6 +316,9 @@ public class Config {
 		@Comment("Break blueprint preview block after building it")
 		public static boolean breakTilePreview = true;
 
+		@Comment("convert negative bedHeight, do not change if you do not know what it is!")
+		public static boolean convertNegativeBedHeight;
+
 		@Comment("Exclude unattached wagons from chunk loading when keepStockLoaded is true")
 		public static boolean excludeStandaloneWagons = false;
 
