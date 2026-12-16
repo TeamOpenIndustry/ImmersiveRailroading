@@ -83,7 +83,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 
 	public static void renderAimedAir(RenderState state, float partialTicks) {
 		Player player = MinecraftClient.getPlayer();
-		if (player == null || MinecraftClient.getBlockMouseOver() != null || MinecraftClient.getEntityMouseOver() != null) return;
+		if (player == null || MinecraftClient.getBlockMouseOver() != null || MinecraftClient.getEntityMouseOver() != null) return; //todo npe
 		ItemStack stack = player.getHeldItem(Player.Hand.PRIMARY);
 		if (stack.is(IRItems.ITEM_TRACK_BLUEPRINT)) renderAimed(player, stack, null, null, state.clone());
 	}
