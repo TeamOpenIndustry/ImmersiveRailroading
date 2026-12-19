@@ -22,6 +22,7 @@ import cam72cam.mod.entity.custom.IWorldData;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.Fuzzy;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.text.PlayerMessage;
@@ -129,7 +130,7 @@ public class EntityBuildableRollingStock extends EntityRollingStock implements I
 					if ((player.isCreative() || data.gauge == this.gauge) && !data.requiresHammering()) {
 						if (toAdd.contains(data.componentType)) {
 							addComponent(data.componentType);
-							player.getInventory().extract(i, 1, false);
+							player.getInventory().extract(i, 1, TransferContext.EXECUTE);
 							return;
 						}
 					}
@@ -177,7 +178,7 @@ public class EntityBuildableRollingStock extends EntityRollingStock implements I
 				for (int i = 0; i < player.getInventory().getSlotCount(); i ++) {
 					ItemStack found = player.getInventory().get(i);
 					if (found.is(Fuzzy.WOOD_PLANK)) {
-						ItemStack itemUsed = player.getInventory().extract(i, woodUsed, false);
+						ItemStack itemUsed = player.getInventory().extract(i, woodUsed, TransferContext.EXECUTE);
 						
 						woodUsed -= itemUsed.getCount();
 						
@@ -224,7 +225,7 @@ public class EntityBuildableRollingStock extends EntityRollingStock implements I
 					ItemPlate.Data data = new ItemPlate.Data(found);
 					if (data.gauge == this.gauge) {
 						if (data.type == type.getPlateType()) {
-							ItemStack itemUsed = player.getInventory().extract(i, platesUsed, false);
+							ItemStack itemUsed = player.getInventory().extract(i, platesUsed, TransferContext.EXECUTE);
 							
 							platesUsed -= itemUsed.getCount();
 							

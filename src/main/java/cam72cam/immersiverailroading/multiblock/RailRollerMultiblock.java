@@ -11,6 +11,7 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.sound.Audio;
 import cam72cam.mod.sound.SoundCategory;
 import cam72cam.mod.sound.StandardSound;
@@ -148,7 +149,7 @@ public class RailRollerMultiblock extends Multiblock {
 			// Decrement craft progress down to 0
 			if (craftingTe.getCraftProgress() != 0) {
 				IEnergy energy = powerTe.getEnergy(null);
-				energy.extract(powerRequired(), false);
+				energy.extract(powerRequired(), TransferContext.EXECUTE);
 				craftingTe.setCraftProgress(Math.max(0, craftingTe.getCraftProgress() - 1));
 			}
 			
