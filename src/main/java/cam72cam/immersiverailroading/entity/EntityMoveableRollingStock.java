@@ -37,6 +37,8 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     @TagField("distanceTraveled")
     public double distanceTraveled = 0;
     private Speed currentSpeed;
+    private boolean awaitingFirstClientTick;
+    private double spawnPoseTick;
     @TagField(value = "positions", mapper = TickPos.ListTagMapper.class)
     public List<TickPos> positions = new ArrayList<>();
     public List<SimulationState> states = new ArrayList<>();
@@ -75,6 +77,12 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
         }
         if (rearRoll == null) {
             rearRoll = getRotationRoll();
+        }
+
+        if (getWorld().isClient) {
+            awaitingFirstClientTick = true;
+            spawnPoseTick = Double.NEGATIVE_INFINITY;
+            alignSpawnPose();
         }
     }
 
@@ -153,6 +161,7 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
             }
             // unordered
             positions.addAll(newPositions);
+            if (awaitingFirstClientTick) alignSpawnPose();
         }
     }
 
@@ -167,10 +176,11 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     }
 
     public TickPos getTickPos() {
-        if (ChronoState.getState(getWorld()) == null) {
-            return null;
-        }
-        double tick = ChronoState.getState(getWorld()).getTickID();
+        ChronoState clock = ChronoState.getState(getWorld());
+        return clock == null ? null : getTickPos(clock.getTickID());
+    }
+
+    private TickPos getTickPos(double tick) {
         int currentTickID = (int) Math.floor(tick);
         int nextTickID = (int) Math.ceil(tick);
         TickPos current = null;
@@ -280,28 +290,28 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
             return;
         }
 
-        Vec3d prevPos = this.getPosition();
-        double prevPosX = prevPos.x;
-        double prevPosY = prevPos.y;
-        double prevPosZ = prevPos.z;
+        if (awaitingFirstClientTick) {
+            // The spawn packet or chunk queue may be many ticks behind. Only
+            // interpolate (and derive velocity) over one client tick of motion.
+            ChronoState clock = ChronoState.getState(getWorld());
+            // Do not rewind if the spawn packet arrived during this same tick.
+            double previousTick = clock.getTickID() - clock.getTickSkew();
+            if (spawnPoseTick < previousTick || spawnPoseTick > clock.getTickID()) {
+                TickPos previous = getTickPos(previousTick);
+                snapToPose(previous != null ? previous : currentPos);
+            }
+            awaitingFirstClientTick = false;
+        }
+        Vec3d prevPos = getPosition();
 
-        this.setRotationYaw(currentPos.rotationYaw);
-        this.setRotationRoll(currentPos.rotationRoll);
-        this.setRotationPitch(currentPos.rotationPitch);
-        this.frontYaw = currentPos.frontYaw;
-        this.rearYaw = currentPos.rearYaw;
-        this.frontRoll = currentPos.frontRoll;
-        this.rearRoll = currentPos.rearRoll;
-
-        this.currentSpeed = currentPos.speed;
+        applyPose(currentPos);
 
         if (!sliding) {
             distanceTraveled += (float) this.currentSpeed.minecraft() * getTickSkew();
             distanceTraveled = distanceTraveled % 32000;// Wrap around to prevent double float issues
         }
 
-        this.setPosition(currentPos.position);
-        this.setVelocity(getPosition().subtract(prevPosX, prevPosY, prevPosZ));
+        this.setVelocity(getPosition().subtract(prevPos));
 
         if (this.getVelocity().length() > 0.001) {
             this.clearPositionCache();
@@ -386,6 +396,37 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
             setControlPosition("NOTMOVING", getCurrentSpeed().minecraft() == 0 ? 1 : 0);
             setControlPosition("MOVINGBACKWARD", getCurrentSpeed().minecraft() < 0 ? 1 : 0);
         }
+    }
+
+    // Spawn coordinates can be the tracker's last sent position, not the pose
+    // other cars are currently rendering. Use the shared clock before frame one.
+    private void alignSpawnPose() {
+        ChronoState clock = ChronoState.getState(getWorld());
+        if (clock == null) return;
+        TickPos pose = getTickPos(clock.getTickID());
+        if (pose != null) {
+            snapToPose(pose);
+            spawnPoseTick = clock.getTickID();
+        }
+    }
+
+    private void snapToPose(TickPos pose) {
+        applyPose(pose);
+        resetInterpolation();
+        clearPositionCache();
+    }
+
+    private void applyPose(TickPos currentPos) {
+        this.setRotationYaw(currentPos.rotationYaw);
+        this.setRotationRoll(currentPos.rotationRoll);
+        this.setRotationPitch(currentPos.rotationPitch);
+        this.frontYaw = currentPos.frontYaw;
+        this.rearYaw = currentPos.rearYaw;
+        this.frontRoll = currentPos.frontRoll;
+        this.rearRoll = currentPos.rearRoll;
+
+        this.currentSpeed = currentPos.speed;
+        this.setPosition(currentPos.position);
     }
 
     protected void clearPositionCache() {
