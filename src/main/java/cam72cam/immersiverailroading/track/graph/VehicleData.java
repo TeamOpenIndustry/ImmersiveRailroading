@@ -1,6 +1,7 @@
 package cam72cam.immersiverailroading.track.graph;
 
-import cam72cam.mod.math.Vec3d;
+import cam72cam.immersiverailroading.physics.TickPos;
+import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.mod.math.Vec3i;
 
 import java.util.*;
@@ -8,12 +9,58 @@ import java.util.*;
 public final class VehicleData {
     private static final int NEIGHBOR_DEPTH = 2;
 
-    public record VehicleRef(Vec3d pos, TrackEdge lastFrontEdge, TrackEdge lastRearEdge, boolean locomotive) {}
+    /** Consecutive IR physics ticks only. Never advances the simulation or retains the stock. */
+    public record Motion(int firstTick, List<VecYPR> poses) {
+        public static final int MAX_POSES = 10;
+        public static final Motion STILL = new Motion(0, List.of());
 
-    public record MapVehicle(UUID id, Vec3d pos, boolean locomotive) {}
+        public Motion {
+            if (poses.size() > MAX_POSES) throw new IllegalArgumentException("Excess vehicle poses");
+            poses = List.copyOf(poses);
+        }
 
+        public static Motion capture(List<TickPos> positions) {
+            if (positions.size() < 2) return STILL;
+            TickPos first = positions.get(0);
+            int count = 1;
+            boolean changed = false;
+            while (count < positions.size() && count < MAX_POSES) {
+                TickPos p = positions.get(count);
+                if (p.tickID != first.tickID + count) break;
+                changed |= p.position.distanceToSquared(first.position) > 1e-10 || p.rotationYaw != first.rotationYaw
+                        || p.rotationPitch != first.rotationPitch || p.rotationRoll != first.rotationRoll;
+                count++;
+            }
+            if (!changed) return STILL;
+            List<VecYPR> poses = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                TickPos p = positions.get(i);
+                poses.add(new VecYPR(p.position, p.rotationYaw, p.rotationPitch, p.rotationRoll));
+            }
+            return new Motion(first.tickID, poses);
+        }
+    }
+
+    public record VehicleRef(VecYPR pos, TrackEdge lastFrontEdge, TrackEdge lastRearEdge, boolean locomotive,
+                             String defID, String texture, Motion motion) {}
+
+    public record MapVehicle(UUID id, VecYPR pos, boolean locomotive, String defID, String texture, Motion motion) {
+        public MapVehicle(UUID id, VecYPR pos, boolean locomotive, String defID) {
+            this(id, pos, locomotive, defID, "", Motion.STILL);
+        }
+    }
     private final Map<UUID, VehicleRef> refs = new HashMap<>();
     private List<MapVehicle> mapVehicles = List.of();
+    // The world view and the map can request different rectangles at the same time.
+    private List<MapVehicle> viewVehicles = List.of();
+
+    public List<MapVehicle> getViewVehicles() {
+        return viewVehicles;
+    }
+
+    public void updateViewVehicles(List<MapVehicle> vehicles) {
+        viewVehicles = List.copyOf(vehicles);
+    }
 
     VehicleData() {}
 
@@ -35,7 +82,7 @@ public final class VehicleData {
         for (Map.Entry<UUID, VehicleRef> entry : refs.entrySet()) {
             VehicleRef ref = entry.getValue();
             if (ref.pos.x >= minX && ref.pos.x <= maxX && ref.pos.z >= minZ && ref.pos.z <= maxZ) {
-                found.add(new MapVehicle(entry.getKey(), ref.pos, ref.locomotive));
+                found.add(new MapVehicle(entry.getKey(), ref.pos, ref.locomotive, ref.defID, ref.texture, ref.motion));
             }
         }
         return found;

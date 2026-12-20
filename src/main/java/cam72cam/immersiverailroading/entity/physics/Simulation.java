@@ -8,6 +8,8 @@ import cam72cam.immersiverailroading.entity.physics.chrono.ChronoState;
 import cam72cam.immersiverailroading.entity.physics.chrono.ServerChronoState;
 import cam72cam.immersiverailroading.net.MRSSyncPacket;
 import cam72cam.immersiverailroading.physics.TickPos;
+import cam72cam.immersiverailroading.track.VecYPR;
+import cam72cam.immersiverailroading.track.graph.VehicleData.Motion;
 import cam72cam.immersiverailroading.track.graph.VehicleData.VehicleRef;
 import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.mod.entity.CustomEntity;
@@ -119,6 +121,7 @@ public class Simulation {
         List<Player> players = (lowFreqDue || anyMovingTable) ? world.getEntities(Player.class) : null;
         double syncDistanceSq = ImmersiveRailroading.ENTITY_SYNC_DISTANCE * ImmersiveRailroading.ENTITY_SYNC_DISTANCE;
 
+        Map<UUID, VehicleRef> refs = new HashMap<>();
         // Apply new states
         for (EntityCoupleableRollingStock stock : loaded) {
             stock.states = stateMaps.stream().map(m -> m.get(stock.getUUID())).filter(Objects::nonNull).collect(Collectors.toList());
@@ -126,6 +129,10 @@ public class Simulation {
                 state.dirty = false;
             }
             stock.positions = stock.states.stream().map(TickPos::new).collect(Collectors.toList());
+            // Reuse the same time-stamped prediction as MRSSyncPacket before the player-distance filter.
+            VecYPR pose = new VecYPR(stock.getPosition(), stock.getRotationYaw(), stock.getRotationPitch(), stock.getRotationRoll());
+            refs.put(stock.getUUID(), new VehicleRef(pose, stock.lastFrontEdge, stock.lastRearEdge,
+                    stock instanceof Locomotive, stock.getDefinitionID(), stock.getTexture(), Motion.capture(stock.positions)));
 
             if (players == null) {
                 continue;
@@ -136,6 +143,8 @@ public class Simulation {
                 new MRSSyncPacket(stock, stock.positions).sendToObserving(stock);
             }
         }
+
+        WorldData.get(world).getVehicles().updateRefs(refs);
 
         long totalTimeMs = System.currentTimeMillis() - startTimeMs;
         if (totalTimeMs > Config.ConfigDebug.physicsWarnTotalThresholdMs) {
@@ -496,14 +505,6 @@ public class Simulation {
 
         // calculate new velocities
         Consist.iterate(stateMap, nextStateMap, blocksAlreadyBroken);
-
-        Map<UUID, VehicleRef> refs = new HashMap<>();
-        for (EntityCoupleableRollingStock stock : loaded) {
-            refs.put(stock.getUUID(), new VehicleRef(
-                    stock.getPosition(), stock.lastFrontEdge, stock.lastRearEdge,
-                    stock instanceof Locomotive));
-        }
-        WorldData.get(world).getVehicles().updateRefs(refs);
 
         long totalTimeMs = System.currentTimeMillis() - startTimeMs;
         if (totalTimeMs > Config.ConfigDebug.physicsWarnThresholdMs) {
