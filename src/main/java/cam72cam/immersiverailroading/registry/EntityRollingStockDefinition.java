@@ -752,7 +752,7 @@ public abstract class EntityRollingStockDefinition {
                                         .filter(d -> d.type == Door.Types.CONNECTING || d.type == Door.Types.INTERNAL)
                                         .filter(d -> !d.isOpen(stock)).collect(Collectors.toUnmodifiableList());
 
-        boolean intersects = false;
+        Optional<Vec3d> intersects = Optional.empty();
         Door<?> intersectingDoor = null;
 
         for (Door<?> door : doors) {
@@ -761,13 +761,13 @@ public abstract class EntityRollingStockDefinition {
                     door.part.max.scale(gauge.scale())
             );
             intersects = box.intersectsSegment(start.add(0, 1, 0), end.add(0, 1, 0));
-            if (intersects) {
+            if (intersects.isPresent()) {
                 intersectingDoor = door;
                 break;
             }
         }
 
-        if (intersects) {
+        if (intersects.isPresent()) {
             Vec3d p1 = intersectingDoor.part.min.scale(gauge.scale());
             Vec3d p2 = intersectingDoor.part.max.scale(gauge.scale());
 
