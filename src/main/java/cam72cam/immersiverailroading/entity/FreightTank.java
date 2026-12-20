@@ -11,6 +11,7 @@ import cam72cam.mod.fluid.ITank;
 import cam72cam.mod.fluid.Fluid;
 import cam72cam.mod.fluid.FluidTank;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.StrictTagMapper;
 import cam72cam.mod.serialization.TagField;
 import org.apache.commons.lang3.ArrayUtils;
@@ -175,9 +176,9 @@ public abstract class FreightTank extends Freight {
 				for (Boolean doFill : new Boolean[] { false, true }) {
 					boolean success;
 					if (doFill) {
-						success = theTank.drain(inputTank, theTank.getCapacity(), true) > 0;
+						success = theTank.drain(inputTank, theTank.getCapacity(), TransferContext.SIMULATE) > 0;
 					} else {
-						success = theTank.fill(inputTank, theTank.getCapacity(), true) > 0;
+						success = theTank.fill(inputTank, theTank.getCapacity(), TransferContext.SIMULATE) > 0;
 					}
 
 					if (success) {
@@ -186,19 +187,19 @@ public abstract class FreightTank extends Freight {
 						// Can we move it to an output slot?
 						ItemStack out = inputCopy[0].copy();
 						for (Integer slot : this.getContainertOutputSlots()) {
-							if (this.cargoItems.insert(slot, out, true).getCount() == 0) {
+							if (this.cargoItems.insert(slot, out, TransferContext.SIMULATE).getCount() == 0) {
 								// Move Liquid
 								if (doFill) {
-									theTank.drain(inputTank, theTank.getCapacity(), false);
+									theTank.drain(inputTank, theTank.getCapacity(), TransferContext.EXECUTE);
 								} else {
-									theTank.fill(inputTank, theTank.getCapacity(), false);
+									theTank.fill(inputTank, theTank.getCapacity(), TransferContext.EXECUTE);
 								}
 								if (!ConfigDebug.debugInfiniteLiquids) {
 									// Decrease input
-									cargoItems.extract(inputSlot, 1, false);
+									cargoItems.extract(inputSlot, 1, TransferContext.EXECUTE);
 									
 									// Increase output
-									this.cargoItems.insert(slot, out, false);
+									this.cargoItems.insert(slot, out, TransferContext.EXECUTE);
 									break;
 								}
 							}

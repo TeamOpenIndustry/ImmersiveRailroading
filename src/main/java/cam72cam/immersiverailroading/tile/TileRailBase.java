@@ -28,6 +28,7 @@ import cam72cam.mod.item.*;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.math.Plane;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.sound.Audio;
 import cam72cam.mod.sound.SoundCategory;
@@ -739,7 +740,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						if (stock == null) {
 							break;
 						}
-						stock.theTank.drain(this.bufferTank, 300, false);
+						stock.theTank.drain(this.bufferTank, 300, TransferContext.EXECUTE);
 
 						for (Facing side : Facing.values()) {
 							Vec3i pos = getPos().offset(side);
@@ -749,7 +750,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 							List<ITank> tanks = getWorld().getTank(pos);
 							if (tanks != null) {
-								tanks.forEach(tank -> this.bufferTank.drain(tank, 100, false));
+								tanks.forEach(tank -> this.bufferTank.drain(tank, 100, TransferContext.EXECUTE));
 							}
 						}
 					}
@@ -760,7 +761,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						if (stock == null) {
 							break;
 						}
-						stock.theTank.fill(this.bufferTank, 300, false);
+						stock.theTank.fill(this.bufferTank, 300, TransferContext.EXECUTE);
 
 						for (Facing side : Facing.values()) {
 							Vec3i pos = getPos().offset(side);
@@ -770,7 +771,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 							List<ITank> tanks = getWorld().getTank(pos);
 							if (tanks != null) {
-								tanks.forEach(tank -> this.bufferTank.fill(tank, 100, false));
+								tanks.forEach(tank -> this.bufferTank.fill(tank, 100, TransferContext.EXECUTE));
 							}
 						}
 					}
