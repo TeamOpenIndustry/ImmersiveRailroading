@@ -77,7 +77,10 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	@TagField("replaced")
 	private TagCompound replaced;
 	private boolean skipNextRefresh = false;
-	public ItemStack railBedCache = null;
+	// A gag may be rendered before (or without) its parent chunk. Null means legacy data;
+	// an empty stack is an explicit choice of no ballast.
+	@TagField("renderBed")
+	public ItemStack railBedCache;
 	private final FluidTank bufferTank = new FluidTank(null, 1000);
 	private final IInventory emptyInventory = new ItemStackHandler(0);
 	private int redstoneLevel = 0;
@@ -277,6 +280,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 	public void setParent(Vec3i pos) {
 		this.parent = pos.subtract(this.getPos());
+		railBedCache = null;
 	}
 
 	public Vec3i getParentWithoutDamage() {
@@ -290,6 +294,15 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		return this.flexible || !(this instanceof TileRail);
 	}
 	
+	private void refreshRenderBed(TileRail owner) {
+		if (owner == null || owner.info.settings == null) return;
+		ItemStack bed = owner.info.settings.railBed;
+		if (bed != null && !bed.equals(railBedCache)) {
+			railBedCache = bed;
+			markDirty();
+		}
+	}
+
 	public ItemStack getRenderRailBed() {
 		if (railBedCache == null && getParent() != null && getWorld().isBlockLoaded(getParent())) {
 			TileRail pt = this.getParentTile();
@@ -302,8 +315,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	
 	@Override
 	public void writeUpdate(TagCompound nbt) {
-		if (this.getRenderRailBed() != null) {
-			nbt.set("renderBed", this.getRenderRailBed().toTag());
+		// Keep the update channel for older clients. Never look up another chunk here.
+		if (railBedCache != null) {
+			nbt.setStack("renderBed", railBedCache);
 		}
 	}
 	@Override
@@ -315,6 +329,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	
 	@Override
 	public void load(TagCompound nbt) {
+		if (!nbt.hasKey("renderBed")) railBedCache = null;
 		int version = 0;
 		if (nbt.hasKey("version")) {
 			version = nbt.getInteger("version");
@@ -656,6 +671,16 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		
 		ticksExisted += 1;
 
+		// Backfill old saves when the owner becomes available.
+		// Spread the initial checks across ticks; never load the owner chunk for this.
+		if (railBedCache == null && this instanceof TileRailGag
+				&& ticksExisted % 20 == Math.floorMod(getPos().hashCode(), 20)) {
+			Vec3i owner = getParentWithoutDamage();
+			if (owner != null && getWorld().isBlockLoaded(owner)) {
+				refreshRenderBed(getParentTileWithoutDamage());
+			}
+		}
+
 		if (ConfigBalance.snowAccumulateRate > 0 && ((int) (Math.random() * ConfigBalance.snowAccumulateRate * 10) == 0)) {
 			if (getWorld().isSnowing(getPos()) && getWorld().canSeeSky(getPos().up())) {
 				this.handleSnowTick();
@@ -678,14 +703,16 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				return;
 			}
 
-			if (this.getParentTile() == null) {
+			TileRail owner = this.getParentTile();
+			if (owner == null) {
 				// Fire update event
 				if (IRBlocks.BLOCK_RAIL_GAG.tryBreak(getWorld(), getPos(), null)) {
 					getWorld().breakBlock(getPos());
 				}
 				return;
 			} else {
-				augmentGauge = getParentTile().info.settings.gauge;
+				augmentGauge = owner.info.settings.gauge;
+				if (this instanceof TileRailGag) refreshRenderBed(owner);
 			}
 			
 			if (Config.ConfigDamage.requireSolidBlocks && this instanceof TileRail && getWorld().isBlock(getPos(), IRBlocks.BLOCK_RAIL)) {
