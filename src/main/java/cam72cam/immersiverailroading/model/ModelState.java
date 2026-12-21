@@ -288,7 +288,7 @@ public class ModelState {
             }
         }
 
-        // Minimize draw calls by using the same comparison as OBJRender
+        // Minimize draw calls by using the same comparison as model builders
         groups.sort(Comparator.comparing(a -> a.modelID));
 
         // General matrix to apply
