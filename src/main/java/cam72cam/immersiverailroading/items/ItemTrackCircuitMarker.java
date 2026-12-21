@@ -18,6 +18,7 @@ import cam72cam.mod.item.IInventory;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.text.PlayerMessage;
 import cam72cam.mod.util.Facing;
 import cam72cam.mod.world.World;
@@ -142,7 +143,7 @@ public class ItemTrackCircuitMarker extends CustomItem {
             ItemStack stack = new ItemStack(item, 1);
             IInventory inventory = player.getInventory();
             for (int slot = 0; slot < inventory.getSlotCount() && !stack.isEmpty(); slot++) {
-                stack = inventory.insert(slot, stack, false);
+                stack = inventory.insert(slot, stack, TransferContext.EXECUTE);
             }
             if (!stack.isEmpty()) {
                 world.dropItem(stack, pos);
