@@ -11,6 +11,7 @@ import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.item.ItemStackHandler;
 import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.sound.Audio;
 import cam72cam.mod.sound.SoundCategory;
 import cam72cam.mod.sound.StandardSound;
@@ -116,7 +117,7 @@ public class SteamHammerMultiblock extends Multiblock {
 			
 			// Decrement craft progress down to 0
 			if (te.getCraftProgress() != 0) {
-				powerTe.getEnergy(null).extract(powerRequired(), false);
+				powerTe.getEnergy(null).extract(powerRequired(), TransferContext.EXECUTE);
 				te.setCraftProgress(Math.max(0, te.getCraftProgress() - 1));
 			}
 			
