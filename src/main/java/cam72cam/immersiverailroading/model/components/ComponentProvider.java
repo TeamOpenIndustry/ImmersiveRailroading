@@ -4,7 +4,7 @@ import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.ModelComponentType.ModelPosition;
 import cam72cam.immersiverailroading.model.StockModel;
 import cam72cam.immersiverailroading.util.DataBlock;
-import cam72cam.mod.model.common.mesh.Model;
+import cam72cam.mod.model.mesh.Model;
 
 import java.util.*;
 import java.util.regex.Matcher;
