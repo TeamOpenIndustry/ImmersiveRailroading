@@ -18,6 +18,8 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.resource.Identifier;
 
+import static cam72cam.immersiverailroading.library.GuiText.*;
+
 import java.io.File;
 import java.util.*;
 import java.util.function.Function;
@@ -75,12 +77,9 @@ public class TextFieldGui implements IScreen {
 
         loadTextField();
 
-        objectButton = new Button(screen, xTop + 145 / 4, yTop, width - 55, height, selectedTextField) {
-            @Override
-            public void onClick(Player.Hand hand) {
-                objectSelector.setVisible(!objectSelector.isVisible());
-            }
-        };
+        objectButton = new Button(screen, xTop + 145 / 4, yTop, width - 55, height, selectedTextField, (_, _) -> {
+            objectSelector.setVisible(!objectSelector.isVisible());
+        });
 
         yTop += spacingHeight;
 
@@ -93,14 +92,11 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight;
 
-        fontButton = new Button(screen, xTop + 60, yTop, width - 50, height, new File(selectedFont.getPath()).getName()) {
-            @Override
-            public void onClick(Player.Hand hand) {
-                if (availableFonts.size() > 1) {
-                    fontSelector.setVisible(!fontSelector.isVisible());
-                }
+        fontButton = new Button(screen, xTop + 60, yTop, width - 50, height, new File(selectedFont.getPath()).getName(), (_, _) -> {
+            if (availableFonts.size() > 1) {
+                fontSelector.setVisible(!fontSelector.isVisible());
             }
-        };
+        });
 
 
         fontButton.setEnabled(availableFonts.size() > 1);
@@ -112,25 +108,19 @@ public class TextFieldGui implements IScreen {
 
         yTop += spacingHeight;
 
-        alignButton = new Button(screen, xTop + 60, yTop, width - 145, height, state.align.name()) {
-            @Override
-            public void onClick(Player.Hand hand) {
-                TextFieldConfig.Align next = state.align.next();
-                state.setAlign(next);
-                this.setText(next.toString());
-            }
-        };
+        alignButton = new Button(screen, xTop + 60, yTop, width - 145, height, state.align.name(), (_, b) -> {
+            TextFieldConfig.Align next = state.align.next();
+            state.setAlign(next);
+            b.setText(next.toString());
+        });
 
         yTop += spacingHeight;
 
-        verticalAlign = new Button(screen, xTop + 60, yTop, width - 145, height, state.verticalAlign.name()) {
-            @Override
-            public void onClick(Player.Hand hand) {
-                TextFieldConfig.VerticalAlign next = state.verticalAlign.next();
-                state.setVerticalAlign(next);
-                this.setText(next.toString());
-            }
-        };
+        verticalAlign = new Button(screen, xTop + 60, yTop, width - 145, height, state.verticalAlign.name(), (_, b) -> {
+            TextFieldConfig.VerticalAlign next = state.verticalAlign.next();
+            state.setVerticalAlign(next);
+            b.setText(next.toString());
+        });
 
         yTop += spacingHeight + 1;
 
@@ -160,12 +150,7 @@ public class TextFieldGui implements IScreen {
         };
 
 
-        Slider zoom_slider = new Slider(screen, xTop + width + 15, (int) (GUIHelpers.getScreenHeight() * 0.75 - height), "Zoom: ", 0.1, 3, 1, true) {
-            @Override
-            public void onSlider() {
-                zoom = this.getValue();
-            }
-        };
+        Slider zoom_slider = new Slider(screen, xTop + width + 15, (int) (GUIHelpers.getScreenHeight() * 0.75 - height), "Zoom: ", 0.1, 3, 1, true, s -> zoom = s.getValue());
 
 
         /*
@@ -183,7 +168,7 @@ public class TextFieldGui implements IScreen {
             }
         };
 
-        objectSelector = new DynamicListSelector<String>(screen,
+        objectSelector = new DynamicListSelector<>(screen,
                 width + 15,
                 250,
                 height,
@@ -234,11 +219,6 @@ public class TextFieldGui implements IScreen {
     }
 
     @Override
-    public void onEnterKey(IScreenBuilder builder) {
-        builder.close();
-    }
-
-    @Override
     public void onClose() {
         sendPendingUpdate(true);
     }
@@ -272,21 +252,21 @@ public class TextFieldGui implements IScreen {
         int height = 25;
 
         yTop += height;
-        GUIHelpers.drawString("Text:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_TEXT.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height;
-        GUIHelpers.drawString("Font:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_FONT.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height;
-        GUIHelpers.drawString("Color:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_COLOR.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height;
-        GUIHelpers.drawString("Align:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_ALIGN.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height;
-        GUIHelpers.drawString("Vert Align:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_VERT_ALIGN.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height + 1;
-        GUIHelpers.drawString("Spacing:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_SPACING.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height + 1;
-        GUIHelpers.drawString("Offset:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_OFFSET.toString(), xTop, yTop, 0xFFFFFF);
         yTop += height + 1;
-        GUIHelpers.drawString("Scale:", xTop, yTop, 0xFFFFFF);
+        GUIHelpers.drawString(SELECTOR_TYPEWRITER_SCALE.toString(), xTop, yTop, 0xFFFFFF);
 
         TextFieldConfig.State configState = config.getState(stock);
 

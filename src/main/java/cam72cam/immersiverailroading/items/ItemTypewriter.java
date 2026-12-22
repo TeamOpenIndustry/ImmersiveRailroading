@@ -36,11 +36,4 @@ public class ItemTypewriter extends CustomItem {
             GuiTypes.TYPEWRITER.open(player);
         }
     }
-
-    @Override
-    public void onClickAir(Player player, World world, Player.Hand hand) {
-        if (world.isServer) {
-            player.sendMessage(ChatText.TYPEWRITER_NO_STOCK.getMessage());
-        }
-    }
 }

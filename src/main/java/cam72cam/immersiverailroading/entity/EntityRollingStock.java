@@ -142,6 +142,10 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		}
 
 		if (player.getHeldItem(hand).is(IRItems.ITEM_TYPEWRITER) && player.hasPermission(Permissions.PAINT_BRUSH)) {
+			if (getDefinition().textFieldConfig.isEmpty()) {
+				player.sendMessage(ChatText.TYPEWRITER_NO_TEXTFIELDS.getMessage());
+				return ClickResult.REJECTED;
+			}
 			ItemTypewriter.onStockInteract(this, player, hand);
 			return ClickResult.ACCEPTED;
 		}
