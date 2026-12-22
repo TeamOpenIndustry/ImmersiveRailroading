@@ -212,9 +212,9 @@ public class StockModel<ENTITY extends EntityMoveableRollingStock, DEFINITION ex
     }
 
     protected void addTextField(DEFINITION def, ComponentProvider provider) {
-        this.textFields.addAll(TextField.get(def, provider, ModelComponentType.TEXTFIELD_X, model, ModelPosition.BOGEY_FRONT));
-        this.textFields.addAll(TextField.get(def, provider, ModelComponentType.TEXTFIELD_X, model, ModelPosition.BOGEY_REAR));
-        this.textFields.addAll(TextField.get(def, provider, ModelComponentType.TEXTFIELD_X, model));
+        this.textFields.addAll(TextField.get(def, provider, frontRocking, ModelComponentType.TEXTFIELD_X, model, ModelPosition.BOGEY_FRONT));
+        this.textFields.addAll(TextField.get(def, provider, rearRocking, ModelComponentType.TEXTFIELD_X, model, ModelPosition.BOGEY_REAR));
+        this.textFields.addAll(TextField.get(def, provider, rocking, ModelComponentType.TEXTFIELD_X, model));
     }
 
     protected void parseControllable(ComponentProvider provider, DEFINITION def) {
