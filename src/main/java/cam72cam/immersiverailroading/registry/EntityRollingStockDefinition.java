@@ -64,6 +64,7 @@ public abstract class EntityRollingStockDefinition {
     public Identifier collision_sound;
     public double flange_min_yaw;
     double internal_inv_scale;
+    double cubic_inv_scale;
     public String name;
     public String modelerName;
     public String packName;
@@ -477,7 +478,9 @@ public abstract class EntityRollingStockDefinition {
         }
         if (this.recommended_gauge != Gauge.from(Gauge.STANDARD)) {
             internal_inv_scale = Gauge.STANDARD / recommended_gauge.value();
+            
         }
+        cubic_inv_scale = internal_inv_scale * internal_inv_scale * internal_inv_scale;
 
         textureNames = new LinkedHashMap<>();
         //textureNames.put("", "Default");
@@ -555,7 +558,7 @@ public abstract class EntityRollingStockDefinition {
         couplerSlackRear = couplers.getValue("rear_slack").asFloat() * (float) internal_model_scale;
 
         DataBlock properties = data.getBlock("properties");
-        weight = properties.getValue("weight_kg").asInteger() * internal_inv_scale;
+        weight = properties.getValue("weight_kg").asInteger() * cubic_inv_scale;
         valveGear = ValveGearConfig.get(properties, "valve_gear");
         hasIndependentBrake = properties.getValue("independent_brake").asBoolean();
         hasHandBrake = properties.getValue("hand_brake").asBoolean(true);

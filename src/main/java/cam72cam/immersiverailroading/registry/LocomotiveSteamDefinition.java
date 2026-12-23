@@ -119,5 +119,4 @@ public class LocomotiveSteamDefinition extends LocomotiveDefinition {
     public int getInventoryWidth(Gauge gauge) {
         return (int) Math.max(3, Math.ceil(width * gauge.scale()));
     }
-
 }

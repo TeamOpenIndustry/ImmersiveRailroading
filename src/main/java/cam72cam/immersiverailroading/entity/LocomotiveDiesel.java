@@ -491,7 +491,7 @@ public class LocomotiveDiesel extends Locomotive {
     }
 
     public int getDynamicBrakeNewton() {
-        return getDefinition().getDynamicBrakeNewton();
+        return (int) (getDefinition().getDynamicBrakeNewton() * gauge.scaleCubic());
     }
 
     public void setDynamicBrake(final float newDynamicBrakePos) {

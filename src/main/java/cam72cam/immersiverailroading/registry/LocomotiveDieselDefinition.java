@@ -134,7 +134,7 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
     }
     
     public int getDynamicBrakeNewton() {
-        return dynamicBrake;
+        return (int) (dynamicBrake * cubic_inv_scale);
     }
     
     public boolean isLinkedDynBrakeThrottle() {
