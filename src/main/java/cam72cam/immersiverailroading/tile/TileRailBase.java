@@ -618,11 +618,12 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 
 	@Override
+	public boolean shouldTickOnClient() {
+		return false;
+	}
+
+	@Override
 	public void update() {
-		if (this.getWorld().isClient) {
-			return;
-		}
-		
 		ticksExisted += 1;
 
 		if (ConfigBalance.snowAccumulateRate > 0 && ((int) (Math.random() * ConfigBalance.snowAccumulateRate * 10) == 0)) {

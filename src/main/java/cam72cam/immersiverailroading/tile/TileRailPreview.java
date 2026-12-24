@@ -195,8 +195,13 @@ public class TileRailPreview extends BlockEntityTickable {
 	}
 
 	@Override
+	public boolean shouldTickOnClient() {
+		return false;
+	}
+
+	@Override
 	public void update() {
-		if (getWorld().isServer && isMulti()) {
+		if (isMulti()) {
 			getWorld().keepLoaded(getPos());
 
 			if (this.ticksAlive % 20 == 0) {
