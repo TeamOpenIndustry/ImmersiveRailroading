@@ -10,15 +10,9 @@ import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
 import cam72cam.immersiverailroading.registry.LocomotiveDefinition;
 import cam72cam.immersiverailroading.util.ItemCastingCost;
 import cam72cam.mod.entity.Entity;
-import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ArmorSlot;
-import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.CreativeTab;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.math.Vec3i;
-import cam72cam.mod.util.Facing;
-import cam72cam.mod.world.World;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -133,12 +127,7 @@ public class ItemRollingStock extends BaseItemRollingStock {
 
         return tooltip;
     }
-	
-	@Override
-	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
-		return tryPlaceStock(player, world, pos, hand, null);
-	}
-	
+
 	@Override
 	public boolean isValidArmor(ItemStack stack, ArmorSlot armorType, Entity entity) {
 		return armorType == ArmorSlot.HEAD && ConfigGraphics.trainsOnTheBrain;

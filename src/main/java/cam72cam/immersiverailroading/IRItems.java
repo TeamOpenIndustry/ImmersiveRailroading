@@ -2,6 +2,7 @@ package cam72cam.immersiverailroading;
 
 import cam72cam.immersiverailroading.items.*;
 import cam72cam.immersiverailroading.items.ItemGoldenSpike;
+import cam72cam.immersiverailroading.track.graph.TrackCircuitMarker.Kind;
 
 public class IRItems {
 	public static ItemRollingStock ITEM_ROLLING_STOCK = new ItemRollingStock();
@@ -9,6 +10,9 @@ public class IRItems {
 	public static ItemLargeWrench ITEM_LARGE_WRENCH = new ItemLargeWrench();
 	public static ItemHook ITEM_HOOK = new ItemHook();
 	public static ItemRailAugment ITEM_AUGMENT = new ItemRailAugment();
+	public static final ItemTrackCircuitMarker ITEM_TRACK_CIRCUIT_RECEIVER = new ItemTrackCircuitMarker(Kind.RECEIVER);
+	public static final ItemTrackCircuitMarker ITEM_TRACK_CIRCUIT_TRANSMITTER = new ItemTrackCircuitMarker(Kind.TRANSMITTER);
+	public static final ItemTrackCircuitMarker ITEM_TRACK_CIRCUIT_INSULATOR = new ItemTrackCircuitMarker(Kind.INSULATOR);
 	public static ItemTrackBlueprint ITEM_TRACK_BLUEPRINT = new ItemTrackBlueprint();
 	public static ItemManual ITEM_MANUAL = new ItemManual();
 	public static ItemRail ITEM_RAIL = new ItemRail();

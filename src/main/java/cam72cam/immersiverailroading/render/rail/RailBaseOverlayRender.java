@@ -7,29 +7,26 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.render.opengl.DirectDraw;
 import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.render.opengl.Texture;
+import cam72cam.mod.world.World;
 
 import java.util.List;
 
 public class RailBaseOverlayRender {
-	private static final ExpireableMap<String, DirectDraw> cache = new ExpireableMap<>(1, false);
+	private record CacheKey(World world, Vec3i origin, RailRender.PlacementKey placement) {}
+	private static final ExpireableMap<CacheKey, DirectDraw> cache = new ExpireableMap<>(1, false);
 
-	private static DirectDraw doDraw(RailInfo info, List<TrackBase> tracks, Vec3i pos) {
+	private static DirectDraw doDraw(List<TrackBase> tracks, World world, Vec3i origin) {
 		DirectDraw draw = new DirectDraw();
-		Vec3i placePos = new Vec3i(info.placementInfo.placementPosition).add(pos);
 
 		for (TrackBase base : tracks) {
-			//Base's origin is always zero...
-			base.overrideBuilderPos(placePos);
-			boolean canPlace = base.canPlaceTrack();
-			if (!canPlace) {
-				Vec3i tpos = base.getPos();
-				tpos = tpos.subtract(placePos);
-
+			// Render tracks are built at zero, with their sub-builders' offsets intact.
+			Vec3i localPos = base.getPos();
+			if (!base.canPlaceTrack(world, origin.add(localPos))) {
 				double width = 1.002;
 				double height = base.getBedHeight() + 0.2f;
-				double x = tpos.x + -0.001;
-				double y = tpos.y;
-				double z = tpos.z + 0.001 + 1;
+				double x = localPos.x + -0.001;
+				double y = localPos.y;
+				double z = localPos.z + 0.001 + 1;
 
 				// front
 				draw.vertex(x + 0.0f, y + 0.0f, z + 0.0f);
@@ -66,11 +63,11 @@ public class RailBaseOverlayRender {
 		return draw;
 	}
 
-	public static void draw(RailInfo info, List<TrackBase> tracks, Vec3i pos, RenderState state) {
-		String key = info.uniqueID + pos.add(new Vec3i(info.placementInfo.placementPosition));
+	public static void draw(RailInfo info, List<TrackBase> tracks, World world, Vec3i origin, RenderState state) {
+		CacheKey key = new CacheKey(world, origin, new RailRender.PlacementKey(info));
 		DirectDraw draw = cache.get(key);
 		if (draw == null) {
-			draw = doDraw(info, tracks, pos);
+			draw = doDraw(tracks, world, origin);
 			cache.put(key, draw);
 		}
 		state.texture(Texture.NO_TEXTURE);

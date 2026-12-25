@@ -12,7 +12,7 @@ public class VecYPR extends Vec3d {
     private final float yaw;
     private final float pitch;
     private final float roll;
-    private final Matrix3 matrixCache;
+    private Matrix3 matrixCache = null;
     private final float length;
     private final List<TrackModelPart> parts;
     private final List<VecYPR> children;
@@ -22,7 +22,6 @@ public class VecYPR extends Vec3d {
         this.yaw = yaw;
         this.pitch = pitch;
         this.roll = roll;
-        this.matrixCache = Matrix3.fromEuler(yaw, pitch, roll);
 
         this.parts = Arrays.asList(parts);
         this.length = length;
@@ -66,6 +65,15 @@ public class VecYPR extends Vec3d {
         return copyWith(this.x + other.x, this.y + other.y, this.z + other.z, this.yaw, this.pitch, this.roll);
     }
 
+    VecYPR translateWithChildren(Vec3d offset) {
+        VecYPR translated = new VecYPR(x + offset.x, y + offset.y, z + offset.z,
+                yaw, pitch, roll, length, parts.toArray(new TrackModelPart[0]));
+        for (VecYPR child : children) {
+            translated.addChild(child.translateWithChildren(offset));
+        }
+        return translated;
+    }
+
     public void addChild(VecYPR another) {
         this.children.add(another);
     }
@@ -95,6 +103,9 @@ public class VecYPR extends Vec3d {
     }
 
     public Matrix3 toMatrix3() {
+        if(this.matrixCache == null) {
+            this.matrixCache = Matrix3.fromEuler(yaw, pitch, roll);
+        }
         return matrixCache.copy();
     }
 

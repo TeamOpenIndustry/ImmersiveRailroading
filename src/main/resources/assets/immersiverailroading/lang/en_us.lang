@@ -166,6 +166,11 @@ gui.immersiverailroading:track.rail_bed=Bed:        %s
 gui.immersiverailroading:track.rail_bed_fill=Bed Fill:    %s
 gui.immersiverailroading:track.place_blueprint_true=Place:      Blueprint
 gui.immersiverailroading:track.place_blueprint_false=Place:      Track
+gui.immersiverailroading:track.current_switch_branch=Branch:%s/%s
+gui.immersiverailroading:track.insert_switch_branch=Insert
+gui.immersiverailroading:track.remove_switch_branch=Remove
+gui.immersiverailroading:track.place_rail_gag=Place Gag: %s
+gui.immersiverailroading:track.rail_position=Rail Block: %s%%
 
 gui.immersiverailroading:track.arc_len_factor=Curve Percentage: %s
 gui.immersiverailroading:track.roll_offset_type=Roll Vertical Offset
@@ -204,6 +209,9 @@ gui.immersiverailroading:label.excluded_tag=Excluded Tags:
 gui.immersiverailroading:overlay.on=On
 gui.immersiverailroading:overlay.off=Off
 
+gui.immersiverailroading:global_track_map.switchstate.byblock=By Block: %s
+gui.immersiverailroading:global_track_map.switchstate.offline=Offline: %s
+
 immersiverailroading:gauge.brunel=Brunel
 immersiverailroading:gauge.standard=Standard
 immersiverailroading:gauge.narrow=Narrow
@@ -224,6 +232,7 @@ track.immersiverailroading:class.cubicparabola=Transition
 track.immersiverailroading:class.turntable=Turn Table
 track.immersiverailroading:class.transfertable=Transfer Table
 track.immersiverailroading:class.switch=Switch
+track.immersiverailroading:class.multiswitch=Multi-Switch
 track.immersiverailroading:class.custom=Custom Curve
 
 track.immersiverailroading:position.fixed=Fixed
@@ -367,6 +376,9 @@ immersiverailroading:redstone_mode.disabled=Disabled
 immersiverailroading:switch_state.none=None
 immersiverailroading:switch_state.straight=Straight
 immersiverailroading:switch_state.turn=Diverge
+immersiverailroading:switch_state.turn_branch2=Diverge2
+immersiverailroading:switch_state.turn_branch3=Diverge3
+immersiverailroading:switch_state.turn_branch4=Diverge4
 
 key.categories.immersiverailroading=Immersive Railroading
 ir_keys.increase_throttle=Increase Throttle
@@ -386,6 +398,7 @@ ir_keys.bell=Sound Bell
 ir_keys.dead_mans_switch=Deadman's Switch
 ir_keys.start_stop_engine=Start/Stop engine
 ir_keys.config=Config
+ir_keys.global_map=World Map
 
 # Default pack's train name
 immersiverailroading:entity.locomotives.a1_peppercorn=A1 Peppercorn
@@ -444,3 +457,22 @@ immersiverailroading:entity.freight.waycar=Waycar
 immersiverailroading:entity.tank.kamx_t=Kamx T
 immersiverailroading:entity.tank.slag_car_1=Slag Car 1
 immersiverailroading:entity.tank.tank_us2=Tank US 2
+
+item.immersiverailroading:item_track_circuit_receiver.name=Track Circuit Receiver
+item.immersiverailroading:item_track_circuit_transmitter.name=Track Circuit Transmitter
+item.immersiverailroading:item_track_circuit_insulator.name=Track Circuit Insulator
+
+chat.immersiverailroading:track_circuit.no_sample=No nearby track sample
+chat.immersiverailroading:track_circuit.already_placed=This track sample already has that marker
+chat.immersiverailroading:track_circuit.unavailable=This marker could not be placed
+chat.immersiverailroading:track_circuit.placed=Placed track circuit marker
+chat.immersiverailroading:track_circuit.removed=Removed track circuit marker
+chat.immersiverailroading:track_circuit.status.clear=Track circuit clear
+chat.immersiverailroading:track_circuit.status.occupied=Track circuit occupied
+chat.immersiverailroading:track_circuit.status.unknown=Track circuit state unknown
+chat.immersiverailroading:track_circuit.diagnostic.no_transmitter=Track circuit has no connected transmitter
+chat.immersiverailroading:track_circuit.diagnostic.multiple_transmitters=Track circuit has multiple connected transmitters
+chat.immersiverailroading:track_circuit.diagnostic.distance_limit=Track circuit exceeds its range
+chat.immersiverailroading:track_circuit.diagnostic.missing_geometry=Track circuit geometry is unavailable
+chat.immersiverailroading:track_circuit.diagnostic.invalid_marker=Track circuit has an invalid marker
+chat.immersiverailroading:track_circuit.diagnostic.ambiguous_gap=Insulator is on an ambiguous junction

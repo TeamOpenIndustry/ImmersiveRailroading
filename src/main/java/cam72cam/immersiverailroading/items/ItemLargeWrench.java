@@ -11,7 +11,6 @@ import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.IRFuzzy;
-import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.*;
 import cam72cam.mod.math.Vec3d;
@@ -46,12 +45,21 @@ public class ItemLargeWrench extends CustomItem {
 
 	@Override
 	public ClickResult onClickBlock(Player player, World world, Vec3i pos, Player.Hand hand, Facing facing, Vec3d hit) {
-		if (BlockUtil.isIRRail(world, pos)) {
+		boolean rail = BlockUtil.isIRRail(world, pos);
+		boolean removeCircuitMarker = player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK);
+		if (world.isServer && removeCircuitMarker) {
+			ClickResult circuitResult = rail ? ItemTrackCircuitMarker.removeMarker(player, world, pos, hit)
+					: ItemTrackCircuitMarker.removeAimedMarker(player, world, pos, hit.add(pos));
+			if (circuitResult != ClickResult.PASS) return circuitResult;
+		}
+		if (rail) {
 			TileRailBase te = world.getBlockEntity(pos, TileRailBase.class);
 			if (te != null) {
 				Augment augment = te.getAugment();
 				if (augment != null) {
-					te.setAugment(null);
+					if (world.isServer || !removeCircuitMarker) {
+						te.setAugment(null);
+					}
 
 					if(world.isServer && player.hasPermission(Permissions.AUGMENT_TRACK)) {
 						ItemStack stack = new ItemStack(IRItems.ITEM_AUGMENT, 1);
@@ -67,14 +75,16 @@ public class ItemLargeWrench extends CustomItem {
 					while (te != null) {
 						TileRail parent = te.getParentTile();
 						if (parent != null) {
+							if (te == parent && parent.info.settings.type.isTable()
+									&& !parent.info.settings.railBlockPlacementSetting.placeRailGag()) {
+								parent.cycleTablePosition(player.isCrouching());
+								return ClickResult.ACCEPTED;
+							}
 							if (parent.info.settings.type == TrackItems.TURNTABLE) {
-								// Odd shaped turntables don't work
-								parent.setTurnTablePosition(VecUtil.toWrongYaw(
-										new Vec3d(parent.getPos()).add(0.5, 0, 0.5).subtract(
-												hit.add(pos))) + parent.info.placementInfo.yaw);
+								parent.clickOnTurnTable(hit.add(pos));
 								break;
 							} else if (parent.info.settings.type == TrackItems.TRANSFERTABLE){
-								parent.clickOnTransferTable(parent, pos);
+								parent.clickOnTransferTable(hit.add(pos));
 								break;
 							}
 						}
@@ -91,4 +101,12 @@ public class ItemLargeWrench extends CustomItem {
 		}
 		return ClickResult.PASS;
 	}
+
+	@Override
+	public void onClickAir(Player player, World world, Player.Hand hand) {
+		if (world.isServer && player.isCrouching() && player.hasPermission(Permissions.AUGMENT_TRACK)) {
+			ItemTrackCircuitMarker.removeAimedMarker(player, world, null, null);
+		}
+	}
+
 }

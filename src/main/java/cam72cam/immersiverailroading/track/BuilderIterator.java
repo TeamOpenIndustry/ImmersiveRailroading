@@ -3,8 +3,6 @@ package cam72cam.immersiverailroading.track;
 import java.util.*;
 
 import cam72cam.immersiverailroading.Config;
-import cam72cam.immersiverailroading.library.SwitchState;
-import cam72cam.immersiverailroading.library.TrackDirection;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.library.TrackModelPart;
 import cam72cam.immersiverailroading.util.*;
@@ -21,7 +19,9 @@ import cam72cam.mod.world.World;
 import org.apache.commons.lang3.tuple.Pair;
 
 public abstract class BuilderIterator extends BuilderBase implements IIterableTrack {
-	protected HashSet<Vec3i> positions;
+	protected HashSet<Vec3i> positions;// Do not modify from outside!
+
+	public final HashSet<Vec3i> positionsCache;
 
 	public BuilderIterator(RailInfo info, World world, Vec3i pos) {
 		this(info, world, pos, false);
@@ -68,11 +68,9 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		VecYPR start = path.getFirst();
 		VecYPR end = path.getLast();
 
-		Vec3i mainPos = new Vec3i(
-				(int) Math.floor(path.get(path.size() / 2).x),
-				(int) Math.floor(path.get(path.size() / 2).y),
-				(int) Math.floor(path.get(path.size() / 2).z)
-		);
+		int mainSample = endOfTrack ? path.size() / 2
+				: (int) Math.round((path.size() - 1) * info.settings.railBlockPlacementSetting.railPosition());
+		Vec3i mainPos = new Vec3i(path.get(mainSample));
 		int flexDist = (int) Math.max(1, 3 * (0.5 + info.settings.gauge.scale() / 2));
 
 		boolean rollEffectTile = info.settings.rollAndOffsetInfo != null && info.settings.rollAndOffsetInfo.rollEffectTile();
@@ -80,13 +78,16 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		if(!rollEffectTile) tileTilt = false;
 
 		Vec3d bedFacePivotOffset = info.settings.trackFaceTransSetting.getFacePivotOffset(info.getTrackHeight());
-		float bedThickness = (float) (info.settings.trackFaceTransSetting.bedThickness() * info.settings.gauge.scale());
+		double bedThickness = info.settings.trackFaceTransSetting.bedThickness() * info.settings.gauge.scale();
 
 		for (int i = 0; i < path.size(); i++) {
 
 			VecYPR cur = path.get(i);
 			Vec3d curNormal = cur.toMatrix3().up();
 			Vec3d facePivot = cur.add(applyNormalRotation(bedFacePivotOffset.scale(-1), curNormal)).add(bedFacePivotOffset).add(curNormal.scale(bedThickness));
+			double thicknessY = curNormal.y * bedThickness;
+			facePivot = alignBedSurface(facePivot, thicknessY);
+			int centerY = bedBlockY(facePivot.y, thicknessY);
 
 			boolean isFlex = facePivot.distanceTo(start) < flexDist || facePivot.distanceTo(end) < flexDist;
 
@@ -95,84 +96,40 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 				int posX = (int) Math.floor(facePivot.x + nextUp.x);
 				int posZ = (int) Math.floor(facePivot.z + nextUp.z);
-				int posY = (int) Math.floor(facePivot.y + nextUp.y);
+				int posY = bedBlockY(facePivot.y + nextUp.y, thicknessY);
 				Vec3i gag = new Vec3i(posX, posY, posZ);
 
-                boolean isNewPos = false;
-                if(!positions.contains(gag)) {
-                    isNewPos = true;
-                    positions.add(gag);
-                }
+				boolean isNewPos = positions.add(gag);
 
-                Vec3d topFacing = computeTopFaceNormal(path, i, q);
-                double rollPitchDelta;
+				if (rollEffectTile) {
+					Vec3d topFacing = computeTopFaceNormal(path, i, q);
+					Vec3d localPivot = facePivot.subtract(gag);
+					// The cut height is already local to gag. Its top face is 1, not the next block's 0.
+					float localHeight = BlockCutHelper.getCutCenterHeight(new Plane(localPivot.add(0.5, 0, 0.5), topFacing));
+					trackBlockPositions.add(gag);
+					allBedHeights.computeIfAbsent(gag, key -> new ArrayList<>()).add(localHeight);
+					allTopNormals.computeIfAbsent(gag, key -> new ArrayList<>()).add(topFacing);
+					allTopPositions.computeIfAbsent(gag, key -> new ArrayList<>()).add(localPivot);
+				} else if (isNewPos) {
+					// Legacy tiles use the centerline height across the entire width.
+					double relHeight = facePivot.y - centerY;
+					double crossingHeight = 0;
+					if (info.settings.isGradeCrossing) {
+						crossingHeight = 0.306 - Math.abs(Math.round(q)) / (3 * horiz);
+						crossingHeight *= info.settings.gauge.scale();
+						crossingHeight = Math.min(crossingHeight, clamp);
+					}
+					bedHeights.put(gag, (float) (crossingHeight + relHeight));
+					railHeights.put(gag, (float) relHeight);
+					trackBlockPositions.add(gag);
+				}
 
-                if(rollEffectTile) {
-                    Vec3d planePoint = new Vec3d(
-                            facePivot.x + 0.5,
-                            facePivot.y,
-                            facePivot.z + 0.5
-                    );
-                    float localHeight = BlockCutHelper.getCutCenterHeight(new Plane(planePoint.subtract(gag), topFacing));
-
-                    rollPitchDelta = localHeight - (facePivot.y - posY);
-                } else {//legacy
-                    rollPitchDelta = 0;
-                }
-
-                double faceSample = facePivot.y + rollPitchDelta;
-
-                //legacy, a very rough gradeCrossing...
-                double crossingHeight = 0;
-                if (info.settings.isGradeCrossing && !rollEffectTile) { // only enable this when rollEffectTile is false
-                    crossingHeight = 0.306 - Math.abs(Math.round(q)) / (3 * horiz);
-                    crossingHeight *= info.settings.gauge.scale();
-                    crossingHeight = Math.min(crossingHeight, clamp);
-                }
-
-                double relHeight = faceSample - Math.floor(faceSample);
-				if(faceSample == 1) relHeight = 1; // edge case
-
-                if(rollEffectTile) { // bedHeight will be the same as railHeight in this case
-                    int offsetInt;
-                    if(relHeight > 1) {
-                        offsetInt = (int) Math.floor(relHeight);
-                    }else {
-                        offsetInt = 0;
-                    }
-
-                    // Height for snow and common block rail
-                    float heightResult = (float) (relHeight - offsetInt);
-                    trackBlockPositions.add(gag);
-
-                    List<Float> currentBedHeights = allBedHeights.get(gag) != null ? allBedHeights.get(gag) : new ArrayList<>();
-                    currentBedHeights.add(heightResult);
-                    allBedHeights.put(gag, currentBedHeights);
-
-                    List<Vec3d> currentTopNormals = allTopNormals.get(gag) != null ? allTopNormals.get(gag) : new ArrayList<>();
-                    currentTopNormals.add(topFacing);
-                    allTopNormals.put(gag, currentTopNormals);
-
-                    List<Vec3d> currentTopPositions = allTopPositions.get(gag) != null ? allTopPositions.get(gag) : new ArrayList<>();
-                    currentTopPositions.add(facePivot.subtract(gag));
-                    allTopPositions.put(gag, currentTopPositions);
-
-                } else if(isNewPos){ // legacy
-                    bedHeights.put(gag, (float) (crossingHeight + Math.max(0, relHeight)));
-                    railHeights.put(gag, (float) relHeight);
-                    trackBlockPositions.add(gag);
-                }
-
-                if (isFlex || Math.abs(q) > info.settings.gauge.value()) {
+				if (isFlex || Math.abs(q) > info.settings.gauge.value()) {
 					flexPositions.add(gag);
 				}
 			}
-			if (!isFlex && endOfTrack) {
-				mainPos = new Vec3i(
-						(int) Math.floor(facePivot.x),
-						(int) Math.floor(facePivot.y),
-						(int) Math.floor(facePivot.z)
-				);
+			if (endOfTrack ? !isFlex : i == mainSample) {
+				mainPos = new Vec3i((int) Math.floor(facePivot.x), centerY, (int) Math.floor(facePivot.z));
 			}
 		}
 
@@ -182,11 +139,11 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 			List<Float> currentHeights = allBedHeights.get(gapPos);
 			int count = currentHeights.size();
-			float heightSum = 0;
+			double heightSum = 0;
 			for (float height : currentHeights) {
 				heightSum += height;
 			}
-			float averageBedHeight = heightSum / count;
+			float averageBedHeight = (float) (heightSum / count);
 
 			List<Vec3d> currentTopNormals = allTopNormals.get(gapPos);
 			int countTopNormal = currentTopNormals.size();
@@ -239,7 +196,9 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		main.setBedHeight(bedHeights.get(mainPos));
 		main.setBedFace(tileTilt ? planes.get(mainPos) : null);
 
+		HashSet<Vec3i> positionsCache = new HashSet<>();
 		for (Vec3i tilePos : positions) {
+			positionsCache.add(tilePos);
 			if (tilePos.equals(mainPos)) {
 				// Skip parent block
 				continue;
@@ -253,6 +212,25 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			tg.setBedFace(tileTilt ? planes.get(tilePos) : null);
 			tracks.add(tg);
 		}
+
+		this.positionsCache = positionsCache;
+	}
+
+	// Offsets and thickness can originate as floats. Resolve roundoff in block-local
+	// units before choosing a block and cutting its plane, without flattening thin beds.
+	static Vec3d alignBedSurface(Vec3d pivot, double thicknessY) {
+		double boundary = Math.rint(pivot.y);
+		double tolerance = Math.min(0.5 * Math.ulp(1.0f), 0.5 * Math.abs(thicknessY));
+		if (Math.abs(pivot.y - boundary) <= tolerance) {
+			return new Vec3d(pivot.x, boundary, pivot.z);
+		}
+		return pivot;
+	}
+
+	// At a shared face the block containing the bed owns the surface.
+	// Upward beds occupy (y, y + 1], inverted and zero-thickness beds use [y, y + 1).
+	static int bedBlockY(double surfaceY, double thicknessY) {
+		return thicknessY > 0 ? (int) Math.ceil(surfaceY) - 1 : (int) Math.floor(surfaceY);
 	}
 
 	public static Vec3d applyNormalRotation(Vec3d offset, Vec3d normal) {
@@ -345,6 +323,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 	@Override
 	public List<VecYPR> getRenderData() {
+		return getSegmentRenderData(true);
+	}
+
+	List<VecYPR> getSegmentRenderData(boolean correctOrientation) {
 		List<VecYPR> data = new ArrayList<>();
 
 		double scale = info.settings.gauge.scale();
@@ -356,103 +338,71 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			renderScale *= 1.005f;
 		}
 
-		boolean switchStraight = info.switchState == SwitchState.STRAIGHT;
-		int switchSize = 0;
-		TrackDirection direction = info.placementInfo.direction;
-		if (switchStraight ) {
-			for (int i = 0; i < points.size(); i++) {
-				VecYPR cur = points.get(i);
-				Vec3d flatPos = VecUtil.rotateYaw(cur, -info.placementInfo.yaw);
-				if (Math.abs(flatPos.z) >= 0.5 * scale) {
-					switchSize = i;
-					break;
-				}
-			}
-		}
-
-		boolean correctPartRailOrientation = true;
+		boolean correctPartRailOrientation = correctOrientation && points.size() >= 2 && info.settings.rollAndOffsetInfo != null;
 		List<Matrix3> correctLeftOrientation = new ArrayList<>();
 		List<Matrix3> correctRightOrientation = new ArrayList<>();
 
 		Vec3d[] leftPos;
 		Vec3d[] rightPos;
 
-        if (points.size() < 2 || info.settings.rollAndOffsetInfo == null) {
-            correctPartRailOrientation = false;
-        } else {
-            double length = points.size() * info.settings.gauge.scale() * info.getTrackModel().spacing;
-            leftPos = new Vec3d[points.size()];
-            rightPos = new Vec3d[points.size()];
+		if (correctPartRailOrientation) {
+			double length = points.size() * info.settings.gauge.scale() * info.getTrackModel().spacing;
+			leftPos = new Vec3d[points.size()];
+			rightPos = new Vec3d[points.size()];
 
 			// Pre-calculate rail part pos
-            for (int i = 0; i < points.size(); i++) {
-                VecYPR cur = points.get(i);
-                Vec3d pos = new Vec3d(cur.x, cur.y, cur.z);
-                Matrix3 o = cur.toMatrix3();
+			for (int i = 0; i < points.size(); i++) {
+				VecYPR cur = points.get(i);
+				Vec3d pos = new Vec3d(cur.x, cur.y, cur.z);
+				Matrix3 o = cur.toMatrix3();
 
-                leftPos[i] = pos.subtract(o.right().scale(info.settings.gauge.value() * 0.5));
-                rightPos[i] = pos.add(o.right().scale(info.settings.gauge.value() * 0.5));
-            }
-
-			//Start
-            Matrix3 startBase = points.getFirst().toMatrix3();
-
-            float startLeftPitch =
-                    (float) info.settings.rollAndOffsetInfo.getRelRollSlopeStart(
-                            length, false, info.settings.gauge.value());
-
-            float startRightPitch =
-                    (float) info.settings.rollAndOffsetInfo.getRelRollSlopeStart(
-                            length, true, info.settings.gauge.value());
-
-			// TODO: pitch fix only works best when pivot is on rail face yet, can we fix it?
-            correctLeftOrientation.add(startBase.copy().rotateLocalPitch(startLeftPitch));
-            correctRightOrientation.add(startBase.copy().rotateLocalPitch(startRightPitch));
-
-			//Mid
-            for (int i = 1; i < points.size() - 1; i++) {
-                Matrix3 leftOrientation = Matrix3.fromBasis(leftPos[i + 1].subtract(leftPos[i - 1]),
-                                                            points.get(i).subtract(leftPos[i]));
-                Matrix3 rightOrientation = Matrix3.fromBasis(rightPos[i + 1].subtract(rightPos[i - 1]),
-                                                             rightPos[i].subtract(points.get(i)));
-
-                correctLeftOrientation.add(rightOrientation);//this is extremely wired but it seems the best way...
-                correctRightOrientation.add(leftOrientation);
-            }
-
-			//End
-            Matrix3 endBase = points.getLast().toMatrix3();
-
-            float endLeftPitch =
-                    (float) info.settings.rollAndOffsetInfo.getRelRollSlopeEnd(
-                            length, false, info.settings.gauge.value());
-
-            float endRightPitch =
-                    (float) info.settings.rollAndOffsetInfo.getRelRollSlopeEnd(
-                            length, true, info.settings.gauge.value());
-
-            correctLeftOrientation.add(endBase.copy().rotateLocalPitch(endLeftPitch));
-            correctRightOrientation.add(endBase.copy().rotateLocalPitch(endRightPitch));
-        }
-
-        for (int i = 0; i < points.size(); i++) {
-			VecYPR cur = points.get(i);
-			VecYPR switchPos = cur;
-			boolean disableSwitchRailCorrection = false;
-			if (switchStraight ) {
-				double switchOffset = 1 - (i / (double)switchSize);
-				if (switchOffset > 0) {
-					double dist = 0.2 * switchOffset * scale * info.getTrackModel().spacing;
-					Vec3d offset = VecUtil.fromYaw(dist, cur.getYaw() + 90 + info.placementInfo.direction.toYaw());
-					double offsetAngle = Math.toDegrees(0.2/switchSize); // This line took a whole page of scribbled math
-					if (direction == TrackDirection.RIGHT)  {
-						offsetAngle = -offsetAngle;
-					}
-					switchPos = new VecYPR(cur.add(offset), cur.getYaw() + (float)offsetAngle, cur.getPitch(), cur.getRoll());
-					disableSwitchRailCorrection = true;
-				}
+				leftPos[i] = pos.subtract(o.right().scale(info.settings.gauge.value() * 0.5));
+				rightPos[i] = pos.add(o.right().scale(info.settings.gauge.value() * 0.5));
 			}
 
+			//Start
+			Matrix3 startBase = points.getFirst().toMatrix3();
+
+			float startLeftPitch =
+					(float) info.settings.rollAndOffsetInfo.getRelRollSlopeStart(
+							length, false, info.settings.gauge.value());
+
+			float startRightPitch =
+					(float) info.settings.rollAndOffsetInfo.getRelRollSlopeStart(
+							length, true, info.settings.gauge.value());
+
+			// TODO: pitch fix only works best when pivot is on rail face yet, can we fix it?
+			correctLeftOrientation.add(startBase.copy().rotateLocalPitch(startLeftPitch));
+			correctRightOrientation.add(startBase.copy().rotateLocalPitch(startRightPitch));
+
+			//Mid
+			for (int i = 1; i < points.size() - 1; i++) {
+				Matrix3 leftOrientation = Matrix3.fromBasis(leftPos[i + 1].subtract(leftPos[i - 1]),
+						points.get(i).subtract(leftPos[i]));
+				Matrix3 rightOrientation = Matrix3.fromBasis(rightPos[i + 1].subtract(rightPos[i - 1]),
+						rightPos[i].subtract(points.get(i)));
+
+				correctLeftOrientation.add(rightOrientation);//this is extremely wired but it seems the best way...
+				correctRightOrientation.add(leftOrientation);
+			}
+
+			//End
+			Matrix3 endBase = points.getLast().toMatrix3();
+
+			float endLeftPitch =
+					(float) info.settings.rollAndOffsetInfo.getRelRollSlopeEnd(
+							length, false, info.settings.gauge.value());
+
+			float endRightPitch =
+					(float) info.settings.rollAndOffsetInfo.getRelRollSlopeEnd(
+							length, true, info.settings.gauge.value());
+
+			correctLeftOrientation.add(endBase.copy().rotateLocalPitch(endLeftPitch));
+			correctRightOrientation.add(endBase.copy().rotateLocalPitch(endRightPitch));
+		}
+
+		for (int i = 0; i < points.size(); i++) {
+			VecYPR cur = points.get(i);
 			float angle;
 			if (points.size() == 1) {
 				angle = 0;
@@ -473,23 +423,12 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			//Merge situation when angle == 0
 			VecYPR vec = new VecYPR(cur, renderScale, TrackModelPart.RAIL_BASE);
 			//TODO: a track model part which doesnt roll with rails(maybe be something like "RAIL_BASE_NOROLL")
-            float leftLen = (1 - angle / 180);
-            float rightLen = (1 + angle / 180);
-            if (direction == TrackDirection.RIGHT) {
-                if (correctPartRailOrientation) {//correct rail part
-					cur = cur.withMatrix3(correctLeftOrientation.get(i));
-					if(!disableSwitchRailCorrection) switchPos = switchPos.withMatrix3(correctRightOrientation.get(i));
-				}
-				vec.addChild(new VecYPR(switchPos, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
-				vec.addChild(new VecYPR(cur, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
-			} else {
-                if (correctPartRailOrientation) {//correct rail part
-					if(!disableSwitchRailCorrection) switchPos = switchPos.withMatrix3(correctLeftOrientation.get(i));
-					cur = cur.withMatrix3(correctRightOrientation.get(i));
-				}
-				vec.addChild(new VecYPR(cur, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
-				vec.addChild(new VecYPR(switchPos, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
-			}
+			float leftLen = (1 - angle / 180);
+			float rightLen = (1 + angle / 180);
+			VecYPR left = correctPartRailOrientation ? cur.withMatrix3(correctRightOrientation.get(i)) : cur;
+			VecYPR right = correctPartRailOrientation ? cur.withMatrix3(correctLeftOrientation.get(i)) : cur;
+			vec.addChild(new VecYPR(left, leftLen * renderScale, TrackModelPart.RAIL_LEFT));
+			vec.addChild(new VecYPR(right, rightLen * renderScale, TrackModelPart.RAIL_RIGHT));
 			data.add(vec);
 		}
 

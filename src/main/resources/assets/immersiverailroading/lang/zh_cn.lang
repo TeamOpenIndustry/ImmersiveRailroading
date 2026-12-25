@@ -158,6 +158,11 @@ gui.immersiverailroading:track.rail_bed=道床：%s
 gui.immersiverailroading:track.rail_bed_fill=道床填方：%s
 gui.immersiverailroading:track.place_blueprint_true=放置轨道蓝图
 gui.immersiverailroading:track.place_blueprint_false=直接放置轨道
+gui.immersiverailroading:track.current_switch_branch=分支：%s/%s
+gui.immersiverailroading:track.insert_switch_branch=插入
+gui.immersiverailroading:track.remove_switch_branch=删除
+gui.immersiverailroading:track.place_rail_gag=放置子块： %s
+gui.immersiverailroading:track.rail_position=主方块位置：%s%%
 
 gui.immersiverailroading:track.arc_len_factor=曲线位置百分比：%s
 gui.immersiverailroading:track.roll_offset_type=超高垂直偏移方式
@@ -196,6 +201,9 @@ gui.immersiverailroading:label.excluded_tag=排除的标签：
 gui.immersiverailroading:overlay.on=开
 gui.immersiverailroading:overlay.off=关
 
+gui.immersiverailroading:global_track_map.switchstate.byblock=通过方块: %s
+gui.immersiverailroading:global_track_map.switchstate.offline=离线: %s
+
 immersiverailroading:gauge.brunel=布鲁内尔轨
 immersiverailroading:gauge.standard=标准轨
 immersiverailroading:gauge.narrow=窄轨
@@ -216,6 +224,7 @@ track.immersiverailroading:class.cubicparabola=缓和曲线
 track.immersiverailroading:class.turntable=转车台
 track.immersiverailroading:class.transfertable=移车台
 track.immersiverailroading:class.switch=道岔
+track.immersiverailroading:class.multiswitch=多路道岔
 track.immersiverailroading:class.custom=自定义曲线
 
 track.immersiverailroading:position.fixed=对齐方块
@@ -358,6 +367,9 @@ immersiverailroading:redstone_mode.disabled=停用
 immersiverailroading:switch_state.none=无
 immersiverailroading:switch_state.straight=直向
 immersiverailroading:switch_state.turn=侧向
+immersiverailroading:switch_state.turn_branch2=侧向2
+immersiverailroading:switch_state.turn_branch3=侧向3
+immersiverailroading:switch_state.turn_branch4=侧向4
 
 key.categories.immersiverailroading=沉浸铁路
 ir_keys.increase_throttle=增大节流阀
@@ -377,6 +389,7 @@ ir_keys.bell=鸣警铃
 ir_keys.dead_mans_switch=失能开关
 ir_keys.start_stop_engine=启动/停止发动机
 ir_keys.config=配置菜单
+ir_keys.global_map=世界地图
 
 # Default pack's train name. Translation is optional.
 immersiverailroading:entity.locomotives.a1_peppercorn=A1 Peppercorn
@@ -435,3 +448,22 @@ immersiverailroading:entity.freight.waycar=守车
 immersiverailroading:entity.tank.kamx_t=Kamx T
 immersiverailroading:entity.tank.slag_car_1=Slag Car 1
 immersiverailroading:entity.tank.tank_us2=Tank US 2
+
+item.immersiverailroading:item_track_circuit_receiver.name=轨道电路接收器
+item.immersiverailroading:item_track_circuit_transmitter.name=轨道电路发射器
+item.immersiverailroading:item_track_circuit_insulator.name=轨道电路绝缘节
+
+chat.immersiverailroading:track_circuit.no_sample=附近没有轨道采样点
+chat.immersiverailroading:track_circuit.already_placed=该采样点已安装此类设备
+chat.immersiverailroading:track_circuit.unavailable=无法在此处安装该设备
+chat.immersiverailroading:track_circuit.placed=已安装轨道电路设备
+chat.immersiverailroading:track_circuit.removed=已拆除轨道电路设备
+chat.immersiverailroading:track_circuit.status.clear=轨道电路空闲
+chat.immersiverailroading:track_circuit.status.occupied=轨道电路占用
+chat.immersiverailroading:track_circuit.status.unknown=轨道电路状态未知
+chat.immersiverailroading:track_circuit.diagnostic.no_transmitter=轨道电路没有连通的发射器
+chat.immersiverailroading:track_circuit.diagnostic.multiple_transmitters=轨道电路连通了多个发射器
+chat.immersiverailroading:track_circuit.diagnostic.distance_limit=轨道电路超过最大距离
+chat.immersiverailroading:track_circuit.diagnostic.missing_geometry=轨道电路的轨道数据不可用
+chat.immersiverailroading:track_circuit.diagnostic.invalid_marker=轨道电路存在无效标记
+chat.immersiverailroading:track_circuit.diagnostic.ambiguous_gap=无法确定绝缘节处的支线接在哪一侧

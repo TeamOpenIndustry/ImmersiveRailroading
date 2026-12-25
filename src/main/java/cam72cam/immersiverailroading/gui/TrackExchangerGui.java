@@ -180,7 +180,8 @@ public class TrackExchangerGui implements IScreen {
 				railBed, ItemStack.EMPTY,
 				false,
 				false,
-				1, 1
+				1, 1,
+				new RailBlockPlacementSetting()
 		);
 		ItemStack stack = new ItemStack(IRItems.ITEM_TRACK_BLUEPRINT, 1);
 		settings.write(stack);
@@ -208,7 +209,7 @@ public class TrackExchangerGui implements IScreen {
 						rendered.type = TrackItems.STRAIGHT;
 					}),
 					new PlacementInfo(new Vec3d(0.5, 0, 0.5), TrackDirection.NONE, 0, null),
-					null, SwitchState.NONE, SwitchState.NONE, 0, true);
+					null, SwitchState.NONE, SwitchState.NONE, 0, true, null);
 
 			double scale = GUIHelpers.getScreenWidth() / 15.0 * zoom;
 

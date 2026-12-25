@@ -5,6 +5,8 @@ import cam72cam.immersiverailroading.Config.ConfigDamage;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
+import cam72cam.immersiverailroading.track.graph.TrackMultiGeometrySegment;
+import cam72cam.immersiverailroading.track.graph.WorldData;
 import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.item.ItemStack;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 //TODO @cam72cam use Vec3i and Vec3i
 
@@ -53,6 +56,10 @@ public abstract class BuilderBase {
 	}
 	
 	public void build() {
+		build(rail -> {});
+	}
+
+	protected void build(Consumer<TileRail> initializeRail) {
 		/*
 		Assume we have already tested.
 		There are a few edge cases which break with overlapping split builders
@@ -65,20 +72,32 @@ public abstract class BuilderBase {
 			allTrackPositions.add(track.getPos());
 		}
 
+		boolean placeRailGag = info.settings.railBlockPlacementSetting.placeRailGag();
 		for (TrackBase track : tracks) {
 			if (!track.isOverTileRail()) {
-				track.placeTrack(true).markDirty();
+
+
+				if(track instanceof TrackRail) {
+					TileRail tileRail = (TileRail) track.placeTrack(true);
+					initializeRail.accept(tileRail);
+					tileRail.markDirty();
+					tileRail.setBuildTimeMs(System.currentTimeMillis());
+					WorldData.get(world).setTrackBlock(
+							tileRail.getPos(),
+							new TrackMultiGeometrySegment(tileRail, world)
+					);
+					tileRail.onNeighborChange(tileRail.getPos());
+				} else if (placeRailGag) {
+					track.placeTrack(true).markDirty();
+				}
 
 				// TODO: Advanced embankment placer
 				Vec3i bedFillPos = track.getBedFillPos();
 				if (!allTrackPositions.contains(bedFillPos)) {
 					track.tryPlaceBedFill();
 				}
-			} else {
-				// Track -> Base?
-				// To
-				// Track -> Placed -> Base?
-
+			} else if (placeRailGag) {
+				// Preserve the overlapping gag under the existing main rail.
 				TileRail rail = world.getBlockEntity(track.getPos(), TileRail.class);
 				TileRailBase placed = track.placeTrack(false);
 				placed.setReplaced(rail.getReplaced());
