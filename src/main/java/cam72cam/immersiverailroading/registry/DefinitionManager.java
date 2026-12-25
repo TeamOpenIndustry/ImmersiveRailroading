@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -136,10 +137,11 @@ public class DefinitionManager {
 
         long bytesPerThread = ConfigPerformance.megabytesReservedPerStockLoadingThread * 1024L * 1024L;
         int loadingThreads = MathUtil.clamp((int) (maxMemory / bytesPerThread), 1, processors);
+        AtomicInteger threadCount = new AtomicInteger();
         ImmersiveRailroading.info("Using %s threads to load Immersive Railroading (%sMB per thread)", loadingThreads, ConfigPerformance.megabytesReservedPerStockLoadingThread);
         ForkJoinPool stockLoadingPool = new ForkJoinPool(loadingThreads, pool -> {
             final ForkJoinWorkerThread worker = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
-            worker.setName("ImmersiveRailroading-" + worker.getPoolIndex());
+            worker.setName("ImmersiveRailroading-" + threadCount.getAndIncrement());
             return worker;
         }, null, false);
         try {

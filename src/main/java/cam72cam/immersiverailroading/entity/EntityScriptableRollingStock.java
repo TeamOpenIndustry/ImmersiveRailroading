@@ -76,6 +76,8 @@ public abstract class EntityScriptableRollingStock extends EntityCoupleableRolli
         environment.load(new WorldModule(this.getWorld()));
         environment.load(new Global());
         environment.load(new VectorModule());
+        environment.load(new TextFieldModule(this));
+        environment.load(new FontModule());
 
         // Load compiled scripts
         LuaValue preload = environment.get("package").get("preload");

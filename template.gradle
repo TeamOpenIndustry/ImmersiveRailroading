@@ -21,7 +21,7 @@ base.archivesName = archive_base_name
 //DEPENDENCIES//
 
 dependencies {
-    umcShade 'de.poizy:luaj-ir:3.1.1'
+    umcShade 'de.poizzy:luaj-ir:3.1.2'
 }
 
 apply from: 'ImmersiveRailroadingIntegration/dependencies.gradle'
