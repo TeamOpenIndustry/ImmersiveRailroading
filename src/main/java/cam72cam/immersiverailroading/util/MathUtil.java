@@ -1,7 +1,7 @@
 package cam72cam.immersiverailroading.util;
 
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.common.mesh.Face;
+import cam72cam.mod.model.mesh.Face;
 
 public class MathUtil {
 	public static double gradeToRadians(double grade) {

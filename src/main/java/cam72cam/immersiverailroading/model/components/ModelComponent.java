@@ -4,8 +4,8 @@ import cam72cam.immersiverailroading.entity.EntityRollingStock;
 import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.ModelComponentType.ModelPosition;
 import cam72cam.mod.math.Vec3d;
-import cam72cam.mod.model.common.mesh.Model;
-import cam72cam.mod.model.common.mesh.ModelGroup;
+import cam72cam.mod.model.mesh.Model;
+import cam72cam.mod.model.mesh.ModelGroup;
 
 import java.util.*;
 import java.util.regex.Matcher;

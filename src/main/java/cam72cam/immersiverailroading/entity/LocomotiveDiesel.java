@@ -14,6 +14,7 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.fluid.Fluid;
 import cam72cam.mod.fluid.FluidStack;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagField;
 
 import java.util.*;
@@ -236,7 +237,7 @@ public class LocomotiveDiesel extends Locomotive {
 
 			while (internalBurn < 0 && this.getLiquidAmount() > 0) {
 				internalBurn += burnTime;
-				theTank.drain(new FluidStack(theTank.getContents().getFluid(), 1), false);
+				theTank.drain(new FluidStack(theTank.getContents().getFluid(), 1), TransferContext.EXECUTE);
 			}
 			
 			consumption *= 100;

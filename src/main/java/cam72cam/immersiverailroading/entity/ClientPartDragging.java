@@ -17,9 +17,11 @@ import cam72cam.mod.net.Packet;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.world.World;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class ClientPartDragging {
+    private static final int RANGE = 3;
     private EntityRollingStock interactingStock = null;
     private Control<?> interactingControl = null;
     private Float lastValue = null;
@@ -189,7 +191,9 @@ public class ClientPartDragging {
             Vec3d start = player.getPositionEyes();
             World world = player.getWorld();
 
-            Double min = null;
+            Vec3d ray = start.add(look.scale(RANGE));
+
+            double minDistance = Double.MAX_VALUE;
 
             for (EntityRollingStock stock : world.getEntities(EntityRollingStock.class)) {
                 if(stock instanceof EntityBuildableRollingStock && !((EntityBuildableRollingStock) stock).isBuilt()){
@@ -201,25 +205,27 @@ public class ClientPartDragging {
                 }
 
                 double padding = 0.05 * stock.gauge.scale();
+                Vec3d bound = new Vec3d(padding, padding, padding);
                 for (Interactable<?> interactable : stock.getDefinition().getModel().getInteractable()) {
                     if (interactable.disabled()) {
                         continue;
                     }
-                    IBoundingBox bb = interactable.getBoundingBox(stock).grow(new Vec3d(padding, padding, padding));
-                    for (double i = 0.125; i < 3; i += 0.05 * stock.gauge.scale()) {
-                        Vec3d cast = start.add(look.scale(i));
-                        if (bb.contains(cast)) {
-                            interactable.lookedAt = MinecraftClient.getPlayer().getWorld().getTicks();
-                            // This is a weird check, but it seems to work
-                            double dist = i * interactable.center(stock).distanceTo(cast);
-                            if (min == null || min > dist) {
-                                min = dist;
-                                targetStock = stock;
-                                targetInteractable = interactable;
-                            }
+                    IBoundingBox bb = interactable.getBoundingBox(stock).grow(bound);
+
+                    Optional<Vec3d> hit = bb.intersectsSegment(start, ray);
+                    if (hit.isPresent()) {
+                        double distance = start.distanceToSquared(hit.get());
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            targetStock = stock;
+                            targetInteractable = interactable;
                         }
                     }
                 }
+            }
+            //Update after fully queried
+            if (targetInteractable != null) {
+                targetInteractable.lookedAt = world.getTicks();
             }
         }
     }

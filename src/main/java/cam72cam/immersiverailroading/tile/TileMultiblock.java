@@ -17,6 +17,7 @@ import cam72cam.mod.item.ItemStackHandler;
 import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.util.Facing;
 import cam72cam.mod.serialization.TagCompound;
@@ -227,17 +228,17 @@ public class TileMultiblock extends BlockEntityTickable {
 			}
 
 			@Override
-			public ItemStack insert(int slot, ItemStack stack, boolean simulate) {
+			public ItemStack insert(int slot, ItemStack stack, TransferContext context) {
 				if (getMultiblock().canInsertItem(offset, slot, stack)) {
-					return container.insert(slot, stack, simulate);
+					return container.insert(slot, stack, context);
 				}
 				return stack;
 			}
 
 			@Override
-			public ItemStack extract(int slot, int amount, boolean simulate) {
+			public ItemStack extract(int slot, int amount, TransferContext context) {
 				if (getMultiblock().isOutputSlot(offset, slot)) {
-					return container.extract(slot, amount, simulate);
+					return container.extract(slot, amount, context);
 				}
 				return ItemStack.EMPTY;
 			}

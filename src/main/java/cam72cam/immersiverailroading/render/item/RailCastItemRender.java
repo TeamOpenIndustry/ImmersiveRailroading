@@ -1,8 +1,8 @@
 package cam72cam.immersiverailroading.render.item;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
-import cam72cam.mod.model.common.ModelLoader;
-import cam72cam.mod.model.common.mesh.Model;
+import cam72cam.mod.model.ModelLoader;
+import cam72cam.mod.model.mesh.Model;
 import cam72cam.mod.render.ItemRender;
 import cam72cam.mod.render.common.ModelRenderer;
 import cam72cam.mod.item.ItemStack;

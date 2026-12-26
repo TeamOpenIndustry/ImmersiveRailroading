@@ -7,9 +7,9 @@ import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
-import cam72cam.mod.model.common.mesh.Face;
-import cam72cam.mod.model.common.util.FaceAccessor;
-import cam72cam.mod.model.obj.Vec2f;
+import cam72cam.mod.model.mesh.Face;
+import cam72cam.mod.model.util.FaceAccessor;
+import cam72cam.mod.math.Vec2f;
 import cam72cam.mod.util.Axis;
 
 import java.util.*;

@@ -2,8 +2,8 @@ package cam72cam.immersiverailroading.util;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
+import java.util.Optional;
 
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.math.Vec3d;
@@ -259,8 +259,8 @@ public class RealBB implements IBoundingBox {
     }
 
     @Override
-    public boolean intersectsSegment(Vec3d start, Vec3d end) {
-        return false;
+    public Optional<Vec3d> intersectsSegment(Vec3d start, Vec3d end) {
+        return Optional.empty();
     }
 
     @Override
