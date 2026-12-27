@@ -21,6 +21,7 @@ item.immersiverailroading:item_radio_control_card.name=Train Radio-control Card
 item.immersiverailroading:item_switch_key.name=Switch Key
 item.immersiverailroading:item_track_exchanger.name=Track Exchanger
 item.immersiverailroading:item_wireless_remotecontrol.name=Wireless Remote Control
+item.immersiverailroading:item_typewriter.name=Typewriter
 
 tile.immersiverailroading:block_rail.name=Rail
 tile.immersiverailroading:block_rail_gag.name=Rail (Gag)
@@ -69,6 +70,7 @@ chat.immersiverailroading:wireless.remotecontrol.link=Wireless Remotecontrol lin
 chat.immersiverailroading:wireless.remotecontrol.relink=Wireless Remotecontrol relinked!
 chat.immersiverailroading:wireless.remotecontrol.unlink=Wireless Remotecontrol unlinked!
 chat.immersiverailroading:wireless.remotecontrol.cantlink=Locomotive does not have Wireless control equipment!
+chat.immersiverailroading:typewriter.no_textfields=This stock has no text fields
 
 gui.immersiverailroading:label.brake=Brake
 gui.immersiverailroading:label.throttle=Throttle
@@ -131,6 +133,14 @@ gui.immersiverailroading:selector.paintbrush_random=Apply random variant
 gui.immersiverailroading:selector.paintbrush_apply_to_stock=Apply to single stock
 gui.immersiverailroading:selector.paintbrush_apply_to_train=Apply to whole train
 gui.immersiverailroading:selector.track_pivot_type=Pivot Type: %s
+gui.immersiverailroading:selector.typewriter_text=Text:
+gui.immersiverailroading:selector.typewriter_font=Font:
+gui.immersiverailroading:selector.typewriter_color=Color:
+gui.immersiverailroading:selector.typewriter_align=Align:
+gui.immersiverailroading:selector.typewriter_vert_align=Vert Align:
+gui.immersiverailroading:selector.typewriter_spacing=Spacing:
+gui.immersiverailroading:selector.typewriter_offset=Offset:
+gui.immersiverailroading:selector.typewriter_scale=Scale:
 # Migrated from old detector translations which already contain "Detecting", don't need for this
 gui.immersiverailroading:selector.augment.detect=Current:
 gui.immersiverailroading:selector.augment.redstone=Redstone Mode:

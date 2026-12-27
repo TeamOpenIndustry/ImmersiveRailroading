@@ -11,7 +11,6 @@ import de.poizzy.luaj.lib.LuaClass;
 import static de.poizzy.luaj.LuaValue.*;
 
 public class VectorModule implements LuaClass {
-    private VarArgFunction newInstance;
     @LuaField
     public static final String TYPE = "vec";
     @LuaField
@@ -22,14 +21,15 @@ public class VectorModule implements LuaClass {
     public double z;
 
     @Override
-    public void constructor(VarArgFunction newInstance, Varargs args) {
-        if (args.narg() != 3) {
-            return;
-        }
-        this.x = args.arg1().todouble();
-        this.y = args.arg(2).todouble();
-        this.z = args.arg(3).todouble();
-        this.newInstance = newInstance;
+    public void constructor(LuaValue x, LuaValue y, LuaValue z) {
+        this.x = x.todouble();
+        this.y = y.todouble();
+        this.z = z.todouble();
+    }
+
+    @Override
+    public LuaClass createInstance() {
+        return new VectorModule();
     }
 
     @Override
@@ -42,7 +42,7 @@ public class VectorModule implements LuaClass {
         double otherX = other.get("x").todouble();
         double otherY = other.get("y").todouble();
         double otherZ = other.get("z").todouble();
-        return newInstance.call(valueOf(this.x + otherX), valueOf(this.y + otherY), valueOf(this.z + otherZ));
+        return newInstance(valueOf(this.x + otherX), valueOf(this.y + otherY), valueOf(this.z + otherZ));
     }
 
     @LuaFunction
@@ -50,7 +50,7 @@ public class VectorModule implements LuaClass {
         double otherX = other.get("x").todouble();
         double otherY = other.get("y").todouble();
         double otherZ = other.get("z").todouble();
-        return newInstance.call(valueOf(this.x - otherX), valueOf(this.y - otherY), valueOf(this.z - otherZ));
+        return newInstance(valueOf(this.x - otherX), valueOf(this.y - otherY), valueOf(this.z - otherZ));
     }
 
     @LuaFunction
@@ -72,7 +72,7 @@ public class VectorModule implements LuaClass {
     @LuaFunction
     public LuaValue scale(LuaValue scale) {
         double s = scale.checkdouble();
-        return newInstance.call(valueOf(this.x * s), valueOf(this.y * s), valueOf(this.z * s));
+        return newInstance(valueOf(this.x * s), valueOf(this.y * s), valueOf(this.z * s));
     }
 
     @LuaFunction
@@ -80,7 +80,7 @@ public class VectorModule implements LuaClass {
         double otherX = other.get("x").todouble();
         double otherY = other.get("y").todouble();
         double otherZ = other.get("z").todouble();
-        return newInstance.call(valueOf(Math.min(this.x, otherX)), valueOf(Math.min(this.y, otherY)), valueOf(Math.min(this.z, otherZ)));
+        return newInstance(valueOf(Math.min(this.x, otherX)), valueOf(Math.min(this.y, otherY)), valueOf(Math.min(this.z, otherZ)));
     }
 
     @LuaFunction
@@ -88,7 +88,7 @@ public class VectorModule implements LuaClass {
         double otherX = other.get("x").todouble();
         double otherY = other.get("y").todouble();
         double otherZ = other.get("z").todouble();
-        return newInstance.call(valueOf(Math.max(this.x, otherX)), valueOf(Math.max(this.y, otherY)), valueOf(Math.max(this.z, otherZ)));
+        return newInstance(valueOf(Math.max(this.x, otherX)), valueOf(Math.max(this.y, otherY)), valueOf(Math.max(this.z, otherZ)));
     }
 
     @LuaFunction
@@ -104,7 +104,7 @@ public class VectorModule implements LuaClass {
         double otherX = other.get("x").todouble();
         double otherY = other.get("y").todouble();
         double otherZ = other.get("z").todouble();
-        return newInstance.call(valueOf(this.y * otherZ - this.z * otherY), valueOf(this.z * otherX - this.x * otherZ), valueOf(this.x * otherY - this.y * otherX));
+        return newInstance(valueOf(this.y * otherZ - this.z * otherY), valueOf(this.z * otherX - this.x * otherZ), valueOf(this.x * otherY - this.y * otherX));
     }
 
     @LuaFunction
@@ -113,7 +113,7 @@ public class VectorModule implements LuaClass {
         double rad = Math.toRadians(degrees);
         double sin = Math.sin(rad);
         double cos = Math.cos(rad);
-        return newInstance.call(valueOf(cos * this.x + sin * this.z), valueOf(this.y), valueOf(sin * -this.x + cos * this.z));
+        return newInstance(valueOf(cos * this.x + sin * this.z), valueOf(this.y), valueOf(sin * -this.x + cos * this.z));
     }
 
     @LuaFunction
