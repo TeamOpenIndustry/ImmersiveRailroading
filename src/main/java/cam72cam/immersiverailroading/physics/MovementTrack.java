@@ -127,17 +127,33 @@ public class MovementTrack {
 			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 			return;
 		} else if (rail.info.settings.type.isTable()) {
-			Vec3d center = rail.info.getTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
-			Vec3d axis = VecUtil.fromYaw(1, rail.info.getTableYaw());
-			Vec3d relative = currentPosition.getUMCPos().add(delta).subtract(center);
-			// A transfer table moves sideways without changing the distance along its rails.
-			double along = relative.dotProduct(axis);
+			double tablePos = rail.getParentTile().info.tablePos;
+
+			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
+
+			Vec3d center, forward, backward;
+			float angle;
 			if (rail.info.settings.type == TrackItems.TURNTABLE) {
-				// Preserve the radius as the bridge rotates under a stationary bogey.
-				along = Math.copySign(Math.hypot(relative.x, relative.z), along);
+				angle = (float) tablePos - rail.info.placementInfo.yaw;
+				center = rail.info.getTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
+			} else {
+				float yaw = rail.info.placementInfo.yaw;
+				angle = -yaw;
+				center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(
+						new Vec3d(-tablePos, 1 + heightOffset, (rail.info.settings.length - 1) / 2d).rotateYaw(yaw));
 			}
-			currentPosition.advanceTo(center.add(axis.scale(along)), currentPosition.getRoll());
-			return;
+			double distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
+
+			forward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle));
+			backward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle + 180));
+
+			if (forward.distanceToSquared(currentPosition.getUMCPos()) < backward.distanceToSquared(currentPosition.getUMCPos())) {
+				currentPosition.advanceTo(forward, currentPosition.getRoll());
+				return;
+			} else {
+				currentPosition.advanceTo(backward, currentPosition.getRoll());
+				return;
+			}
 		} else if (rail.info.getBuilder(world) instanceof IIterableTrack) {
 			/*
 			 * Discovery: This is not accurate for distances less than 0.1m

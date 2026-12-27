@@ -119,24 +119,21 @@ public class BuilderTransferTable extends BuilderBase {
         return (int)Math.ceil(this.info.settings.length + 8*2/3 * Config.ConfigBalance.RailCostMultiplier);
     }
 
-    @Override
     public int costBed() {
-        long blocks = tracks.stream().filter(track -> !track.solidNotRequired).count();
-        return (int) Math.ceil(blocks * 0.1 * Config.ConfigBalance.BedCostMultiplier);
+        return (int)Math.ceil(this.tracks.size()/2.0 * 0.1 * Config.ConfigBalance.BedCostMultiplier);
     }
 
-    @Override
     public int costFill() {
-        if (info.settings.railBedFill.isEmpty()) {
-            return 0;
-        }
-        int count = 0;
+        int fillCount = 0;
         for (TrackBase track : tracks) {
-            if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
-                count++;
+            if (track.solidNotRequired) {
+                continue;
+            }
+            if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+                fillCount += 1;
             }
         }
-        return count;
+        return (int)Math.ceil(!this.info.settings.railBedFill.isEmpty() ? fillCount : 0);
     }
 
     public static int maxLength(Gauge gauge){

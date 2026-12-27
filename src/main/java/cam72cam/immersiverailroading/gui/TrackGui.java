@@ -702,7 +702,7 @@ public class TrackGui implements IScreen {
 		// This could be more efficient...
 		double tablePos = settings.type == TrackItems.TURNTABLE
 						  ? (frame / 2.0) % 360
-						  : settings.type == TrackItems.TRANSFERTABLE && settings.transfertableEntryCount > 1
+						  : settings.type == TrackItems.TRANSFERTABLE
 							? (frame / 50.0) % (settings.transfertableEntrySpacing * (settings.transfertableEntryCount - 1))
 							: 0;
 		RailInfo info = new RailInfo(
