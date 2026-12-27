@@ -34,6 +34,7 @@ public class DieselLocomotiveModel extends LocomotiveModel<LocomotiveDiesel, Loc
     protected void parseControllable(ComponentProvider provider, LocomotiveDieselDefinition def) {
         super.parseControllable(provider, def);
         addGauge(provider, ModelComponentType.GAUGE_TEMPERATURE_X, Readouts.TEMPERATURE);
+        addGauge(provider, ModelComponentType.GAUGE_ENGINE_RPM_X, Readouts.ENGINE_RPM);
         addControl(provider, ModelComponentType.ENGINE_START_X);
         addControl(provider, ModelComponentType.HORN_CONTROL_X);
         
