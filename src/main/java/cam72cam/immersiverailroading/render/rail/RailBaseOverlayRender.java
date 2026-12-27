@@ -13,9 +13,8 @@ import java.util.List;
 public class RailBaseOverlayRender {
 	private static final ExpireableMap<String, DirectDraw> cache = new ExpireableMap<>(1, false);
 
-	private static DirectDraw doDraw(RailInfo info, List<TrackBase> tracks, Vec3i pos) {
+	private static DirectDraw doDraw(List<TrackBase> tracks, Vec3i placePos) {
 		DirectDraw draw = new DirectDraw();
-		Vec3i placePos = new Vec3i(info.placementInfo.placementPosition).add(pos);
 
 		for (TrackBase base : tracks) {
 			//Base's origin is always zero...
@@ -67,10 +66,12 @@ public class RailBaseOverlayRender {
 	}
 
 	public static void draw(RailInfo info, List<TrackBase> tracks, Vec3i pos, RenderState state) {
-		String key = info.uniqueID + pos.add(new Vec3i(info.placementInfo.placementPosition));
+		// Table block positions already include the placement offset.
+		Vec3i placePos = info.settings.type.isTable() ? pos : pos.add(new Vec3i(info.placementInfo.placementPosition));
+		String key = info.uniqueID + placePos;
 		DirectDraw draw = cache.get(key);
 		if (draw == null) {
-			draw = doDraw(info, tracks, pos);
+			draw = doDraw(tracks, placePos);
 			cache.put(key, draw);
 		}
 		state.texture(Texture.NO_TEXTURE);

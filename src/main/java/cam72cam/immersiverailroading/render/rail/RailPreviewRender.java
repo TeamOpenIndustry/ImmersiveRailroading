@@ -21,7 +21,9 @@ public class RailPreviewRender {
         model.addCustom((state, pt) -> {
             MinecraftClient.startProfiler("tile_rail_preview");
             state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
-            if (te.isAboveRails()) {
+            // Table builders already include the full offset from the preview block.
+            boolean lowerOrigin = te.isAboveRails() && !info.settings.type.isTable();
+            if (lowerOrigin) {
                 state.translate(0, -1, 0);
             }
             // Move to specified position
@@ -29,7 +31,8 @@ public class RailPreviewRender {
 
             state.translate(placementPosition.x, placementPosition.y, placementPosition.z);
             if (!te.isMulti()) {
-                RailRender.render(info, te.getOriginPlacementInfoPos(), te.getWorld(), te.isAboveRails() ? te.getPos().down() : te.getPos(), true, state);
+                RailRender.render(info, info.settings.type.isTable() ? null : te.getOriginPlacementInfoPos(),
+                        te.getWorld(), lowerOrigin ? te.getPos().down() : te.getPos(), true, state);
             }
             MinecraftClient.endProfiler();
 		});
