@@ -2,7 +2,6 @@ package cam72cam.immersiverailroading.items;
 
 import cam72cam.immersiverailroading.IRBlocks;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.GuiTypes;
 import cam72cam.immersiverailroading.tile.TileRailPreview;
 import cam72cam.immersiverailroading.util.PlacementInfo;
@@ -57,12 +56,9 @@ public class ItemGoldenSpike extends CustomItem {
 				if (tr != null) {
 					ItemStack stack = tr.getItem();
 					TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, stack, false, false);
-					pos = result.pos();
-					hit = result.hit();
-					float yaw = result.yaw();
-					boolean snapped = result.succeeded();
-
-					tr.setCustomInfo(new PlacementInfo(stack, yaw, new Vec3d(hit.x, Math.floor(hit.y), hit.z).add(pos).subtract(tepos), false, snapped));
+					// Apply grid alignment at the hit block before moving into preview-local coordinates.
+					tr.setCustomInfo(new PlacementInfo(stack, result.yaw(), result.hit(), false, result.succeeded())
+							.offset(result.pos().subtract(tepos)));
 				}
 			}
 		}

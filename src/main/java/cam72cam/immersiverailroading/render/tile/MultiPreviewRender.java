@@ -26,21 +26,17 @@ public class MultiPreviewRender {
     private static void render(RenderState state, float partialTicks) {
         state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
         for (TileRailPreview preview : previews.values()) {
-            List<BuilderBase> subBuilders = ((IIterableTrack) preview.getRailRenderInfo()
-                                                                     .getBuilder(preview.getWorld(), preview.isAboveRails()
-                                                                                                     ? preview.getPos().down()
-                                                                                                     : preview.getPos()))
-                                                                     .getSubBuilders();
+            RailInfo root = preview.getRailRenderInfo();
+            if (root == null || !(root.getBuilder(preview.getWorld(), preview.getPos()) instanceof IIterableTrack track)) continue;
+            List<BuilderBase> subBuilders = track.getSubBuilders();
+            if (subBuilders == null) continue;
             for (BuilderBase builder : subBuilders) {
                 RailInfo info = builder.info;
                 Vec3d placementPosition = info.placementInfo.placementPosition.add(builder.pos);
 
                 if (GlobalRender.getCameraPos(partialTicks).distanceTo(placementPosition) < GlobalRender.getRenderDistance() + 50) {
-                    RenderState placementState = state.clone().translate(placementPosition);
-
-                    placementState.translate(0, -preview.getOriginPlacementInfoPos().y, 0);// TODO: is this enough?
-
-                    RailRender.render(info, null, preview.getWorld(), builder.pos, true, placementState);
+                    RenderState placementState = state.clone().translate(new Vec3d(builder.pos));
+                    RailRender.renderPreview(info, preview.getWorld(), builder.pos, placementState);
                 }
             }
         }

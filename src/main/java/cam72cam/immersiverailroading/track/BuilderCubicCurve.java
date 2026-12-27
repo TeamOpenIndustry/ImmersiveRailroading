@@ -45,13 +45,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 
             for (int i = 0; i < subCurves.size(); i++) {
 				CubicCurve subCurve = subCurves.get(i);
-				// main pos -> subCurve's start pos
+				// Keep each segment relative to the block containing its start point.
 				Vec3d relOff = info.placementInfo.placementPosition.add(subCurve.p1);
 				Vec3i relPos = new Vec3i(relOff);
 				Vec3i sPos = pos.add(relPos);
-				// The block remainder of curve position, with the subCurve move to origin block included
-				Vec3d delta = relOff.subtract(relPos).subtract(subCurve.p1);
-				//delta = delta.subtract(new Vec3i(delta)); // Relative position within the block
+				Vec3d delta = info.placementInfo.placementPosition.subtract(relPos);
 				PlacementInfo startPos = new PlacementInfo(subCurve.p1.add(delta), info.placementInfo.direction, subCurve.angleStart(), subCurve.ctrl1.add(delta));
 				PlacementInfo endPos   = new PlacementInfo(subCurve.p2.add(delta), info.placementInfo.direction, subCurve.angleStop(), subCurve.ctrl2.add(delta));
 
@@ -72,6 +70,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 					}
 				} else {
 					tracks = subBuilder.tracks;
+					setParentPos(subBuilder.getParentPos().subtract(pos));
 				}
 				subBuilders.add(subBuilder);
 			}
@@ -406,8 +405,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 		} else {
 			List<VecYPR> data = new ArrayList<>();
 			for (BuilderBase curve : subBuilders.subList(0, Math.min(subBuilders.size(), 3))) {
-				Vec3d offset = new Vec3d(curve.pos.subtract(pos));
-				curve.getRenderData().stream().map(rd -> rd.add(offset)).forEach(data::add);
+				Vec3d offset = curve.info.placementInfo.placementPosition.add(curve.pos.subtract(pos))
+						.subtract(info.placementInfo.placementPosition);
+				for (VecYPR piece : curve.getRenderData()) {
+					data.add(piece.translateWithChildren(offset));
+				}
 			}
 			return data;
 		}

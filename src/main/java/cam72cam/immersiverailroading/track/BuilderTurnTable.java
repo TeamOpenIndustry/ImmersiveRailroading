@@ -26,6 +26,8 @@ public class BuilderTurnTable extends BuilderBase {
 		
 		offset = new Vec3i(0, 1, info.settings.length);
 		offset = offset.rotate(Rotation.from(info.placementInfo.facing()));
+		// Block positions include the placement height; the renderer applies it separately to the model.
+		offset = offset.add(0, (int) Math.floor(info.placementInfo.placementPosition.y), 0);
 		
 		double radius = info.settings.length;
 		
@@ -82,12 +84,12 @@ public class BuilderTurnTable extends BuilderBase {
 		if (info.itemHeld) {
 			for (float angle = 0; angle < 360; angle += (90f / PlacementInfo.segmentation())) {
 				Vec3d gagPos = VecUtil.rotateWrongYaw(new Vec3d(0, 0, info.settings.length), angle - 90);
-				data.add(new VecYPR(gagPos.x + offset.x, gagPos.y + offset.y, gagPos.z + offset.z, -angle));
+				data.add(new VecYPR(gagPos.x + offset.x, gagPos.y + 1, gagPos.z + offset.z, -angle));
 			}
 		}
 
 		float angle = (float)info.tablePos - info.placementInfo.facing().getAngle();
-		data.add(new VecYPR(offset.x, offset.y, offset.z, -angle, 0, 0, info.settings.length * 2,
+		data.add(new VecYPR(offset.x, 1, offset.z, -angle, 0, 0, info.settings.length * 2,
 							TrackModelPart.RAIL_LEFT, TrackModelPart.RAIL_RIGHT, TrackModelPart.TABLE));
 
 		return data;
@@ -109,7 +111,7 @@ public class BuilderTurnTable extends BuilderBase {
 	public int costFill() {
 		int fillCount = 0;
 		for (TrackBase track : tracks) {
-			if (track.rel.y == 1) {
+			if (track.solidNotRequired) {
 				continue;
 			}
 			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {

@@ -74,7 +74,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 		RailRender.get(info).renderRailBase(state);
 	}
 
-	private static ExpireableMap<String, RailInfo> infoCache = new ExpireableMap<>();
+	private static final ExpireableMap<RailRender.PlacementKey, RailInfo> infoCache = new ExpireableMap<>();
 	public static void renderMouseover(Player player, ItemStack stack, Vec3i pos, Vec3d vec, RenderState state, float partialTicks) {
 		Vec3d hit = vec.subtract(pos);
 		World world = player.getWorld();
@@ -86,11 +86,11 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 		float yaw = result.yaw();
 		boolean snapped = result.succeeded();
 
-		PlacementInfo placementInfo = new PlacementInfo(snappedStack, yaw, new Vec3d(hit.x, Math.floor(hit.y), hit.z), true, snapped);
+		PlacementInfo placementInfo = new PlacementInfo(snappedStack, yaw, hit, true, snapped);
 		placementInfo = placementInfo.offset(RailSettings.from(snappedStack).nearPointData.offset());
 		RailInfo info = new RailInfo(snappedStack, placementInfo, null);
 
-		String key = info.uniqueID + info.placementInfo.placementPosition;
+		RailRender.PlacementKey key = new RailRender.PlacementKey(info);
 		RailInfo cached = infoCache.get(key);
 		if (cached != null) {
 			info = cached;
@@ -99,12 +99,7 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 		}
 
 		state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.5f)).lightmap(1, 1);
-
-
-		Vec3d cameraPos = GlobalRender.getCameraPos(partialTicks);
-		Vec3d offPos = info.placementInfo.placementPosition.add(pos).subtract(cameraPos);
-		state.translate(offPos.x, offPos.y, offPos.z);
-
-		RailRender.render(info, null, world, pos, true, state);// TODO: for cases preview is above rails, bed will be 1b higher
+		state.translate(new Vec3d(pos).subtract(GlobalRender.getCameraPos(partialTicks)));
+		RailRender.renderPreview(info, world, pos, state);
 	}
 }

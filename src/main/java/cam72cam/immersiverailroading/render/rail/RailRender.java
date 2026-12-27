@@ -15,7 +15,14 @@ import java.util.List;
 import java.util.concurrent.*;
 
 public class RailRender {
-	private static final ExpireableMap<String, RailRender> cache = new ExpireableMap<>();
+	// The model ID describes the curve, not its position within the builder's block grid.
+	public record PlacementKey(String id, Vec3d near, boolean hasBedFill) {
+		public PlacementKey(RailInfo info) {
+			this(info.uniqueID, info.placementInfo.placementPosition, !info.settings.railBedFill.isEmpty());
+		}
+	}
+
+	private static final ExpireableMap<PlacementKey, RailRender> cache = new ExpireableMap<>();
 
 	private static final ExecutorService pool = new ThreadPoolExecutor(0, Runtime.getRuntime().availableProcessors(),
 			5L, TimeUnit.SECONDS,
@@ -29,7 +36,8 @@ public class RailRender {
 
 
 	private final RailInfo info;
-	private boolean isLoaded;
+	// Publish the model and placement data together to the render thread.
+	private volatile boolean isLoaded;
 	private boolean isLoading;
 	private List<VecYPR> renderData;
 	private List<TrackBase> tracks;
@@ -47,8 +55,6 @@ public class RailRender {
 	}
 
 	public void load() {
-		// This may have some thread safety problems client side...
-		// Might need to add synchronization inside the builders
 		BuilderBase builder = info.getBuilder(MinecraftClient.getPlayer().getWorld());
 		renderData = builder.getRenderData();
 		tracks = builder.getTracksForRender();
@@ -80,46 +86,36 @@ public class RailRender {
 		if (!isLoaded) {
 			startLoad();
 		} else {
-			RailBaseOverlayRender.draw(info, tracks, pos, state);
+			RailBaseOverlayRender.draw(info, tracks, world, pos, state);
 		}
 	}
 
 	public static RailRender get(RailInfo info) {
-		RailRender cached = cache.get(info.uniqueID);
+		PlacementKey key = new PlacementKey(info);
+		RailRender cached = cache.get(key);
 		if (cached == null) {
 			cached = new RailRender(info);
-			cache.put(info.uniqueID, cached);
+			cache.put(key, cached);
 		}
 		return cached;
 	}
 
-
-
-	public static void render(RailInfo info, Vec3d originPlacementPos, World world, Vec3i pos, boolean renderOverlay, RenderState state) {
+	// The caller supplies the builder's block origin. Only the rail model is relative
+	// to the precise start point; the bed and placement checks already use block offsets.
+	public static void renderPreview(RailInfo info, World world, Vec3i origin, RenderState state) {
 		state.lighting(false);
-
 		RailRender renderer = get(info);
 
-		RenderState railRenderState = state.clone();
-		Vec3d off = info.placementInfo.placementPosition;
-		if(originPlacementPos != null) {
-			railRenderState.translate(0, -originPlacementPos.y, 0);//TODO: is this enough? current rail is right but renderOverlay is not
-		}
-
 		MinecraftClient.startProfiler("rail");
-		renderer.renderRailModel(railRenderState);
+		renderer.renderRailModel(state.clone().translate(info.placementInfo.placementPosition));
 		MinecraftClient.endProfiler();
 
-		if (renderOverlay) {
-			state.translate(-off.x, -off.y, -off.z);
+		MinecraftClient.startProfiler("base");
+		renderer.renderRailBase(state.clone());
+		MinecraftClient.endProfiler();
 
-			MinecraftClient.startProfiler("base");
-			renderer.renderRailBase(state);
-			MinecraftClient.endProfiler();
-
-			MinecraftClient.startProfiler("overlay");
-			renderer.renderRailMissing(world, pos, state);
-			MinecraftClient.endProfiler();
-		}
+		MinecraftClient.startProfiler("overlay");
+		renderer.renderRailMissing(world, origin, state.clone());
+		MinecraftClient.endProfiler();
 	}
 }

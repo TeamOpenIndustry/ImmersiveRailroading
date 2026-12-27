@@ -74,20 +74,19 @@ public class ItemTrackBlueprint extends CustomItem {
 		float yaw = result.yaw();
 		boolean snapped = result.succeeded();
 
-		if (stackInfo.isPreview) { //TODO: TilePreview RailBase not get offset in so many cases
+		PlacementInfo placementInfo = new PlacementInfo(snappedStack, yaw, hit, true, snapped);
+		if (stackInfo.isPreview) {
 			if(!BlockUtil.canBeReplaced(world, pos, false)) return ClickResult.REJECTED;
 
 			world.setBlock(pos, IRBlocks.BLOCK_RAIL_PREVIEW);
 			TileRailPreview te = world.getBlockEntity(pos, TileRailPreview.class);
 			if (te != null) {
-				PlacementInfo placementInfo = new PlacementInfo(snappedStack, yaw, new Vec3d(hit.x, Math.floor(hit.y), hit.z), true, snapped);
-				// For TilePreview, to update offset properly we need to use Vec3i PlacementInfo, TilePreview will handle offset itself!
+				// The preview applies the current blueprint offset whenever its settings change.
 				te.setup(snappedStack, placementInfo);
 			}
 			return ClickResult.ACCEPTED;
 		}
 
-		PlacementInfo placementInfo = new PlacementInfo(snappedStack, yaw, new Vec3d(hit.x, Math.floor(hit.y), hit.z), true, snapped);
 		placementInfo = placementInfo.offset(RailSettings.from(snappedStack).nearPointData.offset());
 		RailInfo info = new RailInfo(snappedStack, placementInfo, null);
 		info.build(player, pos);

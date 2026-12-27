@@ -30,8 +30,6 @@ public class TileRailPreview extends BlockEntityTickable {
 	private PlacementInfo placementInfo;
 	@TagField
 	private PlacementInfo customInfo;
-	@TagField
-	private boolean isAboveRails = false;//TODO: use Vec3i to replace this
 
 	public ItemStack getItem() {
 		return this.item;
@@ -40,7 +38,6 @@ public class TileRailPreview extends BlockEntityTickable {
 	public void setup(ItemStack stack, PlacementInfo info) {
 		this.item = stack.copy();
 		this.placementInfo = info;
-		this.isAboveRails = placementInfo.placementPosition.y < 0;
 		this.markDirty();
 	}
 
@@ -52,14 +49,12 @@ public class TileRailPreview extends BlockEntityTickable {
 			this.placementInfo = this.placementInfo.withDirection(settings.direction);
 		}
 
-		if (!settings.isPreview) {
-			if (this.getRailRenderInfo() != null && this.getRailRenderInfo().build(player, isAboveRails() ? getPos().down() : getPos())) {
-				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				if (isAboveRails()) {
-					getWorld().breakBlock(this.getPos());
-				}
-				return;
+		info = null;
+		if (!settings.isPreview && buildTrack(player)) {
+			if (canRemoveAfterBuild()) {
+				getWorld().breakBlock(getPos());
 			}
+			return;
 		}
 		this.markDirty();
 	}
@@ -149,22 +144,18 @@ public class TileRailPreview extends BlockEntityTickable {
 		return IBoundingBox.INFINITE;// TODO: return real bounding of curve
 	}
 
-	public RailInfo getRailRenderInfo() {// Not only for render, but also for build!
+	public RailInfo getRailRenderInfo() {
 		if (getWorld() != null && item != null && (info == null || info.settings == null)) {
 			offsetPosition();
 		}
 		return info;
 	}
 
-	public Vec3d getOriginPlacementInfoPos() {
-		return placementInfo.placementPosition;
-	}
-
 	@Override
 	public void markDirty() {
 		super.markDirty();
 		offsetPosition();
-        if (isMulti() && getWorld().isServer) {
+		if (getWorld().isServer && isMulti()) {
 			new PreviewRenderPacket(this).sendToAll();
 		}
 	}
@@ -174,8 +165,8 @@ public class TileRailPreview extends BlockEntityTickable {
 		PlacementInfo placementInfoOffset = placementInfo.offset(settings.nearPointData.offset());
 		PlacementInfo customInfoOffset = customInfo == null ? null : customInfo.offset(settings.farPointData.offset());
 
-		// Found edge case: when placementInfo.placementPosition.y == -1, offset + bedThickness is 1, track is not flat,
-		// built tracks will be broken, so we change isAboveRails here. TODO: do we have a better way to avoid unexpected breaking?
+		// A sloping bed can meet the preview block exactly at its lower face.
+		// Keep the preview out of the normal break path in that case.
 		if (Math.abs(settings.nearPointData.offset().y + settings.trackFaceTransSetting.bedThickness() - 1) < 1e-4 &&
 				((customInfoOffset != null && customInfoOffset.placementPosition.y != placementInfoOffset.placementPosition.y) ||
 						(customInfoOffset == null && settings.type == TrackItems.SLOPE))) {
@@ -188,10 +179,8 @@ public class TileRailPreview extends BlockEntityTickable {
 	}
 
 	public boolean isMulti() {
-		if (getRailRenderInfo().getBuilder(getWorld()) instanceof IIterableTrack) {
-			return ((IIterableTrack) getRailRenderInfo().getBuilder(getWorld())).getSubBuilders() != null;
-		}
-		return false;
+		RailInfo rail = getRailRenderInfo();
+		return rail != null && rail.getBuilder(getWorld()) instanceof IIterableTrack track && track.getSubBuilders() != null;
 	}
 
 	@Override
@@ -214,17 +203,24 @@ public class TileRailPreview extends BlockEntityTickable {
 	@Override
 	public boolean tryBreak(Player entityPlayer) {
 		if (entityPlayer != null && entityPlayer.isCrouching()) {
-			if (this.getRailRenderInfo() != null && this.getRailRenderInfo().build(entityPlayer, getPos())) {
-				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				return isAboveRails() && shouldBreakDirect && Config.ConfigDebug.breakTilePreview;
-			}
-			return false;
+			return buildTrack(entityPlayer) && canRemoveAfterBuild();
 		}
 		new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
 		return true;
 	}
 
-	public boolean isAboveRails() {
-		return isAboveRails;
+	private boolean buildTrack(Player player) {
+		RailInfo railInfo = getRailRenderInfo();
+		if (railInfo == null || !railInfo.build(player, getPos())) {
+			return false;
+		}
+		new PreviewRenderPacket(getWorld(), getPos()).sendToAll();
+		return true;
+	}
+
+	private boolean canRemoveAfterBuild() {
+		// Building may already have replaced this preview with part of the track.
+		return placementInfo.placementPosition.y < 0 && shouldBreakDirect && Config.ConfigDebug.breakTilePreview
+				&& getWorld().getBlockEntity(getPos(), TileRailPreview.class) == this;
 	}
 }
