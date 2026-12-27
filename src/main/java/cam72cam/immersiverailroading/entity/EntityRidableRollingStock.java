@@ -12,6 +12,7 @@ import cam72cam.mod.entity.custom.IRidable;
 import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Matrix3;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
@@ -22,6 +23,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public abstract class EntityRidableRollingStock extends EntityBuildableRollingStock implements IRidable {
+	private static final double SITTING_OFFSET = 0.6;
+
 	public float getRidingSoundModifier() {
 		return getDefinition().dampeningAmount;
 	}
@@ -33,10 +36,13 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 	@TagSync
 	private Map<String, UUID> seatedPassengers = new HashMap<>();
 
-	// Hack to remount players if they were seated
+	// Remount seated players as standing passengers on the next tick.
 	private final Map<UUID, Vec3d> remount = new HashMap<>();
 
-
+	// Floor position in the unrotated passenger frame. UMC stores the rotated
+	// offset, so keeping this separate avoids feeding pitch/roll back into the
+	// next tick's floor query.
+	private final Map<UUID, Vec3d> standingFloorOffsets = new HashMap<>();
 
 	@Override
 	public ClickResult onClick(Player player, Player.Hand hand) {
@@ -57,14 +63,19 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 		}
 	}
 
-	private Vec3d getSeatPosition(UUID passenger) {
+	private Vec3d getSeatOffset(UUID passenger) {
 		String seat = seatedPassengers.entrySet().stream()
 				.filter(x -> x.getValue().equals(passenger))
 				.map(Map.Entry::getKey).findFirst().orElse(null);
-		return this.getDefinition().getModel().getSeats().stream()
-		           .filter(s -> s.part.key.equals(seat))
-		           .map(s -> new Vec3d(s.part.center.z, s.part.min.y, -s.part.center.x).scale(gauge.scale()).subtract(0, 0.6, 0))
-		           .findFirst().orElse(null);
+		if (seat == null) return null;
+		for (Seat<?> modelSeat : getDefinition().getModel().getSeats()) {
+			if (modelSeat.part.key.equals(seat)) {
+				Vec3d position = new Vec3d(modelSeat.part.center.z, modelSeat.part.min.y, -modelSeat.part.center.x);
+				// Riders stay upright, so apply the sitting offset along world Y after rotating the seat.
+				return getPassengerOrientation().apply(position.scale(gauge.scale())).subtract(0, SITTING_OFFSET, 0);
+			}
+		}
+		return null;
 	}
 
 	@Override
@@ -82,18 +93,23 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 			}
 		}
 
-		Vec3d seat = getSeatPosition(passenger.getUUID());
+		Vec3d seat = getSeatOffset(passenger.getUUID());
 		if (seat != null) {
+			standingFloorOffsets.remove(passenger.getUUID());
 			return seat;
 		}
 
+		// UMC removes yaw on mount. Undo pitch and roll before projecting onto the floor.
+		Matrix3 orientation = getPassengerOrientation();
+		off = orientation.copy().transpose().apply(off);
 		if (passenger.isVillager()) {
 			int wiggle = 10;
 			off = off.add((Math.random()-0.5) * wiggle, 0, (Math.random()-0.5) * wiggle);
 		}
 		off = this.getDefinition().correctPassengerBounds(gauge, off, shouldRiderSit(passenger), true);
+		standingFloorOffsets.put(passenger.getUUID(), off);
 
-		return off;
+		return orientation.apply(off);
 	}
 
 	@Override
@@ -112,21 +128,37 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 
 	@Override
 	public Vec3d onPassengerUpdate(Entity passenger, Vec3d offset) {
-		if (passenger.isPlayer()) {
-			offset = playerMovement(passenger.asPlayer(), offset);
-		}
-
-		Vec3d seat = getSeatPosition(passenger.getUUID());
+		Vec3d seat = getSeatOffset(passenger.getUUID());
 		if (seat != null) {
-			offset = seat;
-		} else {
-			offset = this.getDefinition().correctPassengerBounds(gauge, offset.subtract(0, Math.sin(Math.toRadians(this.getRotationPitch())) * offset.z, 0),
-																 shouldRiderSit(passenger), false);
+			standingFloorOffsets.remove(passenger.getUUID());
+			return seat;
 		}
-		//TODO roll
-		offset = offset.add(0, Math.sin(Math.toRadians(this.getRotationPitch())) * offset.z, 0);
 
-		return offset;
+		Matrix3 orientation = getPassengerOrientation();
+		UUID passengerId = passenger.getUUID();
+		Vec3d floorOffset = standingFloorOffsets.get(passengerId);
+		if (floorOffset == null) {
+			// After reload UMC has the transformed offset, but the local floor cache is empty.
+			floorOffset = orientation.copy().transpose().apply(offset);
+		}
+
+		if (passenger.isPlayer()) {
+			floorOffset = playerMovement(passenger.asPlayer(), floorOffset);
+			// Transferring between cars bypasses the normal dismount callback.
+			if (passenger.getRiding() != this) {
+				standingFloorOffsets.remove(passengerId);
+				return offset;
+			}
+		}
+
+		floorOffset = this.getDefinition().correctPassengerBounds(gauge, floorOffset, shouldRiderSit(passenger), false);
+		standingFloorOffsets.put(passengerId, floorOffset);
+		return orientation.apply(floorOffset);
+	}
+
+	private Matrix3 getPassengerOrientation() {
+		// UMC applies yaw separately. The model-to-passenger axis conversion reverses pitch and roll.
+		return Matrix3.fromEuler(0, -this.getRotationPitch(), -this.getRotationRoll());
 	}
 
 	private boolean isNearestConnectingDoorOpen(Player source) {
@@ -141,11 +173,6 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 
 	private Vec3d playerMovement(Player source, Vec3d offset) {
 		Vec3d movement = source.getMovementInput();
-        /*
-        if (sprinting) {
-            movement = movement.scale(3);
-        }
-        */
         if (movement.length() < 0.1) {
             return offset;
         }
@@ -226,8 +253,15 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 			}
 		}
 
-		//TODO calculate better dismount offset
-		offset = new Vec3d(Math.copySign(getDefinition().getWidth(gauge)/2 + 1, offset.x), 0, offset.z);
+		// Choose the exit side in car space, then transform the exit back to the rider frame.
+		Matrix3 orientation = getPassengerOrientation();
+		Vec3d floorOffset = standingFloorOffsets.remove(passenger.getUUID());
+		if (floorOffset == null) {
+			// A seat offset includes the upright rider's vertical adjustment.
+			if (!seats.isEmpty()) offset = offset.add(0, SITTING_OFFSET, 0);
+			floorOffset = orientation.copy().transpose().apply(offset);
+		}
+		offset = new Vec3d(Math.copySign(getDefinition().getWidth(gauge) / 2 + 1, floorOffset.x), 0, floorOffset.z);
 
 		if (getWorld().isServer && passenger.isVillager() && payingPassengerPositions.containsKey(passenger.getUUID())) {
 			double distanceMoved = passenger.getPosition().distanceTo(payingPassengerPositions.get(passenger.getUUID()));
@@ -245,7 +279,7 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 			payingPassengerPositions.remove(passenger.getUUID());
 		}
 
-		return offset;
+		return orientation.apply(offset);
 	}
 
 	public void onSeatClick(String seat, Player player) {
@@ -256,6 +290,7 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 			return;
 		}
 
+		standingFloorOffsets.remove(player.getUUID());
 		seatedPassengers.put(seat, player.getUUID());
 	}
 
