@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.Config.ConfigBalance;
 import cam72cam.immersiverailroading.inventory.SlotFilter;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.GuiTypes;
+import cam72cam.immersiverailroading.library.ItemComponentType;
 import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.Permissions;
 import cam72cam.immersiverailroading.library.unit.PressureDisplayType;
@@ -21,7 +22,6 @@ import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.fluid.Fluid;
 import cam72cam.mod.fluid.FluidStack;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
@@ -342,11 +342,15 @@ public class LocomotiveSteam extends Locomotive {
 			// Half max pressure and high boiler temperature
 			//EXPLODE
 
-			Vec3d pos = this.getPosition();
-			if (Config.ConfigDamage.explosionsEnabled) {
-				this.createExplosion(pos, boilerPressurePSI / 5, Config.ConfigDamage.explosionEnvDamageEnabled);
+			
+			if (Config.ConfigDamage.explosionsEnabled) { 
+				this.createExplosion(this.getPosition(), boilerPressurePSI / 5, Config.ConfigDamage.explosionEnvDamageEnabled);
 			}
-			getWorld().removeEntity(this);
+			if (Config.ConfigDamage.advancedStockDamage) {
+			    removeComponents(ItemComponentType.BOILER_SEGMENT, ItemComponentType.PIPING, ItemComponentType.STEAM_CHEST, ItemComponentType.STEAM_CHEST_POS, ItemComponentType.SMOKEBOX);
+			} else {
+			    getWorld().removeEntity(this);
+			}
 		}
 	}
 

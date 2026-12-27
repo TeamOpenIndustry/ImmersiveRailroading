@@ -2,6 +2,7 @@ package cam72cam.immersiverailroading.entity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -101,6 +102,36 @@ public class EntityBuildableRollingStock extends EntityRollingStock implements I
 			((EntityMoveableRollingStock)this).clearHeightMap();
 		}
 		new BuildableStockSyncPacket(this).sendToObserving(this);
+	}
+	
+	public void removeComponent(ItemComponentType item) {
+	    if (this.builtItems.remove(item)) {
+	        getMissingItemComponents().add(item);
+	        this.isBuilt = false;
+	        onDissassemble();
+	        if (this instanceof EntityMoveableRollingStock) {
+	            ((EntityMoveableRollingStock)this).clearHeightMap();
+	        }
+	        new BuildableStockSyncPacket(this).sendToObserving(this);
+	    }
+	}
+	
+	public void removeComponents(List<ItemComponentType> items) {
+	    HashSet<ItemComponentType> itemSet = new HashSet<>(items);
+	    if (this.builtItems.removeAll(itemSet)) {
+	        getMissingItemComponents().addAll(itemSet);
+	        this.isBuilt = false;
+	        onDissassemble();
+	        if (this instanceof EntityMoveableRollingStock) {
+	            ((EntityMoveableRollingStock)this).clearHeightMap();
+	        }
+	        new BuildableStockSyncPacket(this).sendToObserving(this);
+	    }
+	}
+	
+	public void removeComponents(ItemComponentType... items) {
+	    List<ItemComponentType> itemList = new ArrayList<>(List.of(items));
+	    removeComponents(itemList);
 	}
 	
 	public void addNextComponent(Player player) {

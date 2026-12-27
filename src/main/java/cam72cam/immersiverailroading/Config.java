@@ -84,6 +84,9 @@ public class Config {
 		
 		@Comment("Trains getContents destroyed by Mob explosions")
 		public static boolean trainMobExplosionDamage = true;
+		
+		@Comment("Advanced stock damage system, not just simple explode and remove stock")
+        public static boolean advancedStockDamage = false;
 	}
 
 	@Name("Immersion Level")
