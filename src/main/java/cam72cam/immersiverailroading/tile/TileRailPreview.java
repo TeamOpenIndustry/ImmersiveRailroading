@@ -151,11 +151,15 @@ public class TileRailPreview extends BlockEntityTickable {
 		return info;
 	}
 
+	public Vec3d getOriginPlacementInfoPos() {
+		return placementInfo.placementPosition;
+	}
+
 	@Override
 	public void markDirty() {
 		super.markDirty();
 		offsetPosition();
-		if (getWorld().isServer && isMulti()) {
+        if (isMulti() && getWorld().isServer) {
 			new PreviewRenderPacket(this).sendToAll();
 		}
 	}
@@ -179,8 +183,10 @@ public class TileRailPreview extends BlockEntityTickable {
 	}
 
 	public boolean isMulti() {
-		RailInfo rail = getRailRenderInfo();
-		return rail != null && rail.getBuilder(getWorld()) instanceof IIterableTrack track && track.getSubBuilders() != null;
+		if (getRailRenderInfo().getBuilder(getWorld()) instanceof IIterableTrack) {
+			return ((IIterableTrack) getRailRenderInfo().getBuilder(getWorld())).getSubBuilders() != null;
+		}
+		return false;
 	}
 
 	@Override

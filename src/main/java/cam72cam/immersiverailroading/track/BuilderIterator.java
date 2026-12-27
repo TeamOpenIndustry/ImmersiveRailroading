@@ -61,7 +61,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		VecYPR end = path.getLast();
 
 		int mainSample = path.size() / 2;
-		Vec3i mainPos = null;
+		Vec3i mainPos = new Vec3i(path.get(mainSample));
 		int flexDist = (int) Math.max(1, 3 * (0.5 + info.settings.gauge.scale() / 2));
 
 		boolean rollEffectTile = info.settings.rollAndOffsetInfo != null && info.settings.rollAndOffsetInfo.rollEffectTile();
@@ -115,8 +115,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 					flexPositions.add(gag);
 				}
 			}
-			// Switch legs prefer the last non-flexible sample. Short legs may be entirely flexible.
-			if ((endOfTrack && !isFlex) || (mainPos == null && i == mainSample)) {
+			if (endOfTrack ? !isFlex : i == mainSample) {
 				mainPos = new Vec3i((int) Math.floor(facePivot.x), centerY, (int) Math.floor(facePivot.z));
 			}
 		}

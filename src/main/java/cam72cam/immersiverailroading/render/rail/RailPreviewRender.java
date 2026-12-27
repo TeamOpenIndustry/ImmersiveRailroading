@@ -21,7 +21,7 @@ public class RailPreviewRender {
             MinecraftClient.startProfiler("tile_rail_preview");
             state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
             if (!te.isMulti()) {
-                RailRender.renderPreview(info, te.getWorld(), te.getPos(), state);
+                RailRender.renderPreview(info, te.getWorld(), te.getPos(), state, te.getOriginPlacementInfoPos().y);
             }
             MinecraftClient.endProfiler();
 		});

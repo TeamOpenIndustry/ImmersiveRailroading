@@ -11,21 +11,23 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
 public class BuilderCrossing extends BuilderBase {
+	/*
+	 * This is terrible
+	 */
 
 	public BuilderCrossing(RailInfo info, World world, Vec3i pos) {
 		super(info.withSettings(b -> b.length = 3), world, pos);
 
-		Vec3i center = new Vec3i(0, (int) Math.floor(info.placementInfo.placementPosition.y), 0);
-		this.setParentPos(center);
+		this.setParentPos(Vec3i.ZERO);
 		
-		tracks.add(new TrackRail(this, center));
+		tracks.add(new TrackRail(this, Vec3i.ZERO));
 		int blocks = 1;
 		for (int i = -blocks; i <=blocks; i ++) {
 			for (int j = -blocks; j <=blocks; j ++) {
 				if (i == 0 && j == 0) {
 					continue;
 				}
-				tracks.add(new TrackGag(this, center.add(i, 0, j)));
+				tracks.add(new TrackGag(this, new Vec3i(i, 0, j)));
 			}
 		}
 	}

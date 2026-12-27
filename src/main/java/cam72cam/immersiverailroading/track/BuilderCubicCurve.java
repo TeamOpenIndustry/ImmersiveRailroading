@@ -49,7 +49,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 				Vec3d relOff = info.placementInfo.placementPosition.add(subCurve.p1);
 				Vec3i relPos = new Vec3i(relOff);
 				Vec3i sPos = pos.add(relPos);
-				Vec3d delta = info.placementInfo.placementPosition.subtract(relPos);
+				Vec3d delta = relOff.subtract(relPos).subtract(subCurve.p1);
 				PlacementInfo startPos = new PlacementInfo(subCurve.p1.add(delta), info.placementInfo.direction, subCurve.angleStart(), subCurve.ctrl1.add(delta));
 				PlacementInfo endPos   = new PlacementInfo(subCurve.p2.add(delta), info.placementInfo.direction, subCurve.angleStop(), subCurve.ctrl2.add(delta));
 

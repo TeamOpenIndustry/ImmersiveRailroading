@@ -1,5 +1,6 @@
 package cam72cam.immersiverailroading.render.rail;
 
+import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.mod.util.collection.ExpireableMap;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.immersiverailroading.track.BuilderBase;
@@ -102,7 +103,7 @@ public class RailRender {
 
 	// The caller supplies the builder's block origin. Only the rail model is relative
 	// to the precise start point; the bed and placement checks already use block offsets.
-	public static void renderPreview(RailInfo info, World world, Vec3i origin, RenderState state) {
+	public static void renderPreview(RailInfo info, World world, Vec3i origin, RenderState state, Double previewHitY) {
 		state.lighting(false);
 		RailRender renderer = get(info);
 
@@ -110,8 +111,20 @@ public class RailRender {
 		renderer.renderRailModel(state.clone().translate(info.placementInfo.placementPosition));
 		MinecraftClient.endProfiler();
 
+		RenderState bedState = state.clone();
+		// Preserve the legacy preview block offsets for crossings.
+		if (previewHitY != null && info.settings.type == TrackItems.CROSSING) {
+			double bedY = previewHitY == 0 ? -1 : previewHitY;
+			Vec3d near = info.placementInfo.placementPosition;
+			Vec3d far = info.customInfo.placementPosition;
+			if (near.x != far.x || near.z != far.z) {
+				bedY++;
+			}
+			bedState.translate(0, bedY, 0);
+		}
+
 		MinecraftClient.startProfiler("base");
-		renderer.renderRailBase(state.clone());
+		renderer.renderRailBase(bedState);
 		MinecraftClient.endProfiler();
 
 		MinecraftClient.startProfiler("overlay");

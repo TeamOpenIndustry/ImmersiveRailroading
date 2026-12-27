@@ -100,6 +100,6 @@ public class TrackBlueprintItemModel implements ItemRender.IItemModel {
 
 		state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.5f)).lightmap(1, 1);
 		state.translate(new Vec3d(pos).subtract(GlobalRender.getCameraPos(partialTicks)));
-		RailRender.renderPreview(info, world, pos, state);
+		RailRender.renderPreview(info, world, pos, state, null);
 	}
 }
