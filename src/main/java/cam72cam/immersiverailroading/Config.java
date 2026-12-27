@@ -271,6 +271,9 @@ public class Config {
         @Comment("Curve resistance multiplier. Default: 1.0")
         @Range(min = 0, max = 10)
         public static float curveResistanceMultiplier = 1.0f;
+        
+        @Comment("Enable or disable weather effects on driving physics.")
+        public static boolean weatherEffect = true;
 	}
 
 	@Name("performance")
