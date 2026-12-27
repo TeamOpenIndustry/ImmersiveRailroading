@@ -7,6 +7,7 @@ import java.util.List;
 import cam72cam.immersiverailroading.Config.ConfigBalance;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.TrackModelPart;
+import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.VecUtil;
@@ -15,7 +16,7 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 import org.apache.commons.lang3.tuple.Pair;
 
-public class BuilderTurnTable extends BuilderTable {
+public class BuilderTurnTable extends BuilderBase {
 	protected HashSet<Pair<Integer, Integer>> positions;
 
 	public BuilderTurnTable(RailInfo infoIn, World world, Vec3i pos) {
@@ -56,7 +57,16 @@ public class BuilderTurnTable extends BuilderTable {
 				}
 				tracks.add(bed);
 			}
-			addLegacyDeckBlock(block, rim, toCenter > radius - 1.5);
+
+			// TODO: Remove this upper TrackGag layer once MovementTrack.findTrack and wrench hits
+			// can resolve the table from the bed without a rail block at wheel height.
+			TrackGag deck = new TrackGag(this, block.up());
+			deck.solidNotRequired = true;
+			deck.setHeight(rim ? 0 : 0.000001f);
+			if (toCenter > radius - 1.5) {
+				deck.setFlexible();
+			}
+			tracks.add(deck);
 		}
 	}
 
@@ -88,6 +98,26 @@ public class BuilderTurnTable extends BuilderTable {
 		return (int)Math.ceil((this.info.settings.length + 8)*2/3 * ConfigBalance.RailCostMultiplier);
 	}
 	
+	@Override
+	public int costBed() {
+		long blocks = tracks.stream().filter(track -> !track.solidNotRequired).count();
+		return (int) Math.ceil(blocks * 0.1 * ConfigBalance.BedCostMultiplier);
+	}
+
+	@Override
+	public int costFill() {
+		if (info.settings.railBedFill.isEmpty()) {
+			return 0;
+		}
+		int count = 0;
+		for (TrackBase track : tracks) {
+			if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+				count++;
+			}
+		}
+		return count;
+	}
+
 	public static int maxLength(Gauge gauge) {
 		return (int)(30 * gauge.scale());
 	}

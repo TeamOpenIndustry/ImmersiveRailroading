@@ -3,6 +3,7 @@ package cam72cam.immersiverailroading.track;
 import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.TrackModelPart;
+import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.math.Vec3d;
@@ -14,7 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class BuilderTransferTable extends BuilderTable {
+public class BuilderTransferTable extends BuilderBase {
     public BuilderTransferTable(RailInfo infoIn, World world, Vec3i pos) {
         super(infoIn.withSettings(b -> b.length = Math.min(b.length, maxLength(b.gauge))), world, pos);
 
@@ -42,7 +43,15 @@ public class BuilderTransferTable extends BuilderTable {
                 tracks.add(bed);
             }
 
-            addLegacyDeckBlock(block, rim, rim);
+            // TODO: Remove this upper TrackGag layer once MovementTrack.findTrack and wrench hits
+            // can resolve the table from the bed without a rail block at wheel height.
+            TrackGag deck = new TrackGag(this, block.up());
+            deck.solidNotRequired = true;
+            deck.setHeight(rim ? 0 : 0.000001f);
+            if (rim) {
+                deck.setFlexible();
+            }
+            tracks.add(deck);
         }
     }
 
@@ -108,6 +117,26 @@ public class BuilderTransferTable extends BuilderTable {
 
     public int costRails() {
         return (int)Math.ceil(this.info.settings.length + 8*2/3 * Config.ConfigBalance.RailCostMultiplier);
+    }
+
+    @Override
+    public int costBed() {
+        long blocks = tracks.stream().filter(track -> !track.solidNotRequired).count();
+        return (int) Math.ceil(blocks * 0.1 * Config.ConfigBalance.BedCostMultiplier);
+    }
+
+    @Override
+    public int costFill() {
+        if (info.settings.railBedFill.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (TrackBase track : tracks) {
+            if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static int maxLength(Gauge gauge){
