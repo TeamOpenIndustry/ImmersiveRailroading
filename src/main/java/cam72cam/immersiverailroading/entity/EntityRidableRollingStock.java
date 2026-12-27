@@ -65,7 +65,7 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 		}
 	}
 
-	private Vec3d getSeatOffset(UUID passenger) {
+	private Vec3d getSeatPosition(UUID passenger) {
 		String seat = seatedPassengers.entrySet().stream()
 				.filter(x -> x.getValue().equals(passenger))
 				.map(Map.Entry::getKey).findFirst().orElse(null);
@@ -95,7 +95,7 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 			}
 		}
 
-		Vec3d seat = getSeatOffset(passenger.getUUID());
+		Vec3d seat = getSeatPosition(passenger.getUUID());
 		if (seat != null) {
 			standingFloorOffsets.remove(passenger.getUUID());
 			return seat;
@@ -129,7 +129,7 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 
 	@Override
 	public Vec3d onPassengerUpdate(Entity passenger, Vec3d offset) {
-		Vec3d seat = getSeatOffset(passenger.getUUID());
+		Vec3d seat = getSeatPosition(passenger.getUUID());
 		if (seat != null) {
 			standingFloorOffsets.remove(passenger.getUUID());
 			return seat;
