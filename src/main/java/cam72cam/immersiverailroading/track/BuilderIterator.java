@@ -27,10 +27,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		this(info, world, pos, false);
 	}
 
-	//Not sensitive to dynamic stepSize, like physics system
+	// Physics samples at a fixed distance.
 	public abstract List<VecYPR> getPath(double stepSize);
 
-	//Sensitive to dynamic stepSize, return the changed stepSize as well
+	// Rendering also needs the actual spacing used to fit the model pieces.
 	public abstract Pair<Double, List<VecYPR>> getPathForRender(double targetStepSize);
 
 	public BuilderIterator(RailInfo info, World world, Vec3i pos, boolean endOfTrack) {
@@ -38,18 +38,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 		positions = new HashSet<>();
 
-		HashMap<Vec3i, Float> railHeights = new HashMap<>();// legacy
-
-		// Pre-calculated rail bed top face normal dir for further use
-		HashMap<Vec3i, Plane> planes = new HashMap<>();
-		HashMap<Vec3i, Float> bedHeights = new HashMap<>();
-
-		// AVG required
-		HashMap<Vec3i, List<Vec3d>> allTopNormals = new HashMap<>();
-		HashMap<Vec3i, List<Vec3d>> allTopPositions = new HashMap<>();
-		HashMap<Vec3i, List<Float>> allBedHeights = new HashMap<>();
-
-		List<Vec3i> trackBlockPositions = new ArrayList<>();
+		Map<Vec3i, Float> railHeights = new HashMap<>();
+		Map<Vec3i, Float> bedHeights = new HashMap<>();
+		Map<Vec3i, Plane> planes = new HashMap<>();
+		Map<Vec3i, BedSamples> samples = new HashMap<>();
 		HashSet<Vec3i> flexPositions = new HashSet<>();
 
 		double horiz = info.settings.gauge.scale() * 1.1;
@@ -63,30 +55,29 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 		List<VecYPR> path = new ArrayList<>(getPath(0.25));
 		Vec3d placementOffset = info.placementInfo.placementPosition;
-        path.replaceAll(vecYPR -> vecYPR.add(placementOffset));
+		path.replaceAll(point -> point.add(placementOffset));
 
 		VecYPR start = path.getFirst();
 		VecYPR end = path.getLast();
 
-		Vec3i mainPos = new Vec3i(
-				(int) Math.floor(path.get(path.size() / 2).x),
-				(int) Math.floor(path.get(path.size() / 2).y),
-				(int) Math.floor(path.get(path.size() / 2).z)
-		);
+		int mainSample = path.size() / 2;
+		Vec3i mainPos = null;
 		int flexDist = (int) Math.max(1, 3 * (0.5 + info.settings.gauge.scale() / 2));
 
 		boolean rollEffectTile = info.settings.rollAndOffsetInfo != null && info.settings.rollAndOffsetInfo.rollEffectTile();
-		boolean tileTilt = info.settings.rollAndOffsetInfo != null && info.settings.rollAndOffsetInfo.railBlockNormal();
-		if(!rollEffectTile) tileTilt = false;
+		boolean tileTilt = rollEffectTile && info.settings.rollAndOffsetInfo.railBlockNormal();
 
 		Vec3d bedFacePivotOffset = info.settings.trackFaceTransSetting.getFacePivotOffset(info.getTrackHeight());
-		float bedThickness = (float) (info.settings.trackFaceTransSetting.bedThickness() * info.settings.gauge.scale());
+		double bedThickness = info.settings.trackFaceTransSetting.bedThickness() * info.settings.gauge.scale();
 
 		for (int i = 0; i < path.size(); i++) {
 
 			VecYPR cur = path.get(i);
 			Vec3d curNormal = cur.toMatrix3().up();
 			Vec3d facePivot = cur.add(applyNormalRotation(bedFacePivotOffset.scale(-1), curNormal)).add(bedFacePivotOffset).add(curNormal.scale(bedThickness));
+			double thicknessY = curNormal.y * bedThickness;
+			facePivot = alignBedSurface(facePivot, thicknessY);
+			int centerY = bedBlockY(facePivot.y, thicknessY);
 
 			boolean isFlex = facePivot.distanceTo(start) < flexDist || facePivot.distanceTo(end) < flexDist;
 
@@ -95,134 +86,59 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 				int posX = (int) Math.floor(facePivot.x + nextUp.x);
 				int posZ = (int) Math.floor(facePivot.z + nextUp.z);
-				int posY = (int) Math.floor(facePivot.y + nextUp.y);
+				int posY = bedBlockY(facePivot.y + nextUp.y, thicknessY);
 				Vec3i gag = new Vec3i(posX, posY, posZ);
 
-                boolean isNewPos = false;
-                if(!positions.contains(gag)) {
-                    isNewPos = true;
-                    positions.add(gag);
-                }
+				boolean isNewPos = positions.add(gag);
 
-                Vec3d topFacing = computeTopFaceNormal(path, i, q);
-                double rollPitchDelta;
+				if (rollEffectTile) {
+					Vec3d topFacing = computeTopFaceNormal(path, i, q);
+					Vec3d localPivot = facePivot.subtract(gag);
+					// The cut height is already local to gag. Its top face is 1, not the next block's 0.
+					float localHeight = BlockCutHelper.getCutCenterHeight(
+							new Plane(localPivot.add(0.5, 0, 0.5), topFacing));
+					samples.computeIfAbsent(gag, key -> new BedSamples()).add(localHeight, topFacing, localPivot);
+				} else if (isNewPos) {
+					// Legacy tiles use the centerline height across the entire width.
+					double relHeight = facePivot.y - centerY;
+					double crossingHeight = 0;
+					if (info.settings.isGradeCrossing) {
+						crossingHeight = 0.306 - Math.abs(Math.round(q)) / (3 * horiz);
+						crossingHeight *= info.settings.gauge.scale();
+						crossingHeight = Math.min(crossingHeight, clamp);
+					}
+					bedHeights.put(gag, (float) (crossingHeight + relHeight));
+					railHeights.put(gag, (float) relHeight);
+				}
 
-                if(rollEffectTile) {
-                    Vec3d planePoint = new Vec3d(
-                            facePivot.x + 0.5,
-                            facePivot.y,
-                            facePivot.z + 0.5
-                    );
-                    float localHeight = BlockCutHelper.getCutCenterHeight(new Plane(planePoint.subtract(gag), topFacing));
-
-                    rollPitchDelta = localHeight - (facePivot.y - posY);
-                } else {//legacy
-                    rollPitchDelta = 0;
-                }
-
-                double faceSample = facePivot.y + rollPitchDelta;
-
-                //legacy, a very rough gradeCrossing...
-                double crossingHeight = 0;
-                if (info.settings.isGradeCrossing && !rollEffectTile) { // only enable this when rollEffectTile is false
-                    crossingHeight = 0.306 - Math.abs(Math.round(q)) / (3 * horiz);
-                    crossingHeight *= info.settings.gauge.scale();
-                    crossingHeight = Math.min(crossingHeight, clamp);
-                }
-
-                double relHeight = faceSample - Math.floor(faceSample);
-				if(faceSample == 1) relHeight = 1; // edge case
-
-                if(rollEffectTile) { // bedHeight will be the same as railHeight in this case
-                    int offsetInt;
-                    if(relHeight > 1) {
-                        offsetInt = (int) Math.floor(relHeight);
-                    }else {
-                        offsetInt = 0;
-                    }
-
-                    // Height for snow and common block rail
-                    float heightResult = (float) (relHeight - offsetInt);
-                    trackBlockPositions.add(gag);
-
-                    List<Float> currentBedHeights = allBedHeights.get(gag) != null ? allBedHeights.get(gag) : new ArrayList<>();
-                    currentBedHeights.add(heightResult);
-                    allBedHeights.put(gag, currentBedHeights);
-
-                    List<Vec3d> currentTopNormals = allTopNormals.get(gag) != null ? allTopNormals.get(gag) : new ArrayList<>();
-                    currentTopNormals.add(topFacing);
-                    allTopNormals.put(gag, currentTopNormals);
-
-                    List<Vec3d> currentTopPositions = allTopPositions.get(gag) != null ? allTopPositions.get(gag) : new ArrayList<>();
-                    currentTopPositions.add(facePivot.subtract(gag));
-                    allTopPositions.put(gag, currentTopPositions);
-
-                } else if(isNewPos){ // legacy
-                    bedHeights.put(gag, (float) (crossingHeight + Math.max(0, relHeight)));
-                    railHeights.put(gag, (float) relHeight);
-                    trackBlockPositions.add(gag);
-                }
-
-                if (isFlex || Math.abs(q) > info.settings.gauge.value()) {
+				if (isFlex || Math.abs(q) > info.settings.gauge.value()) {
 					flexPositions.add(gag);
 				}
 			}
-			if (!isFlex && endOfTrack) {
-				mainPos = new Vec3i(
-						(int) Math.floor(facePivot.x),
-						(int) Math.floor(facePivot.y),
-						(int) Math.floor(facePivot.z)
-				);
+			// Switch legs prefer the last non-flexible sample. Short legs may be entirely flexible.
+			if ((endOfTrack && !isFlex) || (mainPos == null && i == mainSample)) {
+				mainPos = new Vec3i((int) Math.floor(facePivot.x), centerY, (int) Math.floor(facePivot.z));
 			}
 		}
 
+		samples.forEach((block, bed) -> {
+			float height = bed.height();
+			bedHeights.put(block, height);
+			railHeights.put(block, height);
+			if (tileTilt) planes.put(block, bed.plane());
+		});
 
-		for (Map.Entry<Vec3i, List<Float>> entry : allBedHeights.entrySet()) {
-			Vec3i gapPos = entry.getKey();
-
-			List<Float> currentHeights = allBedHeights.get(gapPos);
-			int count = currentHeights.size();
-			float heightSum = 0;
-			for (float height : currentHeights) {
-				heightSum += height;
-			}
-			float averageBedHeight = heightSum / count;
-
-			List<Vec3d> currentTopNormals = allTopNormals.get(gapPos);
-			int countTopNormal = currentTopNormals.size();
-			Vec3d topNormalSum = Vec3d.ZERO;
-			for (Vec3d topNormal : currentTopNormals) {
-				topNormalSum = topNormalSum.add(topNormal);
-			}
-			Vec3d avgTopNormal = topNormalSum.scale(1d / countTopNormal);
-
-			List<Vec3d> currentTopPositions = allTopPositions.get(gapPos);
-			int positionCount = currentTopPositions.size();
-			Vec3d topPositionSum = Vec3d.ZERO;
-			for (Vec3d position : currentTopPositions) {
-				topPositionSum = topPositionSum.add(position);
-			}
-			Vec3d avgTopPosition = topPositionSum.scale(1d / positionCount);
-
-			if(avgTopNormal.y < 0) averageBedHeight = -averageBedHeight;
-			bedHeights.put(gapPos, averageBedHeight);
-			railHeights.put(gapPos, averageBedHeight);
-			planes.put(gapPos, new Plane(new Vec3d(avgTopPosition.x, avgTopPosition.y, avgTopPosition.z), avgTopNormal.scale(-1)));
-		}
-
-
-		if (!trackBlockPositions.contains(mainPos)) {
-			// Try a few different offsets
+		if (!positions.contains(mainPos)) {
+			// The lateral sampling grid can miss the exact center of a tilted bed.
 			for (Facing value : Facing.values()) {
 				Vec3i vec = new Vec3i(value.getXMultiplier(), value.getYMultiplier(), value.getZMultiplier());
-				if (trackBlockPositions.contains(mainPos.add(vec))) {
+				if (positions.contains(mainPos.add(vec))) {
 					mainPos = mainPos.add(vec);
 					break;
 				}
 			}
 		}
-		if (!trackBlockPositions.contains(mainPos)) {
-			// No luck, code is really borked now.  Throw an exception to help track this.
+		if (!positions.contains(mainPos)) {
 			TagCompound debug = new TagCompound();
 			try {
 				TagSerializer.serialize(debug, info);
@@ -233,7 +149,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		}
 
 		this.setParentPos(mainPos);
-		TrackRail main = new TrackRail(this, mainPos	);
+		TrackRail main = new TrackRail(this, mainPos);
 		tracks.add(main);
 		main.setRailHeight(railHeights.get(mainPos));
 		main.setBedHeight(bedHeights.get(mainPos));
@@ -244,7 +160,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 				// Skip parent block
 				continue;
 			}
-			TrackBase tg = new TrackGag(this, new Vec3i(tilePos.x, tilePos.y, tilePos.z));
+			TrackBase tg = new TrackGag(this, tilePos);
 			if (flexPositions.contains(tilePos)) {
 				tg.setFlexible();
 			}
@@ -253,6 +169,47 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			tg.setBedFace(tileTilt ? planes.get(tilePos) : null);
 			tracks.add(tg);
 		}
+	}
+
+	// A block may receive many samples along and across the rail. Keep only the
+	// sums needed for its average cut height and plane, not every sampled point.
+	private static final class BedSamples {
+		private int count;
+		private double heightSum;
+		private Vec3d normalSum = Vec3d.ZERO;
+		private Vec3d pivotSum = Vec3d.ZERO;
+
+		void add(float height, Vec3d normal, Vec3d pivot) {
+			count++;
+			heightSum += height;
+			normalSum = normalSum.add(normal);
+			pivotSum = pivotSum.add(pivot);
+		}
+
+		float height() {
+			return (float) ((normalSum.y < 0 ? -heightSum : heightSum) / count);
+		}
+
+		Plane plane() {
+			return new Plane(pivotSum.scale(1d / count), normalSum.scale(-1d / count));
+		}
+	}
+
+	// Offsets and thickness can originate as floats. Resolve roundoff in block-local
+	// units before choosing a block and cutting its plane, without flattening thin beds.
+	static Vec3d alignBedSurface(Vec3d pivot, double thicknessY) {
+		double boundary = Math.rint(pivot.y);
+		double tolerance = Math.min(0.5 * Math.ulp(1.0f), 0.5 * Math.abs(thicknessY));
+		if (Math.abs(pivot.y - boundary) <= tolerance) {
+			return new Vec3d(pivot.x, boundary, pivot.z);
+		}
+		return pivot;
+	}
+
+	// At a shared face the block containing the bed owns the surface.
+	// Upward beds occupy (y, y + 1], inverted and zero-thickness beds use [y, y + 1).
+	static int bedBlockY(double surfaceY, double thicknessY) {
+		return thicknessY > 0 ? (int) Math.ceil(surfaceY) - 1 : (int) Math.floor(surfaceY);
 	}
 
 	public static Vec3d applyNormalRotation(Vec3d offset, Vec3d normal) {
