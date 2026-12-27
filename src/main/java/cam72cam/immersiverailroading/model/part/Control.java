@@ -3,6 +3,7 @@ package cam72cam.immersiverailroading.model.part;
 import cam72cam.immersiverailroading.ConfigGraphics;
 import cam72cam.immersiverailroading.entity.EntityMoveableRollingStock;
 import cam72cam.immersiverailroading.entity.EntityRollingStock;
+import cam72cam.immersiverailroading.entity.Locomotive;
 import cam72cam.immersiverailroading.library.GuiText;
 import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.ModelComponentType.ModelPosition;
@@ -289,6 +290,9 @@ public class Control<T extends EntityMoveableRollingStock> extends Interactable<
         float percent = getValue(stock) - offset;
         switch (part.type) {
             case TRAIN_BRAKE_X:
+                if (stock instanceof Locomotive locomotive && !locomotive.getDefinition().isLinearTrainBrakeControl()) {
+                    break;
+                }
             case INDEPENDENT_BRAKE_X:
                 if (!stock.getDefinition().isLinearBrakeControl()) {
                      break;

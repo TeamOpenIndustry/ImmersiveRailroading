@@ -87,7 +87,7 @@ public enum Readouts {
             case TRAIN_BRAKE ->
                 stock instanceof Locomotive loco ? loco.getTrainBrakePos() : 0;
             case TRAIN_BRAKE_LEVER ->
-                stock.getDefinition().isLinearBrakeControl() ? TRAIN_BRAKE.getValue(stock) : lever;
+            stock instanceof Locomotive loco && loco.getDefinition().isLinearTrainBrakeControl() ? TRAIN_BRAKE.getValue(stock) : lever;
             case INDEPENDENT_BRAKE ->
                 stock instanceof EntityMoveableRollingStock moveable ? moveable.getIndependentBrake() : 0;
             case BRAKE_PRESSURE ->
@@ -179,7 +179,7 @@ public enum Readouts {
                 }
             }
             case TRAIN_BRAKE_LEVER -> {
-                if (stock.getDefinition().isLinearBrakeControl()) {
+                if (stock instanceof Locomotive loco && loco.getDefinition().isLinearTrainBrakeControl()) {
                     TRAIN_BRAKE.setValue(stock, value);
                 } else if (stock instanceof Locomotive loco) {
                     // Logic duplicated in Locomotive#onTick

@@ -369,12 +369,12 @@ public class LocomotiveDiesel extends Locomotive {
 	    super.onDrag(component, newValue);
 	    switch (component.part.type) {
 	        case TRAIN_BRAKE_X:
-                if (getDefinition().isLinearBrakeControl() && getDefinition().isLinkedBrakeDynBrake()) {
+                if (getDefinition().isLinearTrainBrakeControl() && getDefinition().isLinkedBrakeDynBrake()) {
                     setDynamicBrake(getControlPosition(component));
                 }
                 break;
 	        case DYNAMIC_BRAKE_X:
-	            if (getDefinition().isLinearBrakeControl()) {
+	            if (getDefinition().isLinearTrainBrakeControl()) {
 	                setDynamicBrake(getControlPosition(component));
 	            }
 	            break;
@@ -450,7 +450,7 @@ public class LocomotiveDiesel extends Locomotive {
     private void setRealDynamicBrake(float dynamicBrakePos) {
         float newDynamicBrakePos = MathUtil.clamp(dynamicBrakePos, 0, 1);
         if (this.getDynamicBrake() != newDynamicBrakePos) {
-            if (getDefinition().isLinearBrakeControl()) {
+            if (getDefinition().isLinearTrainBrakeControl()) {
                 getDefinition().getModel().getControls(ModelComponentType.DYNAMIC_BRAKE_X).stream().forEach(c -> setControlPosition(c, newDynamicBrakePos));
             }
             dynamicBrakePosition = newDynamicBrakePos;

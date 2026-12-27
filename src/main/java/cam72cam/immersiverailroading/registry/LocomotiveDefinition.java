@@ -27,6 +27,7 @@ public abstract class LocomotiveDefinition extends FreightDefinition {
     public boolean muliUnitCapable;
     private boolean isCabCar;
     private boolean isLinkedBrakeThrottle;
+    private boolean isLinearTrainBrakeControl;
     private boolean isCog;
     private double factorOfAdhesion;
     private boolean speedLimiter;
@@ -89,6 +90,7 @@ public abstract class LocomotiveDefinition extends FreightDefinition {
             muliUnitCapable = properties.getValue("multi_unit_capable").asBoolean();
         }
         isLinkedBrakeThrottle = properties.getValue("isLinkedBrakeThrottle").asBoolean();
+        isLinearTrainBrakeControl = properties.getValue("linear_train_brake_control").asBoolean();
         toggleBell = properties.getValue("toggle_bell").asBoolean();
         isCog = properties.getValue("cog").asBoolean();
         speedLimiter = properties.getValue("speed_limiter").asBoolean(true);
@@ -167,9 +169,9 @@ public abstract class LocomotiveDefinition extends FreightDefinition {
     public boolean getRadioCapability() {
         return this.hasRadioEquipment;
     }
-
-    public boolean isLinearBrakeControl() {
-        return isLinkedBrakeThrottle() || super.isLinearBrakeControl();
+    
+    public boolean isLinearTrainBrakeControl() {
+        return isLinkedBrakeThrottle() || isLinearTrainBrakeControl;
     }
 
     public boolean isLinkedBrakeThrottle() {
