@@ -793,8 +793,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				case LOCO_CONTROL -> {
 					Locomotive loco = this.getStockNearBy(Locomotive.class);
 					if (loco != null) {
-						int power = getWorld().getRedstone(getPos());
-
+						int power = world.getRedstone(pos);
+						
 						switch (controlMode) {
 						    case THROTTLE -> loco.setThrottle(power / 15f);
 						    case REVERSER -> loco.setReverser((power / 14f - 0.5f) * 2);
@@ -866,7 +866,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 					if (stock != null) {
 						float value = getWorld().getRedstone(getPos()) / 15f;
 						if (actuatorFilter == null || actuatorFilter.isEmpty()) {
-							for (Door d : stock.getDefinition().getModel().getDoors()) {
+							for (Door<?> d : stock.getDefinition().getModel().getDoors()) {
 								if (d.type == Door.Types.EXTERNAL) {
 									stock.setControlPosition(d, value);
 								}
