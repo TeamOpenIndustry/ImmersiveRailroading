@@ -53,14 +53,9 @@ public class TileRailPreview extends BlockEntityTickable {
 		}
 
 		if (!settings.isPreview) {
-			if (settings.type.isTable()) {
-				// Use the final yaw and dimensions, not the previous preview's cached geometry.
-				info = null;
-			}
-			RailInfo rail = getRailRenderInfo();
-			if (rail != null && rail.build(player, isAboveRails() && !rail.settings.type.isTable() ? getPos().down() : getPos())) {
+			if (this.getRailRenderInfo() != null && this.getRailRenderInfo().build(player, isAboveRails() ? getPos().down() : getPos())) {
 				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				if (canRemovePreview()) {
+				if (isAboveRails()) {
 					getWorld().breakBlock(this.getPos());
 				}
 				return;
@@ -221,17 +216,12 @@ public class TileRailPreview extends BlockEntityTickable {
 		if (entityPlayer != null && entityPlayer.isCrouching()) {
 			if (this.getRailRenderInfo() != null && this.getRailRenderInfo().build(entityPlayer, getPos())) {
 				new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
-				return canRemovePreview() && shouldBreakDirect && Config.ConfigDebug.breakTilePreview;
+				return isAboveRails() && shouldBreakDirect && Config.ConfigDebug.breakTilePreview;
 			}
 			return false;
 		}
 		new PreviewRenderPacket(this.getWorld(), this.getPos()).sendToAll();
 		return true;
-	}
-
-	private boolean canRemovePreview() {
-		// The deck may already have replaced the preview block.
-		return isAboveRails() && getWorld().getBlockEntity(getPos(), TileRailPreview.class) == this;
 	}
 
 	public boolean isAboveRails() {
