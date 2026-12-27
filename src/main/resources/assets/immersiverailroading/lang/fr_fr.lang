@@ -277,6 +277,7 @@ immersiverailroading:loco_control_mode.brake=Frein
 immersiverailroading:loco_control_mode.horn=Avertisseur sonore
 immersiverailroading:loco_control_mode.computer=Ordinateur
 immersiverailroading:loco_control_mode.bell=Cloche
+immersiverailroading:loco_control_mode.derailer=Dispositif de déraillement
 immersiverailroading:coupler_augment_mode.engaged=Couplage
 immersiverailroading:coupler_augment_mode.disengaged=Découplage
 immersiverailroading:redstone_mode.enabled=Activé

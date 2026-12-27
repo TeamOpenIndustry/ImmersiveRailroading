@@ -289,6 +289,7 @@ immersiverailroading:loco_control_mode.brake=Bremse
 immersiverailroading:loco_control_mode.horn=Makrofon
 immersiverailroading:loco_control_mode.computer=Computer
 immersiverailroading:loco_control_mode.bell=Glocke
+immersiverailroading:loco_control_mode.derailer=Gleissperre
 immersiverailroading:coupler_augment_mode.engaged=Kuppeln
 immersiverailroading:coupler_augment_mode.disengaged=Entkuppeln
 immersiverailroading:redstone_mode.enabled=Aktiviert

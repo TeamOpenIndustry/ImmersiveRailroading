@@ -306,6 +306,7 @@ immersiverailroading:loco_control_mode.brake=Пневматический тор
 immersiverailroading:loco_control_mode.horn=Гудок
 immersiverailroading:loco_control_mode.computer=Компьютер
 immersiverailroading:loco_control_mode.bell=Колокол
+immersiverailroading:loco_control_mode.derailer=Устройство схода с рельсов
 immersiverailroading:coupler_augment_mode.engaged=Сцепка
 immersiverailroading:coupler_augment_mode.disengaged=Расцепка
 immersiverailroading:redstone_mode.enabled=Включён

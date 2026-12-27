@@ -9,12 +9,20 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.*;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock.CouplerType;
 import cam72cam.immersiverailroading.entity.physics.SimulationState;
+import cam72cam.immersiverailroading.entity.physics.Simulation;
+import cam72cam.immersiverailroading.entity.physics.SimulationState;
+import cam72cam.immersiverailroading.gui.RailAugmentGUI;
 import cam72cam.immersiverailroading.items.ItemRailAugment;
 import cam72cam.immersiverailroading.items.ItemTrackBlueprint;
 import cam72cam.immersiverailroading.items.ItemTrackExchanger;
 import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.model.part.Door;
 import cam72cam.immersiverailroading.physics.MovementTrack;
+import cam72cam.immersiverailroading.physics.TickPos;
+import cam72cam.immersiverailroading.script.LuaContext;
+import cam72cam.immersiverailroading.script.library.ILuaEvent;
+import cam72cam.immersiverailroading.script.library.LuaSerialization;
+import cam72cam.immersiverailroading.script.modules.*;
 import cam72cam.immersiverailroading.thirdparty.trackapi.BlockEntityTrackTickable;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.*;
@@ -42,6 +50,7 @@ import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneProvider {
 	@TagField("parent")
@@ -696,7 +705,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 		try {
 			switch (this.augment) {
-				case ITEM_LOADER:
+				case ITEM_LOADER -> {
 					if (pushPull) {
 						Freight freight = this.getStockNearBy(Freight.class);
 						if (freight == null) {
@@ -714,8 +723,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 						}
 					}
-					break;
-				case ITEM_UNLOADER:
+				}
+				case ITEM_UNLOADER -> {
 					if (pushPull) {
 						Freight freight = this.getStockNearBy(Freight.class);
 						if (freight == null) {
@@ -733,8 +742,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 						}
 					}
-					break;
-				case FLUID_LOADER:
+				}
+				case FLUID_LOADER -> {
 					if (pushPull) {
 						FreightTank stock = this.getStockNearBy(FreightTank.class);
 						if (stock == null) {
@@ -754,8 +763,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 						}
 					}
-					break;
-				case FLUID_UNLOADER:
+				}
+				case FLUID_UNLOADER -> {
 					if (pushPull) {
 						FreightTank stock = this.getStockNearBy(FreightTank.class);
 						if (stock == null) {
@@ -775,8 +784,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 							}
 						}
 					}
-					break;
-				case WATER_TROUGH:
+				}
+				case WATER_TROUGH -> {
 					/*
 					if (this.augmentTank == null) {
 						this.createAugmentTank();
@@ -788,62 +797,52 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						balanceTanks();
 					freight.cargoItems}
                 	*/
-					break;
-				case LOCO_CONTROL: {
+				}
+				case LOCO_CONTROL -> {
 					Locomotive loco = this.getStockNearBy(Locomotive.class);
 					if (loco != null) {
 						int power = getWorld().getRedstone(getPos());
 
 						switch (controlMode) {
-							case THROTTLE:
-								loco.setThrottle(power / 15f);
-								break;
-							case REVERSER:
-								loco.setReverser((power / 14f - 0.5f) * 2);
-								break;
-							case BRAKE:
-								loco.setTrainBrake(power / 15f);
-								break;
-							case HORN:
-								loco.setHorn(40, power / 15f);
-								break;
-							case BELL:
-								loco.setBell(10 * power);
-								break;
-							case COMPUTER:
-								//NOP
-								break;
+						    case THROTTLE -> loco.setThrottle(power / 15f);
+						    case REVERSER -> loco.setReverser((power / 14f - 0.5f) * 2);
+						    case BRAKE -> loco.setTrainBrake(power / 15f);
+						    case HORN -> loco.setHorn(40, power / 15f);
+						    case BELL -> loco.setBell(10 * power);
+						    case COMPUTER -> {/*NOP*/}
+						    case DERAILER -> {
+						        if (power != 0) instantStopLocomotive(loco);
+						    }
 						}
 					}
 				}
-				break;
-				case DETECTOR: {
+				case DETECTOR -> {
 					EntityMoveableRollingStock stock = this.getStockNearBy(EntityMoveableRollingStock.class);
 					int currentRedstone = redstoneLevel;
 					int newRedstone = 0;
 
 					switch (this.detectorMode) {
-						case SIMPLE:
+						case SIMPLE -> {
 							newRedstone = stock != null ? 15 : 0;
-							break;
-						case SPEED:
+						}
+						case SPEED -> {
 							newRedstone =
 									stock != null ? (int) Math.floor(Math.abs(stock.getCurrentSpeed().metric()) / 10)
 									              : 0;
-							break;
-						case PASSENGERS:
+						}
+						case PASSENGERS -> {
 							newRedstone = stock != null ? Math.min(15, stock.getPassengerCount()) : 0;
-							break;
-						case CARGO:
+						}
+						case CARGO -> {
 							if (stock instanceof Freight) {
 								newRedstone = ((Freight) stock).getPercentCargoFull() * 15 / 100;
 							}
-							break;
-						case LIQUID:
+						}
+						case LIQUID -> {
 							if (stock instanceof FreightTank) {
 								newRedstone = ((FreightTank) stock).getPercentLiquidFull() * 15 / 100;
 							}
-							break;
+						}
 					}
 
 
@@ -852,27 +851,25 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						this.markDirty(); //TODO overkill
 					}
 				}
-				break;
-				case COUPLER: {
+				case COUPLER -> {
 					EntityCoupleableRollingStock stock = this.getStockNearBy(EntityCoupleableRollingStock.class);
 					if (stock != null) {
 						switch (couplerMode) {
-							case ENGAGED:
+							case ENGAGED -> {
 								for (CouplerType coupler : CouplerType.values()) {
 									stock.setCouplerEngaged(coupler, true);
 								}
-								break;
-							case DISENGAGED:
+							}
+							case DISENGAGED -> {
 								for (CouplerType coupler : CouplerType.values()) {
 									stock.setCouplerEngaged(coupler, false);
 								}
-								break;
+							}
 						}
 						break;
 					}
 				}
-				break;
-				case ACTUATOR: {
+				case ACTUATOR -> {
 					EntityRollingStock stock = this.getStockNearBy(EntityRollingStock.class);
 					if (stock != null) {
 						float value = getWorld().getRedstone(getPos()) / 15f;
@@ -904,6 +901,45 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			ImmersiveRailroading.catching(ex);
 		}
 	}
+	
+    private void instantStopLocomotive(Locomotive loco) {
+        loco.setThrottle(0);
+        loco.setTrainBrake(1);
+
+        if (loco.getCurrentSpeed().isZero()) {
+            return;
+        }
+        SimulationState current = loco.getCurrentState();
+        if (current == null) {
+            return;
+        }
+        for (SimulationState state : loco.states) {
+            state.update(loco);
+            
+            state.position = current.position;
+            state.velocity = 0;
+            state.brakePressure = 1;
+
+            state.yaw = current.yaw;
+            state.pitch = current.pitch;
+            state.roll = current.roll;
+
+            state.yawFront = current.yawFront;
+            state.yawRear = current.yawRear;
+            state.rollFront = current.rollFront;
+            state.rollRear = current.rollRear;
+
+            state.atRest = true;
+            state.dirty = false;
+
+            state.calculateCouplerPositions();
+            state.bounds = state.config.bounds.apply(state);
+        }
+        loco.positions = loco.states.stream().map(TickPos::new).collect(Collectors.toList());
+        loco.setCurrentSpeed(Speed.ZERO);
+
+        Simulation.forceQuickUpdates = true;
+    }
 
 	@Override
 	public int getStrongPower(Facing facing) {

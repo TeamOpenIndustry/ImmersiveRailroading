@@ -9,6 +9,7 @@ public enum LocoControlMode {
 	HORN,
 	COMPUTER,
 	BELL,
+	DERAILER,
 	;
 	
 	@Override

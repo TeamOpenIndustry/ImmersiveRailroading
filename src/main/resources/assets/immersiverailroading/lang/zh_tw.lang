@@ -277,6 +277,7 @@ immersiverailroading:loco_control_mode.brake=控制制韌
 immersiverailroading:loco_control_mode.horn=控制鳴笛
 immersiverailroading:loco_control_mode.computer=電腦
 immersiverailroading:loco_control_mode.bell=控制警鐘
+immersiverailroading:loco_control_mode.derailer=脫軌裝置
 immersiverailroading:coupler_augment_mode.engaged=聯掛
 immersiverailroading:coupler_augment_mode.disengaged=解聯
 immersiverailroading:redstone_mode.enabled=啟用
