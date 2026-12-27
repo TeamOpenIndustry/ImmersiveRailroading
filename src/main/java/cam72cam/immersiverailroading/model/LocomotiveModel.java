@@ -157,7 +157,7 @@ public class LocomotiveModel<ENTITY extends Locomotive, DEFINITION extends Locom
     protected void tick(ENTITY stock) {
         super.tick(stock);
         bell.effects(stock, stock.getBell() > 0 ? 0.8f : 0);
-        compressor.effects(stock, stock.compressorActive && stock.isLowAir() && stock.providesElectricalPower() ? 0.2f : 0);
+        compressor.effects(stock, stock.isBuilt() && stock.compressorActive && stock.isLowAir() && stock.providesElectricalPower() ? 0.2f : 0);
         brakePressureSound.effects(stock, stock.trainBrakeDelta ? 0.1f : 0);
         sandParticle.tick(stock, stock.isSanding, VanillaParticles.SAND_DUST, 2);
     }
