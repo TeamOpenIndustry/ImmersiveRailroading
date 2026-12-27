@@ -1,6 +1,5 @@
 package cam72cam.immersiverailroading.util;
 
-import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.Config.ConfigDamage;
 import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.items.ItemRail;
@@ -14,6 +13,7 @@ import cam72cam.immersiverailroading.track.*;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
@@ -95,13 +95,14 @@ public class RailInfo {
 			id += customInfo.control;
 		}
 		if (settings.type == TrackItems.TURNTABLE) {
-			id += Config.ConfigBalance.AnglePlacementSegmentation;
+			id += PlacementInfo.segmentation();
 		}
 		if (settings.type == TrackItems.TRANSFERTABLE) {
-			id += this.settings.transfertableEntryCount;
-			id += this.settings.transfertableEntrySpacing;
+			id += ":" + settings.transfertableEntryCount + ":" + settings.transfertableEntrySpacing;
 		}
 		if (settings.type.isTable()) {
+			// Table footprints are cached relative to the builder, not the placement point.
+			id += placementInfo.placementPosition;
 			id += this.itemHeld;
 		}
 		if(this.settings.rollAndOffsetInfo != null){
@@ -115,6 +116,22 @@ public class RailInfo {
 
 	public RailInfo(ItemStack settings, PlacementInfo placementInfo, PlacementInfo customInfo) {
 		this(RailSettings.from(settings), placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0);
+	}
+
+	/** Deck center relative to the builder origin (or the parent block after placement). */
+	public Vec3d getTableCenter() {
+		Vec3d origin = placementInfo.placementPosition;
+		if (settings.type == TrackItems.TURNTABLE) {
+			// The pivot must stay at the center of the block containing the turntable tile.
+			Vec3d pivot = origin.add(VecUtil.fromYaw(settings.length, placementInfo.yaw));
+			// Ignore trigonometric roundoff at exact block boundaries, including negative coordinates.
+			return new Vec3d(Math.floor(pivot.x + 1e-9) + 0.5, pivot.y + 1, Math.floor(pivot.z + 1e-9) + 0.5);
+		}
+		return origin.add(new Vec3d(-tablePos, 1, (settings.length - 1) / 2d).rotateYaw(placementInfo.yaw));
+	}
+
+	public float getTableYaw() {
+		return settings.type == TrackItems.TURNTABLE ? placementInfo.yaw - (float) tablePos : placementInfo.yaw;
 	}
 
 	public RailInfo withSettings(Consumer<RailSettings.Mutable> mod) {

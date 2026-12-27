@@ -362,12 +362,25 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				}
 				positive += builder.toString();
 			}
+		case 6:
+			if (this instanceof TileRail tr && tr.info != null && tr.info.settings.type.isTable()) {
+				// Older builders used the nearest cardinal direction even when the saved yaw was oblique.
+				float yaw = (float) MathUtil.trueModulus(180 - tr.info.placementInfo.facing().getAngle(), 360);
+				tr.info = tr.info.with(m -> {
+					m.placementInfo = m.placementInfo.withYaw(yaw);
+					if (m.settings.type == TrackItems.TURNTABLE) {
+						// The old pivot was always the parent block, regardless of the saved placement offset.
+						Vec3d origin = new Vec3d(0.5, 0, 0.5).subtract(VecUtil.fromYaw(m.settings.length, yaw));
+						m.placementInfo = m.placementInfo.offset(origin.subtract(m.placementInfo.placementPosition));
+					}
+				});
+			}
 		}
 		this.compileFilter();
 	}
 	@Override
 	public void save(TagCompound nbt) {
-		nbt.setInteger("version", 6);
+		nbt.setInteger("version", 7);
 	}
 
 	public TileRail getParentTile() {

@@ -10,7 +10,6 @@ import cam72cam.immersiverailroading.track.IIterableTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
-import cam72cam.mod.math.Rotation;
 import cam72cam.mod.world.World;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
@@ -128,58 +127,17 @@ public class MovementTrack {
 			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 			return;
 		} else if (rail.info.settings.type.isTable()) {
-			double tablePos = rail.getParentTile().info.tablePos;
-
-			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
-
-			Facing placementFacing = rail.info.placementInfo.facing();
-			Vec3d center, forward, backward;
-			double distanceToCenter;
-			float angle;
+			Vec3d center = rail.info.getTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
+			Vec3d axis = VecUtil.fromYaw(1, rail.info.getTableYaw());
+			Vec3d relative = currentPosition.getUMCPos().add(delta).subtract(center);
+			// A transfer table moves sideways without changing the distance along its rails.
+			double along = relative.dotProduct(axis);
 			if (rail.info.settings.type == TrackItems.TURNTABLE) {
-				angle = (float) tablePos + placementFacing.getAngle();
-				center = new Vec3d(rail.getParentTile().getPos()).add(0.5, 1 + heightOffset, 0.5);
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
-			} else {
-				//Must be transfer table
-				int halfGauge = (int) Math.floor((rail.info.settings.gauge.value() * 1.1 + 0.5) / 2);
-				int width = rail.info.settings.transfertableEntrySpacing * (rail.info.settings.transfertableEntryCount - 1) + halfGauge + 2;
-				Vec3i mainOffset = new Vec3i(-width / 2, 1, rail.info.settings.length / 2);
-				center = new Vec3d(rail.getPos().subtract(mainOffset.rotate(Rotation.from(placementFacing))));
-				double xValue;
-				switch (placementFacing) {
-					case SOUTH:
-						xValue = -tablePos - rail.info.placementInfo.placementPosition.x % 1 - 1;
-						break;
-					case NORTH:
-						xValue = -tablePos + rail.info.placementInfo.placementPosition.x % 1;
-						break;
-					case EAST:
-						xValue = -tablePos + rail.info.placementInfo.placementPosition.z % 1;
-						break;
-					case WEST:
-						xValue = -tablePos - rail.info.placementInfo.placementPosition.z % 1 - 1;
-						break;
-					default:
-						//WTH
-						return;
-				}
-				angle = -placementFacing.getAngle() + 180;
-				center = center.add(
-						new Vec3d(xValue, 2 + heightOffset, rail.info.settings.length / 2d).rotateYaw(angle));
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
+				// Preserve the radius as the bridge rotates under a stationary bogey.
+				along = Math.copySign(Math.hypot(relative.x, relative.z), along);
 			}
-
-			forward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle));
-			backward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle + 180));
-
-			if (forward.distanceToSquared(currentPosition.getUMCPos()) < backward.distanceToSquared(currentPosition.getUMCPos())) {
-				currentPosition.advanceTo(forward, currentPosition.getRoll());
-				return;
-			} else {
-				currentPosition.advanceTo(backward, currentPosition.getRoll());
-				return;
-			}
+			currentPosition.advanceTo(center.add(axis.scale(along)), currentPosition.getRoll());
+			return;
 		} else if (rail.info.getBuilder(world) instanceof IIterableTrack) {
 			/*
 			 * Discovery: This is not accurate for distances less than 0.1m

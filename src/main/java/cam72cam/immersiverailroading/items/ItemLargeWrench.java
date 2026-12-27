@@ -11,7 +11,6 @@ import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.IRFuzzy;
-import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.*;
 import cam72cam.mod.math.Vec3d;
@@ -68,13 +67,10 @@ public class ItemLargeWrench extends CustomItem {
 						TileRail parent = te.getParentTile();
 						if (parent != null) {
 							if (parent.info.settings.type == TrackItems.TURNTABLE) {
-								// Odd shaped turntables don't work
-								parent.setTurnTablePosition(VecUtil.toWrongYaw(
-										new Vec3d(parent.getPos()).add(0.5, 0, 0.5).subtract(
-												hit.add(pos))) + parent.info.placementInfo.yaw);
+								parent.clickOnTurnTable(hit.add(pos));
 								break;
-							} else if (parent.info.settings.type == TrackItems.TRANSFERTABLE){
-								parent.clickOnTransferTable(parent, pos);
+							} else if (parent.info.settings.type == TrackItems.TRANSFERTABLE) {
+								parent.clickOnTransferTable(hit.add(pos));
 								break;
 							}
 						}

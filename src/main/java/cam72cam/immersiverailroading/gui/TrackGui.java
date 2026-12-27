@@ -307,6 +307,9 @@ public class TrackGui implements IScreen {
 		this.degreesSlider = new Slider(screen, 25 + xtop,  ytop, "", 1, Config.ConfigBalance.AnglePlacementSegmentation, settings.degrees / 90 * Config.ConfigBalance.AnglePlacementSegmentation, false) {
 			@Override
 			public void onSlider() {
+				if (!settings.type.hasQuarters()) {
+					return;
+				}
 				if(unlockGuiTurnDegree) {
 					while(settings.type.isTransitionCurve() && !CubicCurve.isCubicParabolaInputValid(settings.nearPointData.radius(), settings.farPointData.radius(), settings.degrees)) {
 						settings.degrees --;
@@ -699,7 +702,7 @@ public class TrackGui implements IScreen {
 		// This could be more efficient...
 		double tablePos = settings.type == TrackItems.TURNTABLE
 						  ? (frame / 2.0) % 360
-						  : settings.type == TrackItems.TRANSFERTABLE
+						  : settings.type == TrackItems.TRANSFERTABLE && settings.transfertableEntryCount > 1
 							? (frame / 50.0) % (settings.transfertableEntrySpacing * (settings.transfertableEntryCount - 1))
 							: 0;
 		RailInfo info = new RailInfo(
