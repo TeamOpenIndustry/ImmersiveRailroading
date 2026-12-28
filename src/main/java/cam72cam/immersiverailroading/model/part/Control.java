@@ -305,6 +305,7 @@ public class Control<T extends EntityMoveableRollingStock> extends Interactable<
             case BELL_CONTROL_X:
             case WHISTLE_CONTROL_X:
             case HORN_CONTROL_X:
+            case HORN_LOW_CONTROL_X:
             case ENGINE_START_X:
             case CYLINDER_DRAIN_CONTROL_X:
             case SANDING_CONTROL_X:

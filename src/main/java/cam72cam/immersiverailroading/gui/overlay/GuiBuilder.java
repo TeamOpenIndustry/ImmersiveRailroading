@@ -478,6 +478,7 @@ public class GuiBuilder {
                     case BELL:
                     case WHISTLE:
                     case HORN:
+                    case HORN_LOW:
                     case ENGINE:
                     case EMERGENCY:
                         break;
@@ -510,6 +511,9 @@ public class GuiBuilder {
     protected void onMouseClick(EntityRollingStock stock) {
         if (sound != null) {
             sound.effects(stock, true, getValue(stock), MinecraftClient.getPlayer().getPosition());
+        }
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW) {
+            new ControlChangePacket(stock, readout, control, global, texture_variant, 1).sendToServer();
         }
     }
 
@@ -631,7 +635,7 @@ public class GuiBuilder {
             }
         }
 
-        if (readout == Readouts.HORN || readout == Readouts.WHISTLE) {
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW || readout == Readouts.WHISTLE) {
             value = 0;
         }
 

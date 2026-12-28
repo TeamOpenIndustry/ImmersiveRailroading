@@ -49,7 +49,10 @@ import java.util.Random;
 import java.util.function.Function;
 
 public class ImmersiveRailroading extends ModCore.Mod {
-    public static final String MODID = "immersiverailroading";
+	public static final String MODID = "immersiverailroading";
+	
+	private static final String KEY_CATEGORY = "key.categories." + ImmersiveRailroading.MODID;
+	private static final String KEY_TYPE = "ir_keys.";
 
 	public static final Random RANDOM = new Random();
 	public static final int ENTITY_SYNC_DISTANCE = 512;
@@ -180,39 +183,39 @@ public class ImmersiveRailroading extends ModCore.Mod {
 				EntityRenderer.register(CarTank.class, stockRender);
 				EntityRenderer.register(Tender.class, stockRender);
 				EntityRenderer.register(HandCar.class, stockRender);
-
 				Function<KeyTypes, Runnable> onKeyPress = type -> () -> {
+				    KeyTypes key = type == KeyTypes.HORN && Keyboard.isCtrlKeyDown() ? KeyTypes.HORN_LOW : type;
 					UUID target = WirelessRemoteControlClient.getLoco();
 					if (target != null) {
-						new KeyPressPacket(type, target).sendToServer(); // Remote control
+						new KeyPressPacket(key, target).sendToServer(); // Remote control
 					} else if (MinecraftClient.getPlayer().getRiding() instanceof EntityRollingStock) {
-						new KeyPressPacket(type).sendToServer();
+						new KeyPressPacket(key).sendToServer();
 					}
 				};
-				Keyboard.registerKey("ir_keys.increase_throttle", KeyCode.NUMPAD8, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.THROTTLE_UP));
-				Keyboard.registerKey("ir_keys.zero_throttle", KeyCode.NUMPAD5, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.THROTTLE_ZERO));
-				Keyboard.registerKey("ir_keys.decrease_throttle", KeyCode.NUMPAD2, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.THROTTLE_DOWN));
-				Keyboard.registerKey("ir_keys.increase_reverser", KeyCode.NUMPAD9, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.REVERSER_UP));
-				Keyboard.registerKey("ir_keys.zero_reverser", KeyCode.NUMPAD6, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.REVERSER_ZERO));
-				Keyboard.registerKey("ir_keys.decrease_reverser", KeyCode.NUMPAD3, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.REVERSER_DOWN));
-				Keyboard.registerKey("ir_keys.increase_brake", KeyCode.NUMPAD7, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_UP));
-				Keyboard.registerKey("ir_keys.zero_brake", KeyCode.NUMPAD4, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_ZERO));
-				Keyboard.registerKey("ir_keys.decrease_brake", KeyCode.NUMPAD1, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_DOWN));
-				Keyboard.registerKey("ir_keys.increase_independent_brake", KeyCode.NUMPAD7, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_UP));
-				Keyboard.registerKey("ir_keys.zero_independent_brake", KeyCode.NUMPAD4, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_ZERO));
-				Keyboard.registerKey("ir_keys.decrease_independent_brake", KeyCode.NUMPAD1, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_DOWN));
-				Keyboard.registerKey("ir_keys.horn", KeyCode.NUMPADENTER, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.HORN));
-				Keyboard.registerKey("ir_keys.dead_mans_switch", KeyCode.MULTIPLY, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.DEAD_MANS_SWITCH));
-				Keyboard.registerKey("ir_keys.start_stop_engine", KeyCode.ADD, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.START_STOP_ENGINE));
-				Keyboard.registerKey("ir_keys.bell", KeyCode.SUBTRACT, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.BELL));
-				Keyboard.registerKey("ir_keys.config", KeyCode.DIVIDE, "key.categories." + ImmersiveRailroading.MODID, () -> GuiTypes.CONFIG.open(MinecraftClient.getPlayer()));
-				Keyboard.registerKey("ir_keys.sanding", KeyCode.DECIMAL, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.SANDING));
-                Keyboard.registerKey("ir_keys.increase_hand_brake", KeyCode.COMMA, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.HAND_BRAKE_UP));
-                Keyboard.registerKey("ir_keys.zero_hand_brake", KeyCode.PERIOD, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.HAND_BRAKE_ZERO));
-                Keyboard.registerKey("ir_keys.decrease_hand_brake", KeyCode.MINUS, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.HAND_BRAKE_DOWN));
-                Keyboard.registerKey("ir_keys.increase_dynamic_brake", KeyCode.NUMPAD7, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_UP));
-                Keyboard.registerKey("ir_keys.zero_dynamic_brake", KeyCode.NUMPAD4, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_ZERO));
-                Keyboard.registerKey("ir_keys.decrease_dynamic_brake", KeyCode.NUMPAD1, "key.categories." + ImmersiveRailroading.MODID, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_DOWN));
+				Keyboard.registerKey(KEY_TYPE + "increase_throttle", KeyCode.NUMPAD8, KEY_CATEGORY, onKeyPress.apply(KeyTypes.THROTTLE_UP));
+				Keyboard.registerKey(KEY_TYPE + "zero_throttle", KeyCode.NUMPAD5, KEY_CATEGORY, onKeyPress.apply(KeyTypes.THROTTLE_ZERO));
+				Keyboard.registerKey(KEY_TYPE + "decrease_throttle", KeyCode.NUMPAD2, KEY_CATEGORY, onKeyPress.apply(KeyTypes.THROTTLE_DOWN));
+				Keyboard.registerKey(KEY_TYPE + "increase_reverser", KeyCode.NUMPAD9, KEY_CATEGORY, onKeyPress.apply(KeyTypes.REVERSER_UP));
+				Keyboard.registerKey(KEY_TYPE + "zero_reverser", KeyCode.NUMPAD6, KEY_CATEGORY, onKeyPress.apply(KeyTypes.REVERSER_ZERO));
+				Keyboard.registerKey(KEY_TYPE + "decrease_reverser", KeyCode.NUMPAD3, KEY_CATEGORY, onKeyPress.apply(KeyTypes.REVERSER_DOWN));
+				Keyboard.registerKey(KEY_TYPE + "increase_brake", KeyCode.NUMPAD7, KEY_CATEGORY, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_UP));
+				Keyboard.registerKey(KEY_TYPE + "zero_brake", KeyCode.NUMPAD4, KEY_CATEGORY, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_ZERO));
+				Keyboard.registerKey(KEY_TYPE + "decrease_brake", KeyCode.NUMPAD1, KEY_CATEGORY, onKeyPress.apply(KeyTypes.TRAIN_BRAKE_DOWN));
+				Keyboard.registerKey(KEY_TYPE + "increase_independent_brake", KeyCode.NUMPAD7, KEY_CATEGORY, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_UP));
+				Keyboard.registerKey(KEY_TYPE + "zero_independent_brake", KeyCode.NUMPAD4, KEY_CATEGORY, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_ZERO));
+				Keyboard.registerKey(KEY_TYPE + "decrease_independent_brake", KeyCode.NUMPAD1, KEY_CATEGORY, onKeyPress.apply(KeyTypes.INDEPENDENT_BRAKE_DOWN));
+				Keyboard.registerKey(KEY_TYPE + "horn", KeyCode.NUMPADENTER, KEY_CATEGORY, onKeyPress.apply(KeyTypes.HORN));
+				Keyboard.registerKey(KEY_TYPE + "dead_mans_switch", KeyCode.MULTIPLY, KEY_CATEGORY, onKeyPress.apply(KeyTypes.DEAD_MANS_SWITCH));
+				Keyboard.registerKey(KEY_TYPE + "start_stop_engine", KeyCode.ADD, KEY_CATEGORY, onKeyPress.apply(KeyTypes.START_STOP_ENGINE));
+				Keyboard.registerKey(KEY_TYPE + "bell", KeyCode.SUBTRACT, KEY_CATEGORY, onKeyPress.apply(KeyTypes.BELL));
+				Keyboard.registerKey(KEY_TYPE + "config", KeyCode.DIVIDE, KEY_CATEGORY, () -> GuiTypes.CONFIG.open(MinecraftClient.getPlayer()));
+				Keyboard.registerKey(KEY_TYPE + "sanding", KeyCode.DECIMAL, KEY_CATEGORY, onKeyPress.apply(KeyTypes.SANDING));
+				Keyboard.registerKey(KEY_TYPE + "increase_hand_brake", KeyCode.COMMA, KEY_CATEGORY, onKeyPress.apply(KeyTypes.HAND_BRAKE_UP));
+                Keyboard.registerKey(KEY_TYPE + "zero_hand_brake", KeyCode.PERIOD, KEY_CATEGORY, onKeyPress.apply(KeyTypes.HAND_BRAKE_ZERO));
+                Keyboard.registerKey(KEY_TYPE + "decrease_hand_brake", KeyCode.MINUS, KEY_CATEGORY, onKeyPress.apply(KeyTypes.HAND_BRAKE_DOWN));
+                Keyboard.registerKey(KEY_TYPE + "increase_dynamic_brake", KeyCode.NUMPAD7, KEY_CATEGORY, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_UP));
+                Keyboard.registerKey(KEY_TYPE + "zero_dynamic_brake", KeyCode.NUMPAD4, KEY_CATEGORY, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_ZERO));
+                Keyboard.registerKey(KEY_TYPE + "decrease_dynamic_brake", KeyCode.NUMPAD1, KEY_CATEGORY, onKeyPress.apply(KeyTypes.DYNAMIC_BRAKE_DOWN));
                 
 				Audio.setSoundChannels(ConfigSound.customAudioChannels);
 				break;

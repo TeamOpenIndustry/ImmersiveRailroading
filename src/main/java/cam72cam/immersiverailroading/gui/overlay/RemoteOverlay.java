@@ -165,7 +165,7 @@ public class RemoteOverlay extends GuiBuilder {
 				value = data.emergency ? 1 : 0;
 				break;
 			}
-			case HORN, WHISTLE: {
+			case HORN, WHISTLE, HORN_LOW: {
 				value = data.horn > 0 ? 1 : 0;
 				break;
 			}
@@ -210,6 +210,9 @@ public class RemoteOverlay extends GuiBuilder {
 	
 	private RemoteOverlay find(RemoteControlData data, Matrix4 matrix, int maxx, int maxy, int x, int y) {
 	    float value = getValue(data);
+	    if (readout == Readouts.HORN || readout == Readouts.HORN_LOW || readout == Readouts.WHISTLE) {
+            value = 0;
+        }
 	    if (translucent && value == 0) {
 	        return null;
 	    }
@@ -233,7 +236,10 @@ public class RemoteOverlay extends GuiBuilder {
 	            case BRAKE_PRESSURE:
 	            case INDEPENDENT_BRAKE:
 	            case EMERGENCY:
-	            case WHISTLE, HORN:
+	            case WHISTLE, HORN, HORN_LOW:
+	            case SANDING:
+	            case TRACTIVE_EFFORT:
+	            case BRAKE_CYLINDER_PRESSURE:
 	            case ENGINE:
 	                break;
 	            default:
@@ -308,6 +314,12 @@ public class RemoteOverlay extends GuiBuilder {
 	    }
 	}
 	
+    protected void onMouseClick(RemoteControlData data) {
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW) {
+            sendRemoteControlChange(1);
+        }
+    }
+	
 	public boolean onMouseScroll(double scroll, RemoteControlData data, int maxx, int maxy, int x, int y) {
         if (!MinecraftClient.isReady()) {
             return true;
@@ -320,6 +332,8 @@ public class RemoteOverlay extends GuiBuilder {
         }
 
         if (target != null && !target.toggle) {
+            target.onMouseClick(data);
+            
             float value = target.getValue(data);            
             value += scroll / -50 * ConfigGraphics.ScrollSpeed;
 
@@ -342,6 +356,10 @@ public class RemoteOverlay extends GuiBuilder {
                 value = 1 - value;
             }
         }
+        
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW || readout == Readouts.WHISTLE) {
+            value = 0;
+        }
 
         sendRemoteControlChange(value);
     }
@@ -353,6 +371,9 @@ public class RemoteOverlay extends GuiBuilder {
                     target.onMouseRelease(data);
                 }
                 target = find(data, new Matrix4(), GUIHelpers.getScreenWidth(), GUIHelpers.getScreenHeight(), event.x, event.y);
+                if (target != null) {
+                    target.onMouseClick(data);
+                }
                 return target == null;
             case RELEASE:
                 if (target != null) {

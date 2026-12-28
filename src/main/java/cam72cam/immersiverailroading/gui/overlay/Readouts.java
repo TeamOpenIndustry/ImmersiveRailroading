@@ -26,6 +26,7 @@ public enum Readouts {
     BELL,
     WHISTLE,
     HORN,
+    HORN_LOW,
     ENGINE,
     FRONT_BOGEY_ANGLE,
     REAR_BOGEY_ANGLE,
@@ -108,8 +109,12 @@ public enum Readouts {
                 stock instanceof EntityCoupleableRollingStock coupleable ? coupleable.slackRearPercent : 0;
             case BELL ->
                 stock instanceof Locomotive loco && loco.getBell() > 0 ? 1 : 0;
-            case WHISTLE, HORN ->
+            case WHISTLE ->
                 stock instanceof Locomotive loco ? loco.hornPull : 0;
+            case HORN ->
+                stock instanceof Locomotive loco && !loco.isHornLow() ? loco.hornPull : 0;
+            case HORN_LOW ->
+                stock instanceof Locomotive loco && loco.isHornLow() ? loco.hornPull : 0;
             case ENGINE ->
                 stock instanceof LocomotiveDiesel diesel && diesel.isTurnedOn() ? 1 : 0;
             case FRONT_BOGEY_ANGLE ->
@@ -206,13 +211,12 @@ public enum Readouts {
                     loco.setBell((int) (value * 10));
                 }
             }
-            case WHISTLE, HORN -> {
+            case WHISTLE, HORN, HORN_LOW -> {
                 if (stock instanceof Locomotive loco) {
-                    if (value != 0) {
-                        loco.setHorn(10000, value);
-                    } else {
-                        loco.setHorn(10, value);
+                    if (value != 0 && stock instanceof LocomotiveDiesel diesel) {
+                        diesel.releaseHorns(null);
                     }
+                    loco.setHorn(value != 0 ? 10000 : 10, value, this == HORN_LOW);
                 }
             }
             case ENGINE -> {

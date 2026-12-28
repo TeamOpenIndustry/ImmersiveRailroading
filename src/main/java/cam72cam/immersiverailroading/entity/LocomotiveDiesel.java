@@ -128,6 +128,9 @@ public class LocomotiveDiesel extends Locomotive {
 	@Override
 	public void handleKeyPress(Player source, KeyTypes key, boolean disableIndependentThrottle) {
 	    super.handleKeyPress(source, key, disableIndependentThrottle);
+	    if (key == KeyTypes.HORN || key == KeyTypes.HORN_LOW) {
+	        releaseHorns(null);
+	    }
         if (getDefinition().isLinkedDynBrakeThrottle()) {
             switch (key) {
                 case THROTTLE_UP:
@@ -212,6 +215,30 @@ public class LocomotiveDiesel extends Locomotive {
 		    break;
 		}
 	}
+	
+	private boolean isMoveableHorn(Control<?> c) {
+	    return c.part.type.equals(ModelComponentType.HORN_CONTROL_X) && (c.rotation || c.translation) && !c.toggle && !c.press;
+	}
+	
+	private boolean isHornActive(Control<?> c) {
+	    if (c.part.type != ModelComponentType.HORN_CONTROL_X
+	            && c.part.type != ModelComponentType.HORN_LOW_CONTROL_X) {
+	        return false;
+	    }
+	    float pos = getControlPosition(c);
+	    return isMoveableHorn(c) ? pos < 0.4f || pos > 0.6f : pos > 0;
+	}
+
+	public void releaseHorns(Control<?> used) {
+	    for (ModelComponentType type : new ModelComponentType[] {
+	            ModelComponentType.HORN_CONTROL_X, ModelComponentType.HORN_LOW_CONTROL_X}) {
+	        for (Control<?> c : getDefinition().getModel().getControls(type)) {
+	            if (used == null || !c.controlGroup.equals(used.controlGroup)) {
+	                setControlPosition(c, isMoveableHorn(c) ? 0.5f : 0);
+	            }
+	        }
+	    }
+	}
 
 	@Override
 	public boolean providesElectricalPower() {
@@ -282,10 +309,23 @@ public class LocomotiveDiesel extends Locomotive {
 		if (getWorld().isClient) {
 			return;
 		}
-
-		OptionalDouble control = getDefinition().getModel().getControls(ModelComponentType.HORN_CONTROL_X).stream().mapToDouble(this::getControlPosition).max();
-		if (control.isPresent() && control.getAsDouble() > 0) {
-			this.setHorn(10, hornPlayer);
+		
+		boolean high = false;
+		boolean low = false;
+		for (Control<?> c : getDefinition().getModel().getControls(ModelComponentType.HORN_CONTROL_X)) {
+		    float pos = getControlPosition(c);
+		    if (isMoveableHorn(c)) {
+		        high |= pos > 0.6f;
+		        low  |= pos < 0.4f;
+		    } else {
+		        high |= pos > 0;
+		    }
+		}
+		for (Control<?> c : getDefinition().getModel().getControls(ModelComponentType.HORN_LOW_CONTROL_X)) {
+		    low |= getControlPosition(c) > 0;
+		}
+		if (high || low) {
+		    setHorn(10, hornPlayer, !high);
 		}
 
 		float engineTemperature = getEngineTemperature();
@@ -383,6 +423,9 @@ public class LocomotiveDiesel extends Locomotive {
                 setThrottle(getControlPosition(component)*2 - 1);
                 break;
 	    }
+	    if (isHornActive(component)) {
+	        releaseHorns(component);
+	    }
 	}
 
 	@Override
@@ -395,10 +438,19 @@ public class LocomotiveDiesel extends Locomotive {
 			// Make sure reverser is sync'd
 		    getDefinition().getModel().getControls(ModelComponentType.REVERSER_X).stream().forEach(c -> setControlPosition(c, getReverser() / -2 + 0.5f));
 		}
+		if (isMoveableHorn(component) && !getDefinition().getHornSus()) {
+		    setControlPosition(component, 0.5f);
+		}
+		if (isHornActive(component)) {
+		    releaseHorns(component);
+		}
 	}
 	
 	@Override
 	protected float defaultControlPosition(Control<?> control) {
+	    if (isMoveableHorn(control)) {
+	        return 0.5f;
+	    }
 	    switch (control.part.type) {
             case THROTTLE_DYN_BRAKE_X:
                 return 0.5f;

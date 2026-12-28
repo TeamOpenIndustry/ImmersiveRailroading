@@ -80,6 +80,10 @@ public abstract class Locomotive extends FreightTank{
 	@TagSync
 	@TagField(value = "HORN_PULL")
 	public float hornPull;
+	
+	@TagSync
+	@TagField("HORN_LOW")
+	protected boolean hornLow = false;
 
 	@TagSync
 	@TagField("BELL")
@@ -197,8 +201,9 @@ public abstract class Locomotive extends FreightTank{
 
 		switch(key) {
 			case HORN:
-				setHorn(10, source.getUUID());
-				break;
+			case HORN_LOW:
+			    setHorn(10, source.getUUID(), key == KeyTypes.HORN_LOW);
+			    break;
 			case BELL:
 				if (this.getDefinition().toggleBell) {
 					if (bellKeyTimeout == 0) {
@@ -755,8 +760,12 @@ public abstract class Locomotive extends FreightTank{
 			this.reverser = newReverser;
 		}
 	}
-
+	
 	public void setHorn(int val, UUID uuid) {
+	    setHorn(val, uuid, false);
+	}
+
+	public void setHorn(int val, UUID uuid, boolean isLow) {
 		if (uuid == null) {
 			// Legacy API
 			hornPull = 1;
@@ -767,16 +776,27 @@ public abstract class Locomotive extends FreightTank{
 		}
 		if (hornPlayer == null || hornPlayer.equals(uuid)) {
 			hornTime = val;
+			hornLow = isLow;
 		}
 	}
 
 	public void setHorn(int time, float value) {
 		hornTime = time;
 		hornPull = value;
+		hornLow = false;
 	}
+	
+	public void setHorn(int time, float value, boolean isLow) {
+	    setHorn(time, value);
+        hornLow = isLow;
+    }
 
 	public int getHornTime() {
 		return hornTime;
+	}
+	
+	public boolean isHornLow() {
+	    return hornLow;
 	}
 
 	public Entity getHornPlayer() {
