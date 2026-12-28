@@ -90,7 +90,7 @@ public abstract class LocomotiveDefinition extends FreightDefinition {
             muliUnitCapable = properties.getValue("multi_unit_capable").asBoolean();
         }
         isLinkedBrakeThrottle = properties.getValue("isLinkedBrakeThrottle").asBoolean();
-        isLinearTrainBrakeControl = properties.getValue("linear_train_brake_control").asBoolean();
+        isLinearTrainBrakeControl = properties.getValue("linear_train_brake_control").asBoolean(false);
         toggleBell = properties.getValue("toggle_bell").asBoolean();
         isCog = properties.getValue("cog").asBoolean();
         speedLimiter = properties.getValue("speed_limiter").asBoolean(true);
