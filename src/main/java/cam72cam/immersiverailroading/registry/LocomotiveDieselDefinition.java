@@ -30,6 +30,7 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
     private int dynamicBrake;
     private boolean isLinkedDynBrakeThrottle;
     private boolean isLinkedBrakeDynBrake;
+    private float rpmDelta;
 
     public LocomotiveDieselDefinition(String defID, DataBlock data) throws Exception {
         super(LocomotiveDiesel.class, defID, data);
@@ -72,6 +73,7 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
                 overriddenFuels = Collections.emptyMap();
             }
             hasDynamicTractionControl = properties.getValue("dynamic_traction_control").asBoolean();
+            rpmDelta = properties.getValue("rpm_delta").asFloat(0.01f);
         } else {
             fuelCapacity_l = 0;
             overriddenFuels = Collections.emptyMap();
@@ -149,5 +151,9 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
     
     public SoundDefinition getHornLow() {
         return hornLow;
+    }
+    
+    public float getRPMDelta() {
+        return rpmDelta;
     }
 }
