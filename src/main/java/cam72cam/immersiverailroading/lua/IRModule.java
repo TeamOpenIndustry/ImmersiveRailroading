@@ -87,7 +87,7 @@ public class IRModule implements LuaModule {
     }
     
     @LuaFunction
-    protected LuaValue setPerformance(LuaValue performanceType, LuaValue val) {
+    public LuaValue setPerformance(LuaValue performanceType, LuaValue val) {
         if (stock instanceof Locomotive loco) {
             loco.setPerformance(performanceType, val);
         }
@@ -95,7 +95,7 @@ public class IRModule implements LuaModule {
     }
 
     @LuaFunction
-    protected LuaValue getPerformance(LuaValue type) {
+    public LuaValue getPerformance(LuaValue type) {
         if (stock instanceof Locomotive loco) {
             return loco.getPerformance(type);
         }
@@ -603,8 +603,9 @@ public class IRModule implements LuaModule {
     }
     
     @LuaFunction
-    public void setGuiText(LuaValue identifier, LuaValue value) {
+    public LuaValue setGuiText(LuaValue identifier, LuaValue value) {
         stock.setGuiText(identifier.tostring(), value.tostring());
+        return NIL; 
     }
 
 }
