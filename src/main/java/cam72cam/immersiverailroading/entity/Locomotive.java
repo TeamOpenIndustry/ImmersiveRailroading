@@ -24,10 +24,8 @@ import cam72cam.mod.serialization.StrictTagMapper;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.world.World;
 
-import java.util.List;
 import java.util.OptionalDouble;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public abstract class Locomotive extends FreightTank{
 	public int brakeCooldown;

@@ -121,7 +121,7 @@ public class IRModule implements LuaModule {
     @LuaFunction
     public LuaValue getTrainBrake() {
         if (stock instanceof Locomotive) {
-            float brake = ((Locomotive) stock).getTrainBrake();
+            float brake = ((Locomotive) stock).getTrainBrakePos();
             return LuaValue.valueOf(brake);
         }
 

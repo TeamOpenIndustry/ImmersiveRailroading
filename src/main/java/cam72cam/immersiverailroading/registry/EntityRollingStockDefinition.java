@@ -8,10 +8,6 @@ import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock.Coupler
 import cam72cam.immersiverailroading.sound.*;
 import cam72cam.immersiverailroading.util.floor.NavMesh;
 import cam72cam.immersiverailroading.model.part.Door;
-import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition.ControlSoundsDefinition;
-import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition.LightDefinition;
-import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition.ScriptDefinition;
-import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition.ScriptType;
 import cam72cam.immersiverailroading.util.*;
 import cam72cam.immersiverailroading.gui.overlay.GuiBuilder;
 import cam72cam.immersiverailroading.gui.overlay.Readouts;
@@ -376,7 +372,7 @@ public abstract class EntityRollingStockDefinition {
         this.navMesh = new NavMesh(this);
 
         this.renderComponents = new EnumMap<>(ModelComponentType.class);
-        for (ModelComponent component : model.allComponents) {
+        for (ModelComponent component : stockModel.allComponents) {
             renderComponents.computeIfAbsent(component.type, v -> new ArrayList<>()).add(0, component);
         }
 

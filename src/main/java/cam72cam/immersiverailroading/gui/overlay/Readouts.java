@@ -2,7 +2,6 @@ package cam72cam.immersiverailroading.gui.overlay;
 
 import cam72cam.immersiverailroading.entity.*;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock.CouplerType;
-import cam72cam.immersiverailroading.library.unit.PressureDisplayType;
 import cam72cam.immersiverailroading.model.LocomotiveModel;
 import cam72cam.immersiverailroading.model.StockModel;
 
@@ -86,7 +85,7 @@ public enum Readouts {
             case REVERSER ->
                 stock instanceof Locomotive loco ? (loco.getReverser() + 1) / 2 : 0;
             case TRAIN_BRAKE ->
-                stock instanceof Locomotive loco ? loco.getTrainBrake() : 0;
+                stock instanceof Locomotive loco ? loco.getTrainBrakePos() : 0;
             case TRAIN_BRAKE_LEVER ->
                 stock.getDefinition().isLinearBrakeControl() ? TRAIN_BRAKE.getValue(stock) : lever;
             case INDEPENDENT_BRAKE ->

@@ -20,8 +20,6 @@ import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.model.ModelLoader;
 import cam72cam.mod.model.mesh.Model;
 import cam72cam.mod.render.OptiFine;
-import cam72cam.mod.render.Particle.VanillaParticles;
-import cam72cam.mod.render.obj.OBJRender;
 import cam72cam.mod.render.common.ModelConfig;
 import cam72cam.mod.render.common.ModelRenderer;
 import cam72cam.mod.render.opengl.RenderState;

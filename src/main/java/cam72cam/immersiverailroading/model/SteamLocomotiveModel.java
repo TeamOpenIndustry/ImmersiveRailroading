@@ -21,8 +21,6 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
 
     private final PartSound idleSounds;
     
-    private VanillaParticle fireParticle;
-
     public SteamLocomotiveModel(LocomotiveSteamDefinition def) throws Exception {
         super(def);
         idleSounds = new PartSound(def.idle, true, 40, ConfigSound.SoundCategories.Locomotive.Steam::idle);
@@ -65,7 +63,7 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
         chimney = SteamChimney.get(provider);
         pressureValve = PressureValve.get(provider, def.pressure);
         
-        fireParticle = VanillaParticle.get(provider, ModelComponentType.FIRE_PARTICLE_X);
+        VanillaParticle.get(provider, ModelComponentType.FIRE_PARTICLE_X);
 
         super.parseComponents(provider, def);
     }
