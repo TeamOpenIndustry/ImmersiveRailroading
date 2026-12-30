@@ -397,15 +397,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 					}
 				});
 			}
-			break;
-		case 7:
-			if (this instanceof TileRail tr && tr.info != null && tr.info.settings.type == TrackItems.TURNTABLE
-					&& tr.info.settings.nearPointData.posType() != TrackPositionType.FIXED) {
-				// Version 7 kept the placement yaw but snapped the pivot to the parent block center.
-				Vec3d center = tr.info.getTableCenter();
-				Vec3d offset = new Vec3d(0.5 - center.x, 0, 0.5 - center.z);
-				tr.info = tr.info.with(m -> m.placementInfo = m.placementInfo.offset(offset));
-			}
 		}
 		if(ConfigDebug.convertNegativeBedHeight && bedHeight < 0) {
 			bedHeight = 0.001f;
@@ -414,7 +405,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 	@Override
 	public void save(TagCompound nbt) {
-		nbt.setInteger("version", 8);
+		nbt.setInteger("version", 7);
 	}
 
 	public TileRail getParentTile() {
