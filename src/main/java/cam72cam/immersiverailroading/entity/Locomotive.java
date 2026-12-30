@@ -4,10 +4,12 @@ import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.entity.physics.SimulationState;
 import cam72cam.immersiverailroading.items.ItemRadioCtrlCard;
+import cam72cam.immersiverailroading.items.ItemWirelessRemoteControl;
 import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.model.part.Control;
 import cam72cam.immersiverailroading.physics.MovementTrack;
 import cam72cam.immersiverailroading.registry.LocomotiveDefinition;
+import cam72cam.immersiverailroading.remote_control.RemoteControlData;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.util.MathUtil;
@@ -63,6 +65,7 @@ public abstract class Locomotive extends FreightTank{
     @TagSync
     @TagField("COMPRESSOR")
     private boolean isLowAir = false;
+
     @TagSync
     @TagField("COMPRESSOR_ACTIVE")
     public boolean compressorActive = true;
@@ -74,6 +77,7 @@ public abstract class Locomotive extends FreightTank{
 	@TagSync
 	@TagField(value = "HORN_PLAYER", mapper = StrictTagMapper.class)
 	protected UUID hornPlayer = null;
+	
 	@TagSync
 	@TagField(value = "HORN_PULL")
 	public float hornPull;
@@ -267,7 +271,7 @@ public abstract class Locomotive extends FreightTank{
             emergencyBrake = false;
 			break;
 		case DEAD_MANS_SWITCH:
-			if (deadManChangeTimeout == 0) { 
+			if (deadManChangeTimeout == 0 && getWorld().isServer) {
 				deadMansSwitch = !deadMansSwitch;
 				if (deadMansSwitch) {
 					source.sendMessage(ChatText.DEADMANS_SWITCH_ENABLED.getMessage());
@@ -351,6 +355,7 @@ public abstract class Locomotive extends FreightTank{
 		}
 	}
 
+	// TODO switch case
 	@Override
 	public void onDragRelease(Control<?> control) {
 	    super.onDragRelease(control);
@@ -417,10 +422,29 @@ public abstract class Locomotive extends FreightTank{
 				data.write();
 			}
 			else {
-				player.sendMessage(ChatText.RADIO_CANT_LINK.getMessage(this.getDefinition().name()));;
+				player.sendMessage(ChatText.RADIO_CANT_LINK.getMessage(this.getDefinition().name()));
 			}
 			return ClickResult.ACCEPTED;
 		}
+		if (player.getHeldItem(hand).is(IRItems.ITEM_WIRELESS_REMOTECONTROL ) && player.hasPermission(Permissions.LOCOMOTIVE_CONTROL)) {
+            if (getWorld().isClient) {
+                return ClickResult.ACCEPTED;
+            }
+            if(this.gauge.isModel() || this.getDefinition().getRadioCapability() || !Config.ConfigBalance.RadioEquipmentRequired) {
+                ItemWirelessRemoteControl.Data data = new ItemWirelessRemoteControl.Data(player.getHeldItem(hand));
+                if (player.isCrouching()) {
+                    player.sendMessage(data.linked == null ? ChatText.WIRELESS_REMOTECONTROL_NOLINK.getMessage() : ChatText.WIRELESS_REMOTECONTROL_UNLINK.getMessage());
+                    data.linked = null;
+                } else {
+                    player.sendMessage(data.linked == null ? ChatText.WIRELESS_REMOTECONTROL_LINK.getMessage() : ChatText.WIRELESS_REMOTECONTROL_RELINK.getMessage());
+                    data.linked = this.getUUID();
+                }
+                data.write();
+            } else {
+                player.sendMessage(ChatText.WIRELESS_REMOTECONTROL_CANTLINK.getMessage(this.getDefinition().name()));;
+            }
+            return ClickResult.ACCEPTED;
+        }
 		return super.onClick(player, hand);
 	}
 
@@ -456,11 +480,18 @@ public abstract class Locomotive extends FreightTank{
 		    }
 			
 			if (deadMansSwitch && !this.getCurrentSpeed().isZero()) {
-				boolean hasDriver = this.getPassengers().stream().anyMatch(Entity::isPlayer);
-				if (!hasDriver) {
+				boolean hasDriverOnTrain = getTrain().stream()
+											 .filter(t -> t instanceof Locomotive || t instanceof Tender)
+											 .flatMap(t -> t.getPassengers().stream())
+											 .anyMatch(Entity::isPlayer);
+				if (!hasDriverOnTrain) {
 					this.setThrottle(0);
 					this.setTrainBrake(1);
 				}
+			}
+			if (emergency) {
+				this.setThrottle(0);
+				this.setTrainBrake(1);
 			}
 			if (hornTime > 0) {
 				hornTime--;
@@ -844,9 +875,22 @@ public abstract class Locomotive extends FreightTank{
     	} else {
     		this.emergency = false;
     	}
-    }
+	}
     
     public boolean getEmergency() {
     	return emergency;
     }
+    
+	public RemoteControlData getRemoteControlData() {
+		RemoteControlData data = new RemoteControlData();	    
+	    data.throttle = getThrottle();
+	    data.brakePressure = getBrakePressure();
+	    data.indBrake = getIndependentBrake();
+	    data.reverser = getReverser();
+	    data.speed = getCurrentSpeed();
+	    data.emergency = getEmergency();
+	    data.horn = hornPull;
+
+	    return data;
+	}
 }

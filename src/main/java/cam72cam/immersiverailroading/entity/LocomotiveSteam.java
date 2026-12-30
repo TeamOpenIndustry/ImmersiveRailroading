@@ -3,11 +3,13 @@ package cam72cam.immersiverailroading.entity;
 import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.Config.ConfigBalance;
 import cam72cam.immersiverailroading.inventory.SlotFilter;
+import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.GuiTypes;
 import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.Permissions;
 import cam72cam.immersiverailroading.library.unit.PressureDisplayType;
 import cam72cam.immersiverailroading.model.part.Control;
+import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
 import cam72cam.immersiverailroading.registry.LocomotiveSteamDefinition;
 import cam72cam.immersiverailroading.util.BurnUtil;
 import cam72cam.immersiverailroading.util.FluidQuantity;
@@ -20,11 +22,13 @@ import cam72cam.mod.fluid.Fluid;
 import cam72cam.mod.fluid.FluidStack;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.serialization.TagMapper;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class LocomotiveSteam extends Locomotive {
 	// PSI
@@ -137,9 +141,7 @@ public class LocomotiveSteam extends Locomotive {
 		this.setBoilerTemperature(ambientTemperature());
 		this.setBoilerPressureBar(0);
 		
-		for (Integer slot : burnTime.keySet()) {
-			burnTime.put(slot, 0);
-		}
+		burnTime.replaceAll((_, _) -> 0);
 	}
 
 	@Override
@@ -152,6 +154,17 @@ public class LocomotiveSteam extends Locomotive {
 		return (getDefinition().cab_forward ? -1 : 1) * super.simulateWheelSlip();
 	}
 
+	@Override
+	public void setup(EntityRollingStockDefinition def, Gauge gauge, String texture) {
+		super.setup(def, gauge, texture);
+		if (def instanceof LocomotiveSteamDefinition steamDef && steamDef.defaultTenderFeed) {
+			//Apply default tender feed setting
+			steamDef.getModel().getControls()
+			        .stream()
+			        .filter(x -> x.part.type == ModelComponentType.TENDER_FEED_CONTROL_X)
+			        .forEach(c -> setControlPosition(c, 1));
+		}
+	}
 
 	@Override
 	public void onTick() {
@@ -178,24 +191,23 @@ public class LocomotiveSteam extends Locomotive {
 
 		EntityCoupleableRollingStock stock = this;
 		CouplerType coupler = getDefinition().cab_forward ? CouplerType.FRONT : CouplerType.BACK;
-		while (coupler != null && stock.getCoupled(coupler) instanceof Tender) {
-			Tender tender = (Tender) stock.getCoupled(coupler);
+		while (coupler != null && stock.getCoupled(coupler) instanceof Tender tender) {
 
-			// Only drain 10mb at a time from the tender
+            // Only drain 10mb at a time from the tender
 			int desiredDrain = 10;
 			if (getTankCapacity().MilliBuckets() - getServerLiquidAmount() >= 10) {
-				theTank.drain(tender.theTank, desiredDrain, false);
+				theTank.drain(tender.theTank, desiredDrain, TransferContext.EXECUTE);
 			}
 
-			if (this.getTickCount() % 20 == 0 && this.getDefinition().tender_auto_feed) {
+			if (this.getTickCount() % 20 == 0 && this.isAutoFeedEnabled()) {
 				// Top off stacks
 				for (int slot = 2; slot < this.cargoItems.getSlotCount(); slot ++) {
 					if (BurnUtil.getBurnTime(this.cargoItems.get(slot)) != 0) {
 						for (int tenderSlot = 0; tenderSlot < tender.cargoItems.getSlotCount(); tenderSlot ++) {
 							if (this.cargoItems.get(slot).is(tender.cargoItems.get(tenderSlot))) {
 								if (this.cargoItems.get(slot).getLimit() > this.cargoItems.get(slot).getCount()) {
-									ItemStack extracted = tender.cargoItems.extract(tenderSlot, 1, false);
-									this.cargoItems.insert(slot, extracted, false);
+									ItemStack extracted = tender.cargoItems.extract(tenderSlot, 1, TransferContext.EXECUTE);
+									this.cargoItems.insert(slot, extracted, TransferContext.EXECUTE);
 								}
 							}
 						}
@@ -227,8 +239,7 @@ public class LocomotiveSteam extends Locomotive {
 					remainingTime = (int) (BurnUtil.getBurnTime(stack) /gauge.scale() * (Config.ConfigBalance.locoSteamFuelEfficiency / 100.0));
 					burnTime.put(slot, remainingTime);
 					burnMax.put(slot, remainingTime);
-					stack.setCount(stack.getCount()-1);
-					this.cargoItems.set(slot, stack);
+					BurnUtil.consume(this.cargoItems, slot, stack);
 				} else {
 					burnTime.put(slot, remainingTime - 1);
 				}
@@ -296,7 +307,7 @@ public class LocomotiveSteam extends Locomotive {
 		if (throttle != 0 && boilerPressurePSI > 0) {
 			double burnableSlots = this.cargoItems.getSlotCount()-2;
 			double maxKCalTick = burnableSlots * coalEnergyKCalTick();
-			double maxPressureTick = maxKCalTick / (this.getTankCapacity().MilliBuckets() / 1000);
+			double maxPressureTick = maxKCalTick / (this.getTankCapacity().MilliBuckets() / 1000.0);
 			maxPressureTick = maxPressureTick * 0.8; // 20% more pressure gen energyCapability to balance heat loss
 			
 			float delta = (float) (throttle * maxPressureTick);
@@ -306,13 +317,13 @@ public class LocomotiveSteam extends Locomotive {
 		}
 		
 		if (waterUsed != 0) {
-            waterUsed *= Config.ConfigBalance.locoWaterUsage;
-            waterUsed += drainRemainder;
-            if (waterUsed > 0 && theTank.getContents() != null) {
-                theTank.drain(new FluidStack(theTank.getContents().getFluid(), (int) Math.floor(waterUsed)), false);
-                drainRemainder = waterUsed % 1;
-            }
-        }
+			waterUsed *= Config.ConfigBalance.locoWaterUsage;
+			waterUsed += drainRemainder;
+			if (waterUsed > 0 && theTank.getContents() != null) {
+				theTank.drain(new FluidStack(theTank.getContents().getFluid(), (int) Math.floor(waterUsed)), TransferContext.EXECUTE);
+				drainRemainder = waterUsed % 1;
+			}
+		}
 		
 		setBoilerPressureBar(boilerPressurePSI * PressureDisplayType.psiToBar);
 		setBoilerTemperature(Math.max(boilerTemperature, ambientTemperature()));
@@ -429,5 +440,30 @@ public class LocomotiveSteam extends Locomotive {
 
 	public void setCylinderDrains(boolean enabled) {
 	    getDefinition().getModel().getControls(ModelComponentType.CYLINDER_DRAIN_CONTROL_X).stream().forEach(c -> setControlPosition(c, enabled ? 1 : 0));
+	}
+
+	public boolean isAutoFeedEnabled() {
+		// This could be optimized to once-per-tick, but I'm not sure that is necessary
+		List<Control<?>> autoRefuel = getDefinition().getModel().getControls()
+		                                             .stream()
+		                                             .filter(x -> x.part.type == ModelComponentType.TENDER_FEED_CONTROL_X)
+		                                             .collect(Collectors.toList());
+		if (!autoRefuel.isEmpty()) {
+			return autoRefuel.stream().anyMatch(c -> getControlPosition(c) == 1);
+		} else {
+			return getDefinition().defaultTenderFeed;
+		}
+	}
+
+	public void setAutoFeed(boolean enabled) {
+		// This could be optimized to once-per-tick, but I'm not sure that is necessary
+		List<Control<?>> autoRefuel = getDefinition().getModel().getControls()
+		                                             .stream()
+		                                             .filter(x -> x.part.type == ModelComponentType.TENDER_FEED_CONTROL_X)
+		                                             .collect(Collectors.toList());
+
+		for (Control<?> ctrl : autoRefuel) {
+			setControlPosition(ctrl, enabled ? 1 : 0);
+		}
 	}
 }

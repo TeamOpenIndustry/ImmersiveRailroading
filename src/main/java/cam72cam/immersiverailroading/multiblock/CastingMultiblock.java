@@ -14,6 +14,7 @@ import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
+import cam72cam.mod.resource.TransferContext;
 import cam72cam.mod.sound.Audio;
 import cam72cam.mod.sound.SoundCategory;
 import cam72cam.mod.sound.StandardSound;
@@ -202,7 +203,7 @@ public class CastingMultiblock extends Multiblock {
 							if (!hasPower()) {
 								break;
 							}
-							energy.extract(powerRequired(), false);
+							energy.extract(powerRequired(), TransferContext.EXECUTE);
 							stack.shrink(1);
 							fluidTe.setCraftProgress(fluidTe.getCraftProgress() + cost);
 						}
@@ -289,7 +290,7 @@ public class CastingMultiblock extends Multiblock {
 			}
 			
 			if (offset.equals(power)) {
-				energy.extract(powerRequired(), false);
+				energy.extract(powerRequired(), TransferContext.EXECUTE);
 			}
 		}
 
