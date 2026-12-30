@@ -15,6 +15,7 @@ public class TrackGag extends TrackBase {
 		TileRailGag tileGag = (TileRailGag) super.placeTrack(actuallyPlace);
 		
 		tileGag.setFlexible(isFlexible());
+		tileGag.railBedCache = builder.info.settings.railBed;
 		
 		return tileGag;
 	}

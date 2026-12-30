@@ -17,8 +17,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-//TODO @cam72cam use Vec3i and Vec3i
+import java.util.function.Consumer;
 
 @SuppressWarnings("incomplete-switch")
 public abstract class BuilderBase {
@@ -53,32 +52,35 @@ public abstract class BuilderBase {
 	}
 	
 	public void build() {
-		/*
-		Assume we have already tested.
-		There are a few edge cases which break with overlapping split builders
-		if (!canBuild()) {
-			return ;
-		}
-		*/
+		build(rail -> {});
+	}
+
+	protected void build(Consumer<TileRail> initializeRail) {
+		// The whole layout was checked before placing any overlapping segments.
 		Set<Vec3i> allTrackPositions = new HashSet<>();
 		for (TrackBase track : tracks) {
 			allTrackPositions.add(track.getPos());
 		}
 
+		boolean placeRailGag = info.settings.railBlockPlacementSetting.placeRailGag();
 		for (TrackBase track : tracks) {
 			if (!track.isOverTileRail()) {
-				track.placeTrack(true).markDirty();
+				if(track instanceof TrackRail) {
+					TileRail tileRail = (TileRail) track.placeTrack(true);
+					initializeRail.accept(tileRail);
+					tileRail.markDirty();
+					tileRail.onNeighborChange(tileRail.getPos());
+				} else if (placeRailGag) {
+					track.placeTrack(true).markDirty();
+				}
 
 				// TODO: Advanced embankment placer
 				Vec3i bedFillPos = track.getBedFillPos();
 				if (!allTrackPositions.contains(bedFillPos)) {
 					track.tryPlaceBedFill();
 				}
-			} else {
-				// Track -> Base?
-				// To
-				// Track -> Placed -> Base?
-
+			} else if (placeRailGag) {
+				// Preserve the overlapping gag under the existing main rail.
 				TileRail rail = world.getBlockEntity(track.getPos(), TileRail.class);
 				TileRailBase placed = track.placeTrack(false);
 				placed.setReplaced(rail.getReplaced());
@@ -113,14 +115,14 @@ public abstract class BuilderBase {
 	}
 	
 	public int costBed() {
-		//TODO more accurate
-		return (int) Math.ceil(this.tracks.size() * 0.1 * ConfigBalance.BedCostMultiplier);
+		// TODO: Drop the table adjustment when the temporary upper layer is removed.
+		return (int) Math.ceil((info.settings.type.isTable() ? tracks.size() / 2 : tracks.size()) * 0.1 * ConfigBalance.BedCostMultiplier);
 	}
 
 	public int costFill() {
 		int fillCount = 0;
 		for (TrackBase track : tracks) {
-			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+			if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
 				fillCount += 1;
 			}
 		}
@@ -147,7 +149,7 @@ public abstract class BuilderBase {
 					}
 				}
 			}
-			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+			if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
 				world.setToAir(track.getPos().down());
 			}
 		}

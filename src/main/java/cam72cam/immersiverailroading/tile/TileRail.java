@@ -8,12 +8,14 @@ import cam72cam.immersiverailroading.entity.physics.Simulation;
 import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
+import cam72cam.immersiverailroading.track.BuilderBase;
 import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.util.MathUtil;
+import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Rotation;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.TagCompound;
@@ -26,6 +28,12 @@ import java.util.List;
 public class TileRail extends TileRailBase {
 	@TagField("info")
 	public RailInfo info;
+
+	@TagField(value = "subInfos", mapper = RailInfo.subInfosMapper.class)
+	public List<RailInfo> subInfos;
+
+	@TagField(value = "subInfoPos", mapper = Vec3iListMapper.class)
+	public List<Vec3i> subInfoPos;
 
 	@TagField("tableIndex")
 	private int tableIndex;
@@ -62,45 +70,34 @@ public class TileRail extends TileRailBase {
 		if (state != info.switchState) {
 			info = info.with(b -> b.switchState = state);
 			this.markDirty();
+
+			TileRail parent = getParentTileWithoutDamage();
+			if (parent != null && parent != this) {
+				parent.info = parent.info.with(b -> b.switchState = state);
+				if (info.switchBranchIndex > 1 && parent.subInfos != null && !parent.subInfos.isEmpty()) {
+					parent.subInfos.set(info.switchBranchIndex - 2, info);
+				}
+				parent.markDirty();
+			}
 		}
 	}
 
-	public void setTurnTablePosition(float angle) {
-
-		angle = ((angle % 360) + 360) % 360;
-		int slotsPerCircle = Config.ConfigBalance.AnglePlacementSegmentation * 4;
-		// 0 -> slotsPerCircle
-		int dest = Math.round((angle / (360f / slotsPerCircle)));
-
-		// This is probably stupidly overcomplicated, but it works...
-		int delta = MathUtil.deltaMod(tableIndex, dest, slotsPerCircle);
-		int deltaOpp = MathUtil.deltaMod(tableIndex + slotsPerCircle/2, dest, slotsPerCircle);
-		if (Math.abs(MathUtil.deltaMod(0, delta + slotsPerCircle, slotsPerCircle)) < Math.abs(MathUtil.deltaMod(0, deltaOpp + slotsPerCircle, slotsPerCircle))) {
-			dest = (tableIndex + delta) % slotsPerCircle;
-		} else {
-			dest = (tableIndex + deltaOpp) % slotsPerCircle;
-		}
-
-		// Force 180
-		if (dest == tableIndex) {
-			dest = dest + slotsPerCircle/2;
-		}
-
-		// Normalize
-		dest = (dest + slotsPerCircle) % slotsPerCircle;
-
-		this.tableIndex = dest;
+	public void clickOnTurnTable(Vec3d hit) {
+		Vec3d fromCenter = hit.subtract(info.getTableCenter().add(getPos()));
+		float angle = info.placementInfo.yaw - VecUtil.toYaw(fromCenter);
+		int slotsPerCircle = PlacementInfo.segmentation() * 4;
+		int half = slotsPerCircle / 2;
+		int dest = (int) Math.round(angle / (360d / slotsPerCircle));
+		// Opposite slots share the same track axis. Use the closest one, or turn around if already aligned.
+		int delta = Math.floorMod(dest - tableIndex + half / 2, half) - half / 2;
+		tableIndex = Math.floorMod(tableIndex + (delta == 0 ? half : delta), slotsPerCircle);
 	}
 
-	public void clickOnTransferTable(TileRail parent, Vec3i pos){
-		int halfGauge = (int) Math.floor((parent.info.settings.gauge.value() * 1.1 + 0.5) / 2);
-		int width = parent.info.settings.transfertableEntrySpacing * (parent.info.settings.transfertableEntryCount - 1) + halfGauge + 2;
-		Vec3i mainOffset = new Vec3i(-width / 2, 1, parent.info.settings.length/2)
-				             .rotate(Rotation.from(parent.info.placementInfo.facing()));
-
-		Vec3i offset = pos.subtract(parent.getPos().subtract(mainOffset)).rotate(Rotation.from(parent.info.placementInfo.facing().getOpposite()));
-
-		this.tableIndex = MathUtil.clamp(Math.round(Math.abs((float) offset.x) / this.info.settings.transfertableEntrySpacing), 0, info.settings.transfertableEntryCount - 1);
+	public void clickOnTransferTable(Vec3d hit) {
+		Vec3d near = info.placementInfo.placementPosition.add(getPos());
+		Vec3d localHit = hit.subtract(near).rotateYaw(-info.placementInfo.yaw);
+		this.tableIndex = MathUtil.clamp((int) Math.round(-localHit.x / info.settings.transfertableEntrySpacing),
+				0, info.settings.transfertableEntryCount - 1);
 	}
 
 	@Override
@@ -110,20 +107,15 @@ public class TileRail extends TileRailBase {
 		if(getWorld().isServer && info != null && info.settings.type.isTable()){
 			boolean shouldUpdate = false;
 			if (info.settings.type == TrackItems.TURNTABLE) {
-				int slotsPerCircle = Config.ConfigBalance.AnglePlacementSegmentation * 4;
-				float desiredPosition = (360f / slotsPerCircle) * tableIndex;
+				int slotsPerCircle = PlacementInfo.segmentation() * 4;
+				double desiredPosition = (360d / slotsPerCircle) * Math.floorMod(tableIndex, slotsPerCircle);
 				double speed = Config.ConfigBalance.TurnTableSpeed;
 				if (desiredPosition != info.tablePos) {
-					if (Math.abs(desiredPosition - info.tablePos) < speed) {
+					double delta = MathUtil.trueModulus(desiredPosition - info.tablePos + 180, 360) - 180;
+					if (Math.abs(delta) <= speed) {
 						info = info.with(b -> b.tablePos = desiredPosition);
 					} else {
-						// Again, this math is horrific and is probably wayyyyy overcomplicated
-						double dp = MathUtil.deltaAngle(info.tablePos + speed, desiredPosition);
-						double dn = MathUtil.deltaAngle(info.tablePos - speed, desiredPosition);
-						dp = MathUtil.deltaAngle(0, dp + 360);
-						dn = MathUtil.deltaAngle(0, dn + 360);
-						double delta = Math.abs(dp) < Math.abs(dn) ? speed : -speed;
-						info = info.with(b -> b.tablePos = (((b.tablePos + delta) % 360) + 360) % 360);
+						info = info.with(b -> b.tablePos = MathUtil.trueModulus(b.tablePos + Math.copySign(speed, delta), 360));
 					}
 					shouldUpdate = true;
 				}
@@ -141,6 +133,7 @@ public class TileRail extends TileRailBase {
 					shouldUpdate = true;
 				}
 			}
+
 			if(shouldUpdate){
 				this.markDirty();
 				int maxRange = Math.max(info.settings.length, info.settings.transfertableEntrySpacing * info.settings.transfertableEntryCount);
@@ -149,6 +142,28 @@ public class TileRail extends TileRailBase {
 					stock.states.forEach(state -> state.dirty = true);
 					Simulation.forceQuickUpdates = true;
 				}
+			}
+		}
+
+		// Older switches stored the diverging route only on the branch tile.
+		if (!getWorld().isServer || info == null || info.switchBranchIndex != 0) return;
+		if (info.settings.type == TrackItems.SWITCH) {
+			info = info.with(m -> m.switchBranchIndex = 1);
+			markDirty();
+		} else if (info.settings.type == TrackItems.TURN || info.settings.type == TrackItems.CUSTOM) {
+			// Do not load a neighboring chunk just to migrate a legacy branch.
+			Vec3i parentPos = getParentWithoutDamage();
+			if (parentPos == null || getPos().equals(parentPos) || !getWorld().isBlockLoaded(parentPos)) return;
+			TileRail parent = getParentTileWithoutDamage();
+			if (parent == null || parent.info.settings.type != TrackItems.SWITCH) return;
+			Vec3d parentFirstPos = new Vec3d(parent.getPos()).add(parent.info.placementInfo.placementPosition);
+			Vec3d firstPos = new Vec3d(getPos()).add(info.placementInfo.placementPosition);
+			if (parentFirstPos.distanceTo(firstPos) < 0.25 * info.settings.gauge.scale()) {
+				info = info.with(m -> m.switchBranchIndex = 2);
+				parent.subInfos = new ArrayList<>(List.of(info));
+				parent.subInfoPos = new ArrayList<>(List.of(getPos()));
+				parent.markDirty();
+				markDirty();
 			}
 		}
 	}
@@ -214,14 +229,25 @@ public class TileRail extends TileRailBase {
 		}
 
 		if (tracks == null) {
-			tracks = (info.settings.type == TrackItems.SWITCH ? info.withSettings(b -> b.type = TrackItems.STRAIGHT) : info).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos())).getTracksForFloating();
-			// This is just terrible
-			Vec3i offset = getPos().subtract(tracks.get(0).getPos());
-			tracks = (info.settings.type == TrackItems.SWITCH ? info.withSettings(b -> b.type = TrackItems.STRAIGHT) : info).getBuilder(getWorld(), new Vec3i(info.placementInfo.placementPosition).add(getPos().add(offset))).getTracksForFloating();
+			RailInfo trackInfo = info;
+			if (info.settings.type == TrackItems.SWITCH) {
+				trackInfo = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT);
+			} else if (info.settings.type == TrackItems.MULTISWITCH) {
+				trackInfo = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType());
+			}
+			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
+			if (info.settings.type.isTable()) {
+				// Table layouts are relative to their fixed center block.
+				Vec3i origin = getPos().add(getPos().subtract(builder.getParentPos()));
+				builder = trackInfo.getBuilder(getWorld(), origin);
+			}
+			tracks = builder.getTracksForFloating();
 		}
 
 
 		for (TrackBase track : tracks) {
+			// Only the bed, not the upper table hit layer, needs support.
+			if (track.solidNotRequired) continue;
 			Vec3i tpos = track.getPos();
 			total++;
 
@@ -232,7 +258,7 @@ public class TileRail extends TileRailBase {
 				floating++;
 			}
 		}
-		return floating / (double)total;
+		return total == 0 ? 0 : floating / (double)total;
 	}
 
 	public void markAllDirty() {
@@ -297,5 +323,36 @@ public class TileRail extends TileRailBase {
 			return null;
 		}
 		return info.settings.railBed;
+	}
+
+	public static class Vec3iListMapper implements cam72cam.mod.serialization.TagMapper<List<Vec3i>> {
+		public TagAccessor<List<Vec3i>> apply(Class<List<Vec3i>> t, String fieldname, TagField tag) {
+			return new TagAccessor<>(
+					(nbt, list) -> {
+						if(list == null){
+							nbt.remove(fieldname);
+							return;
+						}
+						TagCompound vec3iListTag = new TagCompound();
+						for (int i = 0; i < list.size(); i++) {
+							vec3iListTag.setVec3i(i + "", list.get(i));
+						}
+						vec3iListTag.setInteger("amount", list.size());
+						nbt.set(fieldname,vec3iListTag);
+					},
+					nbt -> {
+						if(!nbt.hasKey(fieldname)){
+							return null;
+						}
+						TagCompound vec3iListTag = nbt.get(fieldname);
+						int amount = vec3iListTag.getInteger("amount");
+						List<Vec3i> list = new ArrayList<>();
+						for (int i = 0; i < amount; i++) {
+							list.add(vec3iListTag.getVec3i(i + ""));
+						}
+						return list;
+					}
+			);
+		}
 	}
 }
