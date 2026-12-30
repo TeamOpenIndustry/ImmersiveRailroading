@@ -319,7 +319,7 @@ public class TrackGui implements IScreen {
 					int max = settings.type == TrackItems.TURNTABLE
 							? BuilderTurnTable.maxLength(settings.gauge)
 							: BuilderTransferTable.maxLength(settings.gauge);
-					lengthInput.setText("" + Math.min(Integer.parseInt(lengthInput.getText()), max));
+					lengthInput.setText("" + Math.min(Integer.parseInt(lengthInput.getText()), max)); // revalidate
 				}
 			}
 		};
@@ -347,7 +347,7 @@ public class TrackGui implements IScreen {
 					int max = settings.type == TrackItems.TURNTABLE
 							? BuilderTurnTable.maxLength(settings.gauge)
 							: BuilderTransferTable.maxLength(settings.gauge);
-					lengthInput.setText("" + Math.min(Integer.parseInt(lengthInput.getText()), max));
+					lengthInput.setText("" + Math.min(Integer.parseInt(lengthInput.getText()), max)); // revalidate
 				}
 				refreshUI();
 			}
@@ -520,6 +520,10 @@ public class TrackGui implements IScreen {
 		transfertableEntrySpacingSlider.setVisible(multiSwitchBranchSelected == 0 && settings.type == TrackItems.TRANSFERTABLE);
 
 		// Bottom Pane
+		//width = 200;
+		//height = 20;
+		//xtop = GUIHelpers.getScreenWidth() / 2 - width;
+		//ytop = -GUIHelpers.getScreenHeight() / 4;
 		ytop = (int) (GUIHelpers.getScreenHeight() * 0.75 - height * 5);
 
 		trackSelector = new ListSelector<TrackDefinition>(screen, width, 250, height,
@@ -595,6 +599,7 @@ public class TrackGui implements IScreen {
 				applyGlobal(m -> m.isPreview = isPreviewCB.isChecked());
 			}
 		};
+//		ytop += height;
 
 		isGradeCrossingCB = new CheckBox(screen, xtop + 102, ytop + 2, GuiText.SELECTOR_GRADE_CROSSING.toString(), settings.isGradeCrossing) {
 			@Override

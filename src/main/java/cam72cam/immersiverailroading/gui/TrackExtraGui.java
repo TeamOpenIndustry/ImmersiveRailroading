@@ -96,7 +96,7 @@ public class TrackExtraGui implements IScreen {
     private CheckBox degreeModeCB;
     private CheckBox offsetVertByNormalCB;
 
-    //    private Button wayCircleButton;
+//    private Button wayCircleButton;
     private Button TrackGuiButton;
     public TrackExtraGui() {
         this(MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY), null);
@@ -122,7 +122,7 @@ public class TrackExtraGui implements IScreen {
                 ? settings
                 : multiSwitchInfo.multiSwitchBranches.get(multiSwitchBranchSelected - 1).settings().mutable();
 
-        if(this.te != null) {
+        if(this.te != null) {//TODO:Switch and multiSwitch support
             referenceInfo = te.getRailInfo();
         }else {
             referenceInfo = new RailInfo(stack, new PlacementInfo(Vec3d.ZERO, TrackDirection.LEFT, MinecraftClient.getPlayer().getRotationYawHead(), null), null);

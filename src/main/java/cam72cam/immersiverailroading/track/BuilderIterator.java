@@ -25,10 +25,10 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		this(info, world, pos, false);
 	}
 
-	// Physics samples at a fixed distance.
+	//Not sensitive to dynamic stepSize, like physics system
 	public abstract List<VecYPR> getPath(double stepSize);
 
-	// Rendering also needs the actual spacing used to fit the model pieces.
+	//Sensitive to dynamic stepSize, return the changed stepSize as well
 	public abstract Pair<Double, List<VecYPR>> getPathForRender(double targetStepSize);
 
 	public BuilderIterator(RailInfo info, World world, Vec3i pos, boolean endOfTrack) {
@@ -36,9 +36,13 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 		positions = new HashSet<>();
 
-		Map<Vec3i, Float> railHeights = new HashMap<>();
+		Map<Vec3i, Float> railHeights = new HashMap<>();// legacy
 		Map<Vec3i, Float> bedHeights = new HashMap<>();
+
+		// Pre-calculated rail bed top face normal dir for further use
 		Map<Vec3i, Plane> planes = new HashMap<>();
+
+		// AVG required
 		Map<Vec3i, BedSamples> samples = new HashMap<>();
 		HashSet<Vec3i> flexPositions = new HashSet<>();
 
@@ -90,18 +94,19 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 				boolean isNewPos = positions.add(gag);
 
-				if (rollEffectTile) {
+				if (rollEffectTile) { // bedHeight will be the same as railHeight in this case
 					Vec3d topFacing = computeTopFaceNormal(path, i, q);
 					Vec3d localPivot = facePivot.subtract(gag);
 					// The cut height is already local to gag. Its top face is 1, not the next block's 0.
 					float localHeight = BlockCutHelper.getCutCenterHeight(
 							new Plane(localPivot.add(0.5, 0, 0.5), topFacing));
 					samples.computeIfAbsent(gag, key -> new BedSamples()).add(localHeight, topFacing, localPivot);
-				} else if (isNewPos) {
+				} else if (isNewPos) { // legacy
 					// Legacy tiles use the centerline height across the entire width.
 					double relHeight = facePivot.y - centerY;
+					//legacy, a very rough gradeCrossing...
 					double crossingHeight = 0;
-					if (info.settings.isGradeCrossing) {
+					if (info.settings.isGradeCrossing) { // only enable this when rollEffectTile is false
 						crossingHeight = 0.306 - Math.abs(Math.round(q)) / (3 * horiz);
 						crossingHeight *= info.settings.gauge.scale();
 						crossingHeight = Math.min(crossingHeight, clamp);
@@ -120,6 +125,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		}
 
 		samples.forEach((block, bed) -> {
+			// Height for snow and common block rail
 			float height = bed.height();
 			bedHeights.put(block, height);
 			railHeights.put(block, height);
@@ -128,6 +134,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 
 		if (!positions.contains(mainPos)) {
 			// The lateral sampling grid can miss the exact center of a tilted bed.
+			// Try a few different offsets
 			for (Facing value : Facing.values()) {
 				Vec3i vec = new Vec3i(value.getXMultiplier(), value.getYMultiplier(), value.getZMultiplier());
 				if (positions.contains(mainPos.add(vec))) {
@@ -137,6 +144,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			}
 		}
 		if (!positions.contains(mainPos)) {
+			// No luck, code is really borked now.  Throw an exception to help track this.
 			TagCompound debug = new TagCompound();
 			try {
 				TagSerializer.serialize(debug, info);
@@ -402,6 +410,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			//TODO: a track model part which doesnt roll with rails(maybe be something like "RAIL_BASE_NOROLL")
 			float leftLen = (1 - angle / 180);
 			float rightLen = (1 + angle / 180);
+			//correct rail part
 			VecYPR left = correctPartRailOrientation ? cur.withMatrix3(correctRightOrientation.get(i)) : cur;
 			VecYPR right = correctPartRailOrientation ? cur.withMatrix3(correctLeftOrientation.get(i)) : cur;
 			vec.addChild(new VecYPR(left, leftLen * renderScale, TrackModelPart.RAIL_LEFT));

@@ -19,7 +19,7 @@ public class RailBaseOverlayRender {
 		DirectDraw draw = new DirectDraw();
 
 		for (TrackBase base : tracks) {
-			// Render tracks are built at zero, with their sub-builders' offsets intact.
+			//Base's origin is always zero...
 			Vec3i localPos = base.getPos();
 			if (!base.canPlaceTrack(world, origin.add(localPos))) {
 				double width = 1.002;

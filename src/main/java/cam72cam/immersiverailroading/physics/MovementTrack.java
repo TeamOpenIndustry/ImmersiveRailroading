@@ -137,6 +137,7 @@ public class MovementTrack {
 				angle = (float) tablePos - rail.info.placementInfo.yaw;
 				center = rail.info.getTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
 			} else {
+				//Must be transfer table
 				float yaw = rail.info.placementInfo.yaw;
 				angle = -yaw;
 				center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(

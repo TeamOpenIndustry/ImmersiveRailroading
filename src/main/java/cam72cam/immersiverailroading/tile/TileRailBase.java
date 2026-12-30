@@ -1046,6 +1046,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		}
 
 		TileRail parent = cur.getParentTileWithoutDamage();
+		// Prevent infinite recursion
 		if (parent == null || cur.getPos().equals(parent.getPos())) {
 			return null;
 		}

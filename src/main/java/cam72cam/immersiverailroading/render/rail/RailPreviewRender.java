@@ -20,6 +20,7 @@ public class RailPreviewRender {
         model.addCustom((state, pt) -> {
             MinecraftClient.startProfiler("tile_rail_preview");
             state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
+            // Move to specified position
             if (!te.isMulti()) {
                 RailRender.renderPreview(info, te.getWorld(), te.getPos(), state, te.getOriginPlacementInfoPos().y);
             }

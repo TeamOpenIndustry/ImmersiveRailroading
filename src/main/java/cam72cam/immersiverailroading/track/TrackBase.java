@@ -49,7 +49,7 @@ public abstract class TrackBase {
 		return
             // Config to bypass solid block requirement
             !Config.ConfigDamage.requireSolidBlocks ||
-            // The upper layer of a table is supported by the table itself.
+            // Turn table override
             solidNotRequired ||
             // Valid block beneath
             world.isTopSolid(pos) ||

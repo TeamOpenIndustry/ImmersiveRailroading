@@ -165,6 +165,7 @@ public class TrackSnapUtil {
         return null;
     }
 
+    //TODO: keep stack info so that we wont lost it after applying snapping
     // Snapping writes the resolved pitch, roll and height to the supplied stack.
     public static SnappedResult applySnapAndAdjust(Player player, World world, Vec3i pos, Vec3d hit, ItemStack stack, boolean isNear, boolean isPreview) {
         RailSettings stackInfo = RailSettings.from(stack);
@@ -179,7 +180,7 @@ public class TrackSnapUtil {
                 succeeded = true;
 
                 Vec3d snapOffset = pointData.trackSnapSettings().snapOffset();
-                if (snapOffset != Vec3d.ZERO) {
+                if (snapOffset != Vec3d.ZERO) { // Though using Vec3d, xyz are still controlled separately lol
                     VecYPR wrongYawSnapped = new VecYPR(snapped, VecUtil.toWrongYaw(snapped.getYaw()), snapped.getPitch(), snapped.getRoll());
                     Vec3d forward = wrongYawSnapped.toMatrix3().forward().normalize().scale(snapOffset.x);
                     Vec3d right = wrongYawSnapped.toMatrix3().right().normalize().scale(-snapOffset.z);
@@ -192,7 +193,7 @@ public class TrackSnapUtil {
                 }
 
                 double EPS = 1e-3;
-                if (Math.abs(Math.round(snapped.y) - snapped.y) < EPS) {
+                if (Math.abs(Math.round(snapped.y) - snapped.y) < EPS) { // we don't want to see something like 0.99985
                     snapped = new VecYPR(snapped.x, Math.round(snapped.y), snapped.z, snapped.getYaw(), snapped.getPitch(), snapped.getRoll());
                 }
 
@@ -263,7 +264,7 @@ public class TrackSnapUtil {
             hit = hit.add(0, 1, 0);
         }
 
-        if (isPreview) {
+        if (isPreview) {// This logic is strongly bind to TilePreview
             Vec3i previewPos = pos.up().up();
             for (int i = 0; i < 2; i++) {
                 Vec3i below = previewPos.down();

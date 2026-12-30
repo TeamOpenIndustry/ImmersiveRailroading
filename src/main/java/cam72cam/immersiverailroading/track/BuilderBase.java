@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+//TODO @cam72cam use Vec3i and Vec3i
+
 @SuppressWarnings("incomplete-switch")
 public abstract class BuilderBase {
 	protected final World world;
@@ -56,7 +58,13 @@ public abstract class BuilderBase {
 	}
 
 	protected void build(Consumer<TileRail> initializeRail) {
-		// The whole layout was checked before placing any overlapping segments.
+		/*
+		Assume we have already tested.
+		There are a few edge cases which break with overlapping split builders
+		if (!canBuild()) {
+			return ;
+		}
+		*/
 		Set<Vec3i> allTrackPositions = new HashSet<>();
 		for (TrackBase track : tracks) {
 			allTrackPositions.add(track.getPos());
@@ -80,7 +88,10 @@ public abstract class BuilderBase {
 					track.tryPlaceBedFill();
 				}
 			} else if (placeRailGag) {
-				// Preserve the overlapping gag under the existing main rail.
+				// Track -> Base?
+				// To
+				// Track -> Placed -> Base?
+
 				TileRail rail = world.getBlockEntity(track.getPos(), TileRail.class);
 				TileRailBase placed = track.placeTrack(false);
 				placed.setReplaced(rail.getReplaced());

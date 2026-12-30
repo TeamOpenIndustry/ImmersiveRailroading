@@ -88,8 +88,10 @@ public class TileRail extends TileRailBase {
 		int slotsPerCircle = PlacementInfo.segmentation() * 4;
 		int half = slotsPerCircle / 2;
 		int dest = (int) Math.round(angle / (360d / slotsPerCircle));
-		// Opposite slots share the same track axis. Use the closest one, or turn around if already aligned.
+		// Opposite slots share the same track axis. Use the closest one.
 		int delta = Math.floorMod(dest - tableIndex + half / 2, half) - half / 2;
+		// Force 180 if already aligned
+		// Normalize: 0 -> slotsPerCircle
 		tableIndex = Math.floorMod(tableIndex + (delta == 0 ? half : delta), slotsPerCircle);
 	}
 
@@ -237,6 +239,7 @@ public class TileRail extends TileRailBase {
 			}
 			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
 			if (info.settings.type.isTable()) {
+				// This is just terrible
 				// Table layouts are relative to their fixed center block.
 				Vec3i origin = getPos().add(getPos().subtract(builder.getParentPos()));
 				builder = trackInfo.getBuilder(getWorld(), origin);

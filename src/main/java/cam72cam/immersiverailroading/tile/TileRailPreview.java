@@ -107,12 +107,13 @@ public class TileRailPreview extends BlockEntityTickable {
 					endPoint.placementPosition.z - placementInfo.placementPosition.z
 			);
 			float yaw = isTurn
-					? placementInfo.yaw + ((settings.direction == TrackDirection.LEFT ? -1 : 1) * (Math.abs(settings.degrees) / 2))
-					: placementInfo.yaw;
+					? placementInfo.yaw + ((settings.direction == TrackDirection.LEFT ? -1 : 1) * (Math.abs(settings.degrees) / 2)) //Calculate arc direction for turn
+					: placementInfo.yaw; //Simply use its yaw
 			Vec3d unit = new Vec3d(0, 0, 1).rotateYaw(yaw);
 			int shadowLength = (int) Math.round(placeOffset.dotProduct(unit));
 			int length;
 			if (isTurn) {
+				//Transform it back to radius
 				double sin = Math.sin(Math.toRadians(settings.degrees / 2));
 				length = sin != 0d ? Math.max(1, (int) ((shadowLength / 2d) / sin)) + 1 : 2;
 			} else {
