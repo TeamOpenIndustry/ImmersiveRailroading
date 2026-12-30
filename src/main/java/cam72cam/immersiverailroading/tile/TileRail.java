@@ -35,9 +35,6 @@ public class TileRail extends TileRailBase {
 	@TagField(value = "subInfoPos", mapper = Vec3iListMapper.class)
 	public List<Vec3i> subInfoPos;
 
-	@TagField("legacyTransferBed")
-	Boolean legacyTransferBed;
-
 	@TagField("tableIndex")
 	private int tableIndex;
 
@@ -239,11 +236,6 @@ public class TileRail extends TileRailBase {
 				trackInfo = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT);
 			} else if (info.settings.type == TrackItems.MULTISWITCH) {
 				trackInfo = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType());
-			}
-			if (Boolean.TRUE.equals(legacyTransferBed)) {
-				// Version 6 offset the moving deck but built the bed on the block grid.
-				Vec3d offset = new Vec3d(0.5, 0, 0.5).subtract(info.placementInfo.placementPosition);
-				trackInfo = info.with(m -> m.placementInfo = m.placementInfo.offset(offset));
 			}
 			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
 			if (info.settings.type.isTable()) {
