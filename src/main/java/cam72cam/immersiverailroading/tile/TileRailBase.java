@@ -40,6 +40,8 @@ import cam72cam.mod.util.Facing;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.mod.util.SingleCache;
+import cam72cam.mod.world.World;
+
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.*;
@@ -793,7 +795,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				case LOCO_CONTROL -> {
 					Locomotive loco = this.getStockNearBy(Locomotive.class);
 					if (loco != null) {
-						int power = world.getRedstone(pos);
+						int power = getWorld().getRedstone(getPos());
 						
 						switch (controlMode) {
 						    case THROTTLE -> loco.setThrottle(power / 15f);
