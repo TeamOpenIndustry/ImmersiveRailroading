@@ -3,6 +3,7 @@ package cam72cam.immersiverailroading.registry;
 import cam72cam.immersiverailroading.ConfigGraphics;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.EntityRollingStock;
+import cam72cam.immersiverailroading.entity.Locomotive;
 import cam72cam.immersiverailroading.library.unit.ForceDisplayType;
 import cam72cam.immersiverailroading.library.unit.PowerDisplayType;
 import cam72cam.immersiverailroading.util.DataBlock;
@@ -130,23 +131,37 @@ public abstract class LocomotiveDefinition extends FreightDefinition {
         return tips;
     }
 
-    public float getHorsePower(Gauge gauge) {
-        return (float) (gauge.scale() * this.power_kW * PowerDisplayType.kWToHp);
-    }
-
     public float getWatt(Gauge gauge) {
-        return (float) (gauge.scale() * this.power_kW * 1000);
+        return (float) (gauge.scaleCubic() * this.power_kW * 1000);
+    }
+    
+    public float getScriptedWatt(Gauge gauge, Locomotive stock) {
+        return stock.localWatt != -1
+                ? (float) (gauge.scaleCubic() * stock.localWatt * 100)
+                : getWatt(gauge);
     }
 
     /**
      * @return tractive effort in newtons
      */
     public float getStartingTractionNewtons(Gauge gauge) {
-        return (float) (gauge.scale() * this.traction_N);
+        return (float) (gauge.scaleCubic() * this.traction_N);
+    }
+    
+    public float getScriptedStartingTractionNewtons(Gauge gauge, Locomotive stock) {
+        return stock.localTraction != -1
+                ? (float) (gauge.scaleCubic() * stock.localTraction)
+                : getStartingTractionNewtons(gauge);
     }
 
     public Speed getMaxSpeed(Gauge gauge) {
         return Speed.fromMinecraft(gauge.scale() * this.maxSpeed.minecraft());
+    }
+    
+    public Speed getScriptedMaxSpeed(Gauge gauge, Locomotive stock) {
+        return stock.localMaxSpeed != -1
+                ? Speed.fromMinecraft(gauge.scale() * (stock.localMaxSpeed / (20 * 3.6)))
+                : Speed.fromMinecraft(gauge.scale() * this.maxSpeed.minecraft());
     }
 
     public boolean getRadioCapability() {

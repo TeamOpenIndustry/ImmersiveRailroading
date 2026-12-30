@@ -85,6 +85,17 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     public long lastCollision = 0;
 
     public boolean newlyPlaced = false;
+    
+    // Lua Start
+    @TagSync
+    @TagField("luaBrakingWeight")
+    private double luaBrakingWeight = -1;
+    
+    @TagSync(floatPrecision = 5)
+    @TagField("luaBrakeCylRate")
+    private float luaBrakeCylRate = -1;
+    
+    // Lua End
 
     @Override
     public void load(TagCompound data) {
@@ -584,6 +595,11 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     public float getBrakeCylinderPressure() {
         return brakeCylinderPressure;
     }
+    
+    public void setBrakeCylinderPressure(float pressure) {
+        pressure = MathUtil.clamp(pressure, 0, 1);
+        brakeCylinderPressure = pressure;
+    }
 
     public float getBrakePressure() {
         return trainBrakePressure;
@@ -633,6 +649,22 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     public boolean getBrakesApply() {
         return brakesApply;
     }
+    
+    public double getBrakingWeight() {
+        return luaBrakingWeight == -1 ? getWeight() : luaBrakingWeight;
+    }
+    
+    public void setBrakingWeight(double weight) {
+        luaBrakingWeight = weight;
+    }
+    
+    public float getBrakeCylRate() {
+        return luaBrakeCylRate == -1 ? getDefinition().getBrakeCylRate() : luaBrakeCylRate;
+    }
+    
+    public void setBrakeCylRate(float rate) {
+        luaBrakeCylRate = rate;
+    }
 
     public boolean isSliding() {
         return sliding;
@@ -654,6 +686,10 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
         double independentNewtons = getDefinition().directFrictionCoefficient * getIndependentBrake() * newtons;
         double handbrakeNewtons = getDefinition().directFrictionCoefficient * getHandBrake() * newtons;
         return retardedNewtons + pressureNewtons + independentNewtons + handbrakeNewtons;
+    }
+    
+    public boolean getEngineState() {
+        return false;
     }
 
     public float adhesionCoefficient() {

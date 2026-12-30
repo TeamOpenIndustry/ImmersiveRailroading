@@ -49,6 +49,11 @@ public class LocomotiveDiesel extends Locomotive {
 		engineTemperature = ambientTemperature();
 	}
 	
+	@Override
+    public LocomotiveDieselDefinition getDefinition() {
+        return super.getDefinition(LocomotiveDieselDefinition.class);
+    }
+	
     @Override
     public int getInventorySize() {
         return 3;
@@ -88,6 +93,11 @@ public class LocomotiveDiesel extends Locomotive {
 		return turnedOn;
 	}
 	
+	@Override
+    public boolean getEngineState() {
+        return isTurnedOn();
+    }
+	
 	public void setEngineOverheated(boolean value) {
 		engineOverheated = value;
 	}
@@ -101,11 +111,6 @@ public class LocomotiveDiesel extends Locomotive {
 			return isTurnedOn();
 		}
 		return isTurnedOn() && !isEngineOverheated() && this.getLiquidAmount() > 0;
-	}
-	
-	@Override
-	public LocomotiveDieselDefinition getDefinition() {
-		return super.getDefinition(LocomotiveDieselDefinition.class);
 	}
 	
 	@Override
@@ -240,10 +245,15 @@ public class LocomotiveDiesel extends Locomotive {
 	@Override
     public double getAppliedTractiveEffort(Speed speed) {
         if (isRunning() && (getEngineTemperature() > 75 || !Config.isFuelRequired(gauge))) {
-            double maxPower_W = this.getDefinition().getWatt(gauge);
+            double maxPower_W = this.getDefinition().getScriptedWatt(gauge, this);
             double efficiency = 0.82; // Similar to a *lot* of imperial references
             double maxPowerAtSpeed = maxPower_W * efficiency / Math.max(1, Math.abs(speed.metersPerSecond()));
             double applied = maxPowerAtSpeed * relativeRPM * getReverser();
+            
+            if (localTractiveEffort != -1) {
+                applied = Math.copySign(localTractiveEffort, getReverser()) * getDefinition().getScriptedStartingTractionNewtons(gauge, this);
+            }
+            
             if (getDefinition().hasDynamicTractionControl) {
                 double max = getStaticTractiveEffort();
                 if (Math.abs(applied) > max) {

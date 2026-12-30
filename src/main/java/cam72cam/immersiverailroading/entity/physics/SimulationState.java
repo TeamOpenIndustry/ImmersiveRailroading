@@ -1,7 +1,6 @@
 package cam72cam.immersiverailroading.entity.physics;
 
 import cam72cam.immersiverailroading.Config;
-import cam72cam.immersiverailroading.Config.ConfigDebug;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock;
 import cam72cam.immersiverailroading.entity.Locomotive;
 import cam72cam.immersiverailroading.entity.LocomotiveDiesel;
@@ -14,6 +13,7 @@ import cam72cam.immersiverailroading.physics.MovementTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.util.BlockUtil;
+import cam72cam.immersiverailroading.util.MathUtil;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.Speed;
 import cam72cam.immersiverailroading.util.VecUtil;
@@ -133,6 +133,7 @@ public class SimulationState {
         private float curveResistanceCoefficient;
         private float dragCoefficient;
         private float dragExponent;
+        private float brakeCylRate;
 
         public Configuration(EntityCoupleableRollingStock stock) {
             id = stock.getUUID();
@@ -184,7 +185,7 @@ public class SimulationState {
 
             float staticFriction = PhysicalMaterials.STEEL.staticFriction(PhysicalMaterials.STEEL);
             this.maximumAdhesionNewtons = massKg * staticFriction * 9.8 * stock.getBrakeAdhesionEfficiency();
-            this.designAdhesionNewtons = massKg * staticFriction * 9.8 * stock.getBrakeSystemEfficiency();
+            this.designAdhesionNewtons = stock.getBrakingWeight() * staticFriction * 9.8 * stock.getBrakeSystemEfficiency();
             this.independentBrake = stock.getIndependentBrake();
             this.handBrakeNewtons = stock.getHandBrake() * 9.8 * 0.05 * stock.getDefinition().getWeight(gauge) * stock.getDefinition().getHandBrakeCoefficient();
             if (stock instanceof LocomotiveDiesel) {
@@ -208,6 +209,7 @@ public class SimulationState {
             this.curveResistanceCoefficient = stock.getCurveCoefficient();
             this.dragCoefficient = stock.getDragCoefficient();
             this.dragExponent = stock.getDragExponent();
+            this.brakeCylRate = stock.getBrakeCylRate();
             
             this.isSingleRelease = stock.isSingleRelease;
         }
@@ -499,8 +501,11 @@ public class SimulationState {
     }
     
     private float calculateBrakePressure() {
-        float cylinderPressure = config.hasPressureBrake ? Math.min(Config.ImmersionConfig.brakeMode.equals(BrakeMode.DEFAULT) ?
-                1 - config.trainBrakePressure : (1 - config.trainBrakePressure) / 0.3f, 1) : 0;
+        if (!config.hasPressureBrake) {
+            return config.brakeCylinderPressure = config.independentBrake;
+        }
+        float cylinderPressure = Math.min(Config.ImmersionConfig.brakeMode.equals(BrakeMode.DEFAULT) ?
+                1 - config.trainBrakePressure : (1 - config.trainBrakePressure) / 0.3f, 1);
         if (!config.brakeLocked) {
             cylinderPressure = 0;
         }
@@ -518,10 +523,15 @@ public class SimulationState {
             }
             config.lastTrainBrake = currTrainBrake;
             if (config.isSingleRelease) {
-                cylinderPressure = config.brakeCylinderPressure - 0.01f;
+                cylinderPressure = 0;
             }
         }
-        return config.brakeCylinderPressure = Math.max(cylinderPressure, config.independentBrake);
+        cylinderPressure = Math.max(cylinderPressure, config.independentBrake);
+        
+        float delta = 0.003f * config.brakeCylRate;
+        config.brakeCylinderPressure += MathUtil.clamp(cylinderPressure - config.brakeCylinderPressure, -delta, delta);
+        
+        return config.brakeCylinderPressure = MathUtil.clamp(config.brakeCylinderPressure, 0, 1);
     }
 
     public double frictionNewtons() {

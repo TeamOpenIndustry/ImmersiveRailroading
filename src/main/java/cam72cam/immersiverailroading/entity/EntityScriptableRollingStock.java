@@ -9,6 +9,7 @@ import cam72cam.immersiverailroading.util.ILuaEvent;
 import cam72cam.immersiverailroading.util.LuaSerialization;
 import cam72cam.mod.ModCore;
 import cam72cam.mod.entity.Player;
+import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.serialization.TagField;
 import de.poizzy.luaj.Globals;
 import de.poizzy.luaj.LuaTable;
@@ -35,6 +36,10 @@ public abstract class EntityScriptableRollingStock extends EntityCoupleableRolli
     private Map<String, LuaValue> tagFields = new HashMap<>();
 
     protected final Map<Long, List<Runnable>> schedule = new HashMap<>();
+    
+    @TagSync
+    @TagField(value = "luaGuiText", mapper = LuaSerialization.LuaTextMapper.class)
+    private Map<String, String> luaGuiText = new HashMap<>();
 
     /**
      * <h2>Overrides</h2>
@@ -116,6 +121,14 @@ public abstract class EntityScriptableRollingStock extends EntityCoupleableRolli
         }
 
         super.handleKeyPress(source, key, disableIndependentThrottle);
+    }
+    
+    public void setGuiText(LuaValue id, LuaValue value) {
+        luaGuiText.put(id.toString(), value.toString());
+    }
+
+    public Map<String, String> getLuaGuiText() {
+        return luaGuiText;
     }
 
     public class Global implements LuaModule {

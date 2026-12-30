@@ -29,6 +29,14 @@ public class Gauge {
 	public double scale() {
 		return gauge / Gauges.STANDARD;
 	}
+	
+	public double scaleSquare() {
+        return Math.pow(scale(), 2);
+    }
+    
+    public double scaleCubic() {
+        return scaleSquare() * scale();
+    }
 
 	@Override
 	public String toString() {

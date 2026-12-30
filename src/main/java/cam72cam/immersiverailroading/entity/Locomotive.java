@@ -23,6 +23,7 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.StrictTagMapper;
 import cam72cam.mod.serialization.TagField;
 import cam72cam.mod.world.World;
+import de.poizzy.luaj.LuaValue;
 
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -101,6 +102,34 @@ public abstract class Locomotive extends FreightTank{
     private boolean sandingKey = false;
     private int sandingKeyTimeout = 0;
     private int sandTime = 0;
+    
+    //Lua Start  
+    @TagSync
+    @TagField("localMaxSpeed")
+    public double localMaxSpeed = -1;
+
+    @TagSync
+    @TagField("localTraction")
+    public double localTraction = -1;
+
+    @TagSync
+    @TagField("localHorsepower")
+    public double localHorsepower = -1;
+    
+    @TagSync
+    @TagField("localWatt")
+    public double localWatt = -1;
+    
+    // TODO Steam rework
+    //@TagSync
+    //@TagField("localPowerMultiplier")
+    //public double localPowerMultiplier = -1;
+    
+    @TagSync
+    @TagField("localTractiveEffort")
+    public double localTractiveEffort = -1;
+    
+    //Lua End
 
 	/*
 	 * 
@@ -636,7 +665,11 @@ public abstract class Locomotive extends FreightTank{
     }
     
     public float getCurrentTractiveEffort() {
-        return (float) (getAppliedTractiveEffort(getCurrentSpeed()) / getStaticTractiveEffort());
+        return (float) Math.min(1, Math.abs((getAppliedTractiveEffort(super.getCurrentSpeed()) / getDefinition().getScriptedStartingTractionNewtons(gauge, this))));
+    }
+    
+    public void setCurrentTractiveEffort(double effort) {
+        localTractiveEffort = effort;
     }
     
 	@Override
@@ -861,17 +894,15 @@ public abstract class Locomotive extends FreightTank{
     }
     
     public void setEmergency(boolean emergency) {
+        this.emergency = emergency;
     	if (emergency) {
         	setThrottle(0);
         	setTrainBrake(1);
-        	this.emergency = true;
         	if (!getCurrentSpeed().isZero()) {
         		setSanding(true);
         	} else {
         		setSanding(false);
         	}
-    	} else {
-    		this.emergency = false;
     	}
 	}
     
@@ -879,15 +910,60 @@ public abstract class Locomotive extends FreightTank{
     	return emergency;
     }
     
+    public LuaValue getPerformance(LuaValue type) {
+        String strType = type.tojstring();
+        switch (strType) {
+            case "max_speed_kmh":
+                return LuaValue.valueOf(this.localMaxSpeed == -1 ? getDefinition().getMaxSpeed(gauge).metric() : this.localMaxSpeed);
+            case "watt":
+                return LuaValue.valueOf(this.localWatt == -1 ? getDefinition().getWatt(gauge) : this.localWatt);
+            case "traction":
+                return LuaValue.valueOf(this.localTraction == -1 ? getDefinition().getStartingTractionNewtons(gauge) : this.localTraction);
+            // TODO Steam Rework
+            //case "power_multiplier":
+            //    return LuaValue.valueOf(this.localPowerMultiplier == -1 ? this.getDefinition().getPowerMultiplier() : this.localPowerMultiplier);
+            default:
+                return LuaValue.valueOf(0);
+        }
+    }
+
+    public void setPerformance(LuaValue performanceType, LuaValue val) {
+        String type = performanceType.tojstring();
+        double newValue = val.todouble();
+        switch (type) {
+            case "max_speed_kmh":
+                this.localMaxSpeed = newValue;
+                break;
+            case "watt":
+                this.localWatt = newValue;
+                break;
+            case "tractive_effort_lbf":
+                this.localTraction = newValue;
+                break;
+            case "horsepower":
+                this.localHorsepower = newValue;
+                break;
+            // TODO Steam rework
+            //case "power_multiplier":
+            //    this.localPowerMultiplier = newValue;
+            //    break;
+        }
+    }
+    
 	public RemoteControlData getRemoteControlData() {
-		RemoteControlData data = new RemoteControlData();	    
-	    data.throttle = getThrottle();
-	    data.brakePressure = getBrakePressure();
-	    data.indBrake = getIndependentBrake();
-	    data.reverser = getReverser();
-	    data.speed = getCurrentSpeed();
-	    data.emergency = getEmergency();
-	    data.horn = hornPull;
+		RemoteControlData data = new RemoteControlData();
+		
+        data.throttle = getThrottle();
+        data.brakePressure = getBrakePressure();
+        data.indBrake = getIndependentBrake();
+        data.reverser = getReverser();
+        data.speed = getCurrentSpeed();
+        data.emergency = getEmergency();
+        data.horn = hornPull;
+        data.sanding = sandingKey;
+        data.tractiveEffort = getCurrentTractiveEffort();
+        data.brakeCylPressure = getBrakeCylinderPressure();
+        data.engine = getEngineState();
 
 	    return data;
 	}

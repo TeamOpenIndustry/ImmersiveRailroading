@@ -57,6 +57,13 @@ public class LocomotiveSteam extends Locomotive {
 	@TagSync
 	@TagField(value = "burn_max", mapper = LocomotiveSteam.SlotTagMapper.class)
 	private Map<Integer, Integer> burnMax = new HashMap<>();
+	
+	// Lua Start
+	@TagSync
+    @TagField("localMaxBoilerPressure")
+    private float localMaxBoilerPressure = -1;
+	
+	// Lua End
 
 	private float drainRemainder;
 	
@@ -82,13 +89,17 @@ public class LocomotiveSteam extends Locomotive {
 		return boilerTemperature;
 	}
 	
-	private void setBoilerTemperature(float temp) {
+	public void setBoilerTemperature(float temp) {
 		boilerTemperature = temp;
 	}
 	
-	private float getMaxBoilerPSI( ) {
-	    return getDefinition().getMaxPSI(gauge);
-	}
+	public float getMaxBoilerPSI( ) {
+        return localMaxBoilerPressure != -1 ? localMaxBoilerPressure : getDefinition().getMaxPSI(gauge);
+    }
+    
+    public void setMaxBoilerPressure(float pressure) {
+        localMaxBoilerPressure = pressure;
+    }
 	
 	public float getBoilerPressureBar() {
 		return boilerPressureBar;
@@ -98,7 +109,7 @@ public class LocomotiveSteam extends Locomotive {
 	    return boilerPressureBar * PressureDisplayType.BarToPsi / getMaxBoilerPSI();
 	}
 	
-	private void setBoilerPressureBar(float pressure) {
+	public void setBoilerPressureBar(float pressure) {
 	    boilerPressureBar = pressure;
 	}
 
@@ -118,7 +129,7 @@ public class LocomotiveSteam extends Locomotive {
 		// This is terrible, but allows wheel slip for both legacy and updated hp vs te
 		double traction_N = Math.max(
 				this.getDefinition().getStartingTractionNewtons(gauge),
-				this.getDefinition().getWatt(gauge) * 0.5 / Math.max(Math.abs(speed.imperial()), 1.0)
+				this.getDefinition().getScriptedWatt(gauge, this) * 0.5 / Math.max(Math.abs(speed.imperial()), 1.0)
 		);
 		if (Config.isFuelRequired(gauge)) {
 			traction_N = traction_N / this.getDefinition().getMaxPSI(gauge) * this.getBoilerPressure();
@@ -343,6 +354,11 @@ public class LocomotiveSteam extends Locomotive {
 	public boolean providesElectricalPower() {
 		return getBoilerPressureBar() > 0 || !ConfigBalance.FuelRequired;
 	}
+	
+	@Override
+    public boolean getEngineState() {
+        return providesElectricalPower();
+    }
 
     @Override
 	public void onDrag(Control<?> component, double newValue) {
