@@ -10,8 +10,6 @@ import cam72cam.immersiverailroading.entity.*;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock.CouplerType;
 import cam72cam.immersiverailroading.entity.physics.SimulationState;
 import cam72cam.immersiverailroading.entity.physics.Simulation;
-import cam72cam.immersiverailroading.entity.physics.SimulationState;
-import cam72cam.immersiverailroading.gui.RailAugmentGUI;
 import cam72cam.immersiverailroading.items.ItemRailAugment;
 import cam72cam.immersiverailroading.items.ItemTrackBlueprint;
 import cam72cam.immersiverailroading.items.ItemTrackExchanger;
@@ -19,10 +17,6 @@ import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.model.part.Door;
 import cam72cam.immersiverailroading.physics.MovementTrack;
 import cam72cam.immersiverailroading.physics.TickPos;
-import cam72cam.immersiverailroading.script.LuaContext;
-import cam72cam.immersiverailroading.script.library.ILuaEvent;
-import cam72cam.immersiverailroading.script.library.LuaSerialization;
-import cam72cam.immersiverailroading.script.modules.*;
 import cam72cam.immersiverailroading.thirdparty.trackapi.BlockEntityTrackTickable;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.*;
@@ -893,9 +887,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						}
 					}
 				}
-				break;
-				default:
-					break;
 			}
 		} catch (Exception ex) {
 			ImmersiveRailroading.catching(ex);
