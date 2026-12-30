@@ -7,6 +7,7 @@ import java.util.List;
 import cam72cam.immersiverailroading.Config.ConfigBalance;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.TrackModelPart;
+import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.VecUtil;
@@ -61,7 +62,6 @@ public class BuilderTurnTable extends BuilderBase {
 			// can resolve the table from the bed without a rail block at wheel height.
 			TrackGag deck = new TrackGag(this, block.up());
 			deck.solidNotRequired = true;
-			deck.setHeight(rim ? 0 : 0.000001f);
 			if (toCenter > radius - 1.5) {
 				deck.setFlexible();
 			}
@@ -95,6 +95,24 @@ public class BuilderTurnTable extends BuilderBase {
 	
 	public int costRails() {
 		return (int)Math.ceil((this.info.settings.length + 8)*2/3 * ConfigBalance.RailCostMultiplier);
+	}
+
+	public int costBed() {
+		//TODO more accurate
+		return (int)Math.ceil(this.tracks.size()/2.0 * 0.1 * ConfigBalance.BedCostMultiplier);
+	}
+
+	public int costFill() {
+		int fillCount = 0;
+		for (TrackBase track : tracks) {
+			if (track.solidNotRequired) {
+				continue;
+			}
+			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+				fillCount += 1;
+			}
+		}
+		return (int)Math.ceil(!this.info.settings.railBedFill.isEmpty() ? fillCount : 0);
 	}
 
 	public static int maxLength(Gauge gauge) {

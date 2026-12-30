@@ -271,7 +271,7 @@ public class TileRail extends TileRailBase {
 			Vec3i tpos = track.getPos();
 			TileRailBase be = getWorld().getBlockEntity(tpos, TileRailBase.class);
 			if (be != null) {
-				be.railBedCache = info.settings.railBed;
+				be.railBedCache = info.getRailBed(tpos.y - getPos().y);
 				be.cachedGauge = info.settings.gauge.value();
 				be.markDirty();
 			}

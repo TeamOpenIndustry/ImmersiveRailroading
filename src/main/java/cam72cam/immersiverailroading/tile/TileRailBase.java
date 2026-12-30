@@ -293,7 +293,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	
 	private void refreshRenderBed(TileRail owner) {
 		if (owner == null || owner.info.settings == null) return;
-		ItemStack bed = owner.info.settings.railBed;
+		ItemStack bed = owner.info.getRailBed(getPos().y - owner.getPos().y);
 		if (bed != null && !bed.equals(railBedCache)) {
 			railBedCache = bed;
 			markDirty();
@@ -304,7 +304,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		if (railBedCache == null && getParent() != null && getWorld().isBlockLoaded(getParent())) {
 			TileRail pt = this.getParentTile();
 			if (pt != null) {
-				railBedCache = pt.info.settings.railBed;
+				railBedCache = pt.info.getRailBed(getPos().y - pt.getPos().y);
 			}
 		}
 		return railBedCache;

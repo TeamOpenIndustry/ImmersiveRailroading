@@ -141,6 +141,11 @@ public class RailInfo {
 		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0, multiSwitchInfo);
 	}
 
+	public ItemStack getRailBed(int heightAboveParent) {
+		// The upper table layer is only for track lookup and wrench hits, including the rim.
+		return heightAboveParent == 1 && settings.type.isTable() ? ItemStack.EMPTY : settings.railBed;
+	}
+
 	/** Deck center relative to the builder origin (or the parent block after placement). */
 	public Vec3d getTableCenter() {
 		Vec3d origin = placementInfo.placementPosition;

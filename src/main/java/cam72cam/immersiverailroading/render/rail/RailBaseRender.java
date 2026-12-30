@@ -18,6 +18,7 @@ public class RailBaseRender {
 		if (!info.settings.railBed.isEmpty()) {
 			for (TrackBase base : tracks) {
 				Vec3i basePos = base.getPos();
+				if (info.getRailBed(basePos.y - base.builder.getParentPos().y).isEmpty()) continue;
 				float bedHeight = base.getBedHeight();
 				Plane bedFace = base.getBedFace();
 

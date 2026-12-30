@@ -115,14 +115,14 @@ public abstract class BuilderBase {
 	}
 	
 	public int costBed() {
-		// TODO: Drop the table adjustment when the temporary upper layer is removed.
-		return (int) Math.ceil((info.settings.type.isTable() ? tracks.size() / 2 : tracks.size()) * 0.1 * ConfigBalance.BedCostMultiplier);
+		//TODO more accurate
+		return (int) Math.ceil(this.tracks.size() * 0.1 * ConfigBalance.BedCostMultiplier);
 	}
 
 	public int costFill() {
 		int fillCount = 0;
 		for (TrackBase track : tracks) {
-			if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
 				fillCount += 1;
 			}
 		}
