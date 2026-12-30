@@ -24,30 +24,47 @@ public class BuilderTurnTable extends BuilderBase {
 
 		positions = new HashSet<>();
 		
-		Vec3i bedCenter = new Vec3i(info.getTableCenter()).down();
+		Vec3d center = info.getTableCenter();
+		Vec3i bedCenter = new Vec3i(center.add(1e-9, 0, 1e-9)).down();
+		double offsetX = center.x - bedCenter.x - 0.5;
+		double offsetZ = center.z - bedCenter.z - 0.5;
+		int radius = info.settings.length;
 
-		double radius = info.settings.length;
-		
-		for (double irad = 1; irad <= radius + 1; irad++) {
-			for (double angle = 0; angle < 360; angle+=0.5) {
-				Vec3d gagPos = VecUtil.fromYaw(irad, (float) angle);
-				positions.add(Pair.of((int)gagPos.x, (int)gagPos.z));
+		// Keep the original footprint for block-centered tables, including existing saves.
+		boolean centered = Math.abs(offsetX) < 1e-9 && Math.abs(offsetZ) < 1e-9;
+		if (centered) {
+			for (double irad = 1; irad <= radius + 1; irad++) {
+				for (double angle = 0; angle < 360; angle+=0.5) {
+					Vec3d gagPos = VecUtil.fromYaw(irad, (float) angle);
+					positions.add(Pair.of((int)gagPos.x, (int)gagPos.z));
+				}
+			}
+		} else {
+			// Test the circle against each block so an off-center entrance can't miss a corner.
+			for (int x = -radius - 1; x <= radius + 1; x++) {
+				double dx = Math.max(0, Math.abs(x - offsetX) - 0.5);
+				for (int z = -radius - 1; z <= radius + 1; z++) {
+					double dz = Math.max(0, Math.abs(z - offsetZ) - 0.5);
+					if (dx * dx + dz * dz <= radius * radius + 1e-9) {
+						positions.add(Pair.of(x, z));
+					}
+				}
 			}
 		}
-		
+
 		this.setParentPos(bedCenter);
 		TrackRail main = new TrackRail(this, bedCenter);
 		tracks.add(main);
 		
 		for (Pair<Integer, Integer> pair : positions) {
-			double toCenter = Math.hypot(pair.getLeft(), pair.getRight());
+			double toCenter = Math.hypot(pair.getLeft() - offsetX, pair.getRight() - offsetZ);
 			
-			if (toCenter > radius + 0.5) {
+			if (centered && toCenter > radius + 0.5) {
 				continue;
 			}
 			
 			Vec3i block = bedCenter.add(pair.getLeft(), 0, pair.getRight());
-			boolean rim = toCenter > radius - 0.5;
+			boolean rim = toCenter > radius - 0.5 + 1e-9;
 			if (!block.equals(bedCenter)) {
 				TrackGag bed = new TrackGag(this, block);
 				if (rim) {
@@ -62,7 +79,7 @@ public class BuilderTurnTable extends BuilderBase {
 			// can resolve the table from the bed without a rail block at wheel height.
 			TrackGag deck = new TrackGag(this, block.up());
 			deck.solidNotRequired = true;
-			if (toCenter > radius - 1.5) {
+			if (toCenter > radius - 1.5 + 1e-9) {
 				deck.setFlexible();
 			}
 			tracks.add(deck);

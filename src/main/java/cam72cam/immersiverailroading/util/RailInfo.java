@@ -150,8 +150,10 @@ public class RailInfo {
 	public Vec3d getTableCenter() {
 		Vec3d origin = placementInfo.placementPosition;
 		if (settings.type == TrackItems.TURNTABLE) {
-			// The pivot must stay at the center of the block containing the turntable tile.
 			Vec3d pivot = origin.add(VecUtil.fromYaw(settings.length, placementInfo.yaw));
+			if (settings.nearPointData.posType() != TrackPositionType.FIXED) {
+				return pivot.add(0, 1, 0);
+			}
 			// Ignore trigonometric roundoff at exact block boundaries, including negative coordinates.
 			return new Vec3d(Math.floor(pivot.x + 1e-9) + 0.5, pivot.y + 1, Math.floor(pivot.z + 1e-9) + 0.5);
 		}
