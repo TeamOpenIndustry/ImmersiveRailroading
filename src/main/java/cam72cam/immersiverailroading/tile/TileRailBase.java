@@ -388,6 +388,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			if (this instanceof TileRail tr && tr.info != null && tr.info.settings.type.isTable()) {
 				// Older builders used the nearest cardinal direction even when the saved yaw was oblique.
 				float yaw = (float) MathUtil.trueModulus(180 - tr.info.placementInfo.facing().getAngle(), 360);
+				if (tr.info.settings.type == TrackItems.TRANSFERTABLE) {
+					tr.legacyTransferBed = true;
+				}
 				tr.info = tr.info.with(m -> {
 					m.placementInfo = m.placementInfo.withYaw(yaw);
 					if (m.settings.type == TrackItems.TURNTABLE) {
