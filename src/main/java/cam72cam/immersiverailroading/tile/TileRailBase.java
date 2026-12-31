@@ -1235,9 +1235,10 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		TileRail parent = getParentTile();
 		if (parent != null && !parent.getPos().equals(getPos()) && !getWillBeReplaced()) {
 			parent.spawnDrops();
-			//if (tryBreak(getWorld(), te.getPos())) {
-			getWorld().setToAir(parent.getPos());
-			//}
+			// Breaking a child must also restore any track covered by its parent.
+			if (parent.tryBreak(null)) {
+				getWorld().setToAir(parent.getPos());
+			}
 		}
 	}
 
