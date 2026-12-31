@@ -14,6 +14,12 @@ public enum SwitchState {
 	TURN_BRANCH5,
 	;
 
+	public static final int MAX_BRANCHES = TURN_BRANCH5.routeIndex();
+
+	public int routeIndex() {
+		return Math.max(0, ordinal() - STRAIGHT.ordinal());
+	}
+
 	@Override
 	public String toString() {
 		return TextUtil.translate("immersiverailroading:switch_state." + super.toString().toLowerCase(Locale.ROOT));

@@ -17,6 +17,7 @@ import cam72cam.immersiverailroading.model.part.Door;
 import cam72cam.immersiverailroading.physics.MovementTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.BlockEntityTrackTickable;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
+import cam72cam.immersiverailroading.track.IIterableTrack;
 import cam72cam.immersiverailroading.util.*;
 import cam72cam.mod.block.IRedstoneProvider;
 import cam72cam.mod.entity.Player;
@@ -552,80 +553,67 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		getNextPositionShort(inputData, motion, gauge);
 	}
 
+	private TileRail getPathingTile() {
+		TileRail tile = this instanceof TileRail rail ? rail : getParentTile();
+		// Only first sections are part of the switch. Later CUSTOM sections have their own path.
+		if (tile != null && tile.info.switchBranchIndex > 1) {
+			TileRail root = tile.getParentTileWithoutDamage();
+			if (root != null && !root.subInfos.isEmpty()) return root;
+		}
+		return tile;
+	}
+
 	private Collection<TileRail> tiles = null;
 	public void getNextPositionShort(IRPathingData currentPosition, Vec3d motion, double gauge) {
-		if (this.getReplaced() == null) {
-			// Simple common case, maybe this does not need to be optimized out of the for loop below?
-			TileRail tile = this instanceof TileRail ? (TileRail) this : this.getParentTile();
-			if (tile == null) {
-				return;
-			}
-			//tiles = Collections.singletonList(tile);
-			// Optimized version of the below looping when no overlapping occurs
-
-			SwitchState state = SwitchUtil.getSwitchState(tile, currentPosition.getUMCPos());
-
-			if (state == SwitchState.STRAIGHT) {
-				tile = tile.getParentTile();
-			}
-
-            MovementTrack.nextPositionDirect(getWorld(), currentPosition, tile, motion, gauge);//may edit currentPosition
+		if (getReplaced() == null) {
+			TileRail tile = getPathingTile();
+			if (tile != null) MovementTrack.nextPositionDirect(getWorld(), currentPosition, tile, motion, gauge);
 			return;
 		}
-		// Complex case with overlapping segments
+		// The stack identifies overlapping tracks, never the active branch of a switch.
 		if (tiles == null) {
 			Map<Vec3i, TileRail> tileMap = new HashMap<>();
 			for (TileRailBase current = this; current != null; current = current.getReplacedTile()) {
-				TileRail tile = current instanceof TileRail ? (TileRail) current : current.getParentTile();
+				TileRail tile = current.getPathingTile();
 				TileRail parent = tile;
 				while (parent != null && !parent.getPos().equals(parent.getParent())) {
-					// Move to root of switch (if applicable)
 					parent = parent.getParentTile();
 				}
-				if (tile != null && parent != null) {
-					tileMap.putIfAbsent(parent.getPos(), tile);
+				if (parent != null) {
+					// A switch's continuation sections must compete with its first sections at the join.
+					tileMap.putIfAbsent(parent.info.settings.type.isSwitch() ? tile.getPos() : parent.getPos(), tile);
 				}
 			}
 			tiles = tileMap.values();
 		}
-
+		if (tiles.size() == 1) {
+			MovementTrack.nextPositionDirect(getWorld(), currentPosition, tiles.iterator().next(), motion, gauge);
+			return;
+		}
 
 		IRPathingData nextPos = currentPosition;
 		Vec3d predictedPos = currentPosition.getUMCPos().add(motion);
-		boolean hasSwitchSet = false;
-
+		boolean overlapsSwitch = tiles.stream().anyMatch(tile -> tile.info.settings.type.isSwitch());
+		double bestDistance = Double.POSITIVE_INFINITY;
 		for (TileRail tile : tiles) {
-			SwitchState state = SwitchUtil.getSwitchState(tile, currentPosition.getUMCPos());
-
-			if (state == SwitchState.STRAIGHT) {
-				tile = tile.getParentTile();
+			IRPathingData potential = currentPosition.clone();
+			RailInfo route = SwitchUtil.getRoute(tile, currentPosition.getUMCPos(), motion);
+			MovementTrack.advanceAlongTrack(getWorld(), potential, tile, motion, route);
+			double distance = potential.getUMCPos().distanceToSquared(predictedPos);
+			if (overlapsSwitch && route.settings.type.canRoll()) {
+				// Direct movement extrapolates beyond endpoints. Don't let an approaching
+				// straight continue through the points instead of taking the open branch.
+				IIterableTrack track = (IIterableTrack) route.getBuilder(getWorld());
+				distance = track.switchRouteDistanceSquared(route, predictedPos.subtract(tile.getPos()), motion, false);
 			}
-
-			IRPathingData potential = currentPosition.clone();//this is in loop so use copy
-			MovementTrack.nextPositionDirect(getWorld(), potential, tile, motion, gauge);//not edit currentPosition
-            //next lines will compare motion yaw and potential yaw
-            // If the track veers onto the curved leg of a switch, try that (with angle limitation)
-            // If two overlapped switches are both set, we could have a weird situation, but it's a incredibly unlikely edge case
-            if (state == SwitchState.TURN) {
-                // This code is *fundamentally* broken and most of the time no-longer matters due to the complex parent position logic above
-                float other = VecUtil.toWrongYaw(potential.getUMCPos().subtract(currentPosition.getUMCPos()));
-                float rotationYaw = VecUtil.toWrongYaw(motion);
-                double diff = MathUtil.trueModulus(other - rotationYaw, 360);
-                diff = Math.min(360-diff, diff);
-                if (diff < 2.5) {
-                    hasSwitchSet = true;
-                    nextPos = potential;
-                }
-            }
-            // TODO should this be an else?
-            // If we are not on a switch curve and closer to our target (or are on the first iteration)
-            if (currentPosition.getUMCPos().equals(nextPos.getUMCPos())  || !hasSwitchSet && potential.getUMCPos().distanceToSquared(predictedPos) < nextPos.getUMCPos().distanceToSquared(predictedPos)) {
-                nextPos = potential;
-            }
-        }
+			if (currentPosition.getUMCPos().equals(nextPos.getUMCPos()) || distance < bestDistance) {
+				bestDistance = distance;
+				nextPos = potential;
+			}
+		}
 		currentPosition.advanceTo(nextPos);
-    }
-	
+	}
+
 	/*
 	 * Capabilities tie ins
 	 */
@@ -1016,8 +1004,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		SwitchState newForcedState = SwitchState.NONE;
 
 		if (tileSwitch != null) {
-			// A two-way switch must not cycle through the extra MultiSwitch routes.
-			newForcedState = SwitchState.values()[(tileSwitch.info.switchForced.ordinal() + 1) % (SwitchState.TURN.ordinal() + 1)];
+			int branches = tileSwitch.info.settings.type == TrackItems.SWITCH ? 1 : tileSwitch.subInfos.size();
+			newForcedState = SwitchState.values()[(tileSwitch.info.switchForced.ordinal() + 1) % (branches + 2)];
 			setSwitchForced(newForcedState);
 		}
 
@@ -1028,8 +1016,11 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		TileRail tileSwitch = this.findSwitchParent();
 
 		if (tileSwitch != null && newForcedState != tileSwitch.info.switchForced) {
-			tileSwitch.info = tileSwitch.info.with(b -> b.switchForced = newForcedState);
 			// A key can be used on a gag, but the forced state belongs to the root.
+			tileSwitch.info = tileSwitch.info.with(b -> {
+				b.switchForced = newForcedState;
+				b.switchState = newForcedState == SwitchState.NONE ? SwitchUtil.getRedstoneState(tileSwitch) : newForcedState;
+			});
 			tileSwitch.markDirty();
 		}
 	}
@@ -1230,18 +1221,13 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		blockUpdate = true;
 		isPowered = getWorld().getRedstone(getPos()) > 0;
 
+		TileRail previous = null;
 		for (TileRailBase te = this; te != null; te = te.getReplacedTile()) {
-			TileRail teParent = te.getParentTile();
-			if (teParent != null && teParent.getParentTile() != null) {
-				TileRail switchTile = te.getParentTile();
-				if (te instanceof TileRail) {
-					switchTile = (TileRail) te;
-				}
-				SwitchState state = SwitchUtil.getSwitchState(switchTile);
-				if (state != SwitchState.NONE) {
-					switchTile.setSwitchState(state);
-				}
+			TileRail root = te.findSwitchParent();
+			if (root != null && root != previous && root.info.switchForced == SwitchState.NONE) {
+				root.setSwitchState(SwitchUtil.getRedstoneState(root));
 			}
+			previous = root;
 		}
 	}
 

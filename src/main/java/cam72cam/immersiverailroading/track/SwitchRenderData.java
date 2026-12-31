@@ -41,11 +41,8 @@ public record SwitchRenderData(RailInfo info, Vec3i pos, List<VecYPR> pieces, St
     }
 
     public static List<SwitchRenderData> forPlacedSwitch(World world, RailInfo root, List<RailInfo> branches) {
-        TrackItems shape = root.settings.type == TrackItems.SWITCH || root.multiSwitchInfo == null
-                ? TrackItems.STRAIGHT : root.multiSwitchInfo.realShapeType();
-        RailInfo main = root.withSettings(settings -> settings.type = shape != null ? shape : TrackItems.STRAIGHT);
         List<BuilderCubicCurve> routes = new ArrayList<>();
-        routes.add((BuilderCubicCurve) main.getBuilder(world));
+        routes.add((BuilderCubicCurve) root.getSwitchMain().getBuilder(world));
         for (RailInfo branch : branches) {
             routes.add((BuilderCubicCurve) branch.getBuilder(world));
         }
@@ -54,7 +51,7 @@ public record SwitchRenderData(RailInfo info, Vec3i pos, List<VecYPR> pieces, St
     }
 
     static List<SwitchRenderData> create(SwitchState state, List<BuilderCubicCurve> routes, int maxSections) {
-        int activeIndex = Math.max(0, state.ordinal() - SwitchState.STRAIGHT.ordinal());
+        int activeIndex = state.routeIndex();
         if (activeIndex >= routes.size()) activeIndex = 0;
         List<SwitchRenderData> result = new ArrayList<>();
         BuilderCubicCurve active = firstSection(routes.get(activeIndex));

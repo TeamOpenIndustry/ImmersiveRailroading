@@ -13,6 +13,7 @@ import cam72cam.immersiverailroading.track.TrackBase;
 import cam72cam.immersiverailroading.util.MathUtil;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.SwitchUtil;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.mod.entity.boundingbox.IBoundingBox;
 import cam72cam.mod.item.ItemStack;
@@ -149,6 +150,12 @@ public class TileRail extends TileRailBase {
 			}
 		}
 
+		// Re-evaluate the server's redstone mapping after loading the switch.
+		if (getTicksExisted() == 1 && getWorld().isServer && info != null && info.settings.type.isSwitch()
+				&& getWorld().isBlockLoaded(new Vec3i(info.placementInfo.placementPosition.add(getPos())))) {
+			setSwitchState(info.switchForced != SwitchState.NONE ? info.switchForced : SwitchUtil.getRedstoneState(this));
+		}
+
 		// Older switches stored the diverging route only on the branch tile.
 		if (!getWorld().isServer || info == null || info.switchBranchIndex != 0) return;
 		if (info.settings.type == TrackItems.SWITCH) {
@@ -232,12 +239,7 @@ public class TileRail extends TileRailBase {
 		}
 
 		if (tracks == null) {
-			RailInfo trackInfo = info;
-			if (info.settings.type == TrackItems.SWITCH) {
-				trackInfo = info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT);
-			} else if (info.settings.type == TrackItems.MULTISWITCH) {
-				trackInfo = info.withSettings(mutable -> mutable.type = info.multiSwitchInfo.realShapeType());
-			}
+			RailInfo trackInfo = info.settings.type.isSwitch() ? info.getSwitchMain() : info;
 			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
 			if (info.settings.type.isTable()) {
 				// This is just terrible

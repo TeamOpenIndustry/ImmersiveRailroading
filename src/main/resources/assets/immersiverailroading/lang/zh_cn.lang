@@ -367,6 +367,7 @@ immersiverailroading:switch_state.turn=侧向
 immersiverailroading:switch_state.turn_branch2=侧向2
 immersiverailroading:switch_state.turn_branch3=侧向3
 immersiverailroading:switch_state.turn_branch4=侧向4
+immersiverailroading:switch_state.turn_branch5=侧向5
 
 key.categories.immersiverailroading=沉浸铁路
 ir_keys.increase_throttle=增大节流阀

@@ -8,6 +8,8 @@ import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.track.IIterableTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
+import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.SwitchUtil;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.mod.world.World;
@@ -116,11 +118,16 @@ public class MovementTrack {
 				return;
 			}
 		}
+		RailInfo info = SwitchUtil.getRoute(rail, currentPosition.getUMCPos(), delta);
+		advanceAlongTrack(world, currentPosition, rail, delta, info);
+	}
+
+	public static void advanceAlongTrack(World world, IRPathingData currentPosition, TileRail rail, Vec3d delta, RailInfo info) {
 		int invertRollMultiplier = 1;
 
-		double railHeight = rail.info.getTrackHeight();
+		double railHeight = info.getTrackHeight();
 		double distance = delta.length();
-		double heightOffset = railHeight * rail.info.settings.gauge.scale();
+		double heightOffset = railHeight * info.settings.gauge.scale();
 
 		if (rail.info.settings.type == TrackItems.CROSSING) {
 			delta = VecUtil.fromWrongYaw(distance, Facing.fromAngle(VecUtil.toWrongYaw(delta)).getAngle());
@@ -155,20 +162,20 @@ public class MovementTrack {
 				currentPosition.advanceTo(backward, currentPosition.getRoll());
 				return;
 			}
-		} else if (rail.info.getBuilder(world) instanceof IIterableTrack) {
+		} else if (info.getBuilder(world) instanceof IIterableTrack track) {
 			/*
 			 * Discovery: This is not accurate for distances less than 0.1m
 			 * Since we snap to the line, small distances are snapped to a tangent that's further than they are
 			 * trying to move.  Instead we should probably calculate the vector between the closest pos
 			 * and the current pos and move distance along that.  How would that work for slopes at the ends? just fine?
 			 */
-			List<VecYPR> positions = ((IIterableTrack) rail.info.getBuilder(world)).getPath(0.25 * rail.info.settings.gauge.scale());
-			Vec3d center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(0, heightOffset, 0);
+			List<VecYPR> positions = track.getPath(0.25 * info.settings.gauge.scale());
+			Vec3d center = info.placementInfo.placementPosition.add(rail.getPos()).add(0, heightOffset, 0);
 			Vec3d target = currentPosition.getUMCPos().add(delta);
 			Vec3d relative = target.subtract(center);
 
 			if (positions.isEmpty()) {
-				ImmersiveRailroading.error("Invalid track path %s", rail.info.uniqueID);
+				ImmersiveRailroading.error("Invalid track path %s", info.uniqueID);
 
 				currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 				return ; // keep in same place for debugging

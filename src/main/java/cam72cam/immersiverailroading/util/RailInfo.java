@@ -29,7 +29,7 @@ public class RailInfo {
 	public final PlacementInfo placementInfo;
 	public final PlacementInfo customInfo;
 
-	// Used for tile rendering only
+	// The switch root supplies the active route for both pathing and rendering.
 	public final SwitchState switchState;
 	public final SwitchState switchForced;
 	public final double tablePos;
@@ -37,7 +37,7 @@ public class RailInfo {
 	public final String uniqueID;
 	public final boolean itemHeld;
 
-	// compat, 0 = normal, 1 = switch parent branch, >2 = turn branches
+	// 0 = normal or continuation section, 1 = switch main, 2 and up = diverging routes
 	public final int switchBranchIndex;
 
 	// multi switch info
@@ -237,6 +237,17 @@ public class RailInfo {
 		return mut.immutable();
 	}
 
+
+	// Use the placed main geometry without rebuilding the entire switch for every path lookup.
+	private RailInfo switchMain;
+	public RailInfo getSwitchMain() {
+		if (switchMain == null) {
+			TrackItems shape = settings.type == TrackItems.MULTISWITCH && multiSwitchInfo != null
+					? multiSwitchInfo.realShapeType() : TrackItems.STRAIGHT;
+			switchMain = withSettings(m -> m.type = shape != null ? shape : TrackItems.STRAIGHT);
+		}
+		return switchMain;
+	}
 
 	public ExpireableMap<Vec3i, BuilderBase> builders = new ExpireableMap<>();
 	public BuilderBase getBuilder(World world, Vec3i pos) {
