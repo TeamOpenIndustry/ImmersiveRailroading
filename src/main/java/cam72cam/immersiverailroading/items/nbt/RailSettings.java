@@ -2,6 +2,7 @@ package cam72cam.immersiverailroading.items.nbt;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.library.*;
+import cam72cam.immersiverailroading.util.MultiSwitchInfo;
 import cam72cam.immersiverailroading.util.RailBlockPlacementSetting;
 import cam72cam.immersiverailroading.util.TrackFaceTransSetting;
 import cam72cam.immersiverailroading.util.EndPointData;
@@ -90,8 +91,13 @@ public class RailSettings {
     }
 
     // TODO: Remove this placement restriction when pathing no longer relies on rail blocks.
-    public boolean supportsBlockPathing() {
-        return type != TrackItems.MULTISWITCH && railBlockPlacementSetting.placeRailGag();
+    public boolean supportsBlockPathing(MultiSwitchInfo multiSwitch) {
+        if (!railBlockPlacementSetting.placeRailGag()) return false;
+        if (type != TrackItems.MULTISWITCH) return true;
+        return multiSwitch != null && multiSwitch.realShapeType() != null && multiSwitch.realShapeType().canRoll()
+                && !multiSwitch.multiSwitchBranches().isEmpty() && multiSwitch.multiSwitchBranches().size() <= SwitchState.MAX_BRANCHES
+                && multiSwitch.multiSwitchBranches().stream().allMatch(branch -> branch.settings().type.canRoll()
+                        && branch.settings().railBlockPlacementSetting.placeRailGag());
     }
 
     public static RailSettings from(ItemStack stack) {

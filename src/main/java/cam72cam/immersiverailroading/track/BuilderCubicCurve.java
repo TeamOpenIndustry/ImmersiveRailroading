@@ -390,8 +390,20 @@ public class BuilderCubicCurve extends BuilderIterator {
 		if (subBuilders == null) {
 			super.build(rail -> rail.subInfos = branchInfos);
 		} else {
-			// Keep the normal CUSTOM segment build for a split main track.
-			build();
+			// Only the first section owns the switch. Later sections remain ordinary CUSTOM tracks.
+			subBuilders.getFirst().build(rail -> {
+				rail.subInfos = branchInfos;
+				if (info.settings.type == TrackItems.SWITCH) {
+					rail.info = info.offset(pos.subtract(rail.getPos()));
+				} else {
+					rail.info = rail.info.with(m -> {
+						m.settings = m.settings.with(settings -> settings.type = TrackItems.MULTISWITCH);
+						m.multiSwitchInfo = m.multiSwitchInfo.with(multi -> multi.realShapeType = TrackItems.CUSTOM);
+						m.switchBranchIndex = 1;
+					});
+				}
+			});
+			subBuilders.subList(1, subBuilders.size()).forEach(BuilderBase::build);
 		}
 		branches.forEach(BuilderBase::build);
 	}

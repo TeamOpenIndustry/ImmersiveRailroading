@@ -32,7 +32,6 @@ import static cam72cam.immersiverailroading.gui.ClickListHelper.next;
 import static cam72cam.immersiverailroading.gui.components.GuiUtils.fitString;
 
 public class TrackGui extends TrackGuiBase {
-	private static final int MAX_BRANCHES = SwitchState.values().length - 2;
 
 	long frame;
 
@@ -601,7 +600,7 @@ public class TrackGui extends TrackGuiBase {
 			@Override
 			public void onClick(Player.Hand hand) {
 				syncMultiSwitchInfo();
-				if (multiSwitchInfo.multiSwitchBranches.size() >= MAX_BRANCHES) return;
+				if (multiSwitchInfo.multiSwitchBranches.size() >= SwitchState.MAX_BRANCHES) return;
 
 				if (multiSwitchInfo.multiSwitchBranches.isEmpty() && settings.type != TrackItems.MULTISWITCH) {
 					if (!settings.type.canRoll()) return;
@@ -652,10 +651,7 @@ public class TrackGui extends TrackGuiBase {
 			editRailBlockPlacement(m -> m.railPosition = position);
 			slider.setText(GuiText.TRACK_RAIL_POSITION.toString(Math.round(position * 100)));
 		});
-		// TODO: Enable branch editing and gag-free placement once graph pathing is available.
-		branchIndexButton.setVisible(false);
-		insertBranchButton.setVisible(false);
-		removeBranchButton.setVisible(false);
+		// TODO: Enable gag-free placement once graph pathing is available.
 		railBlockPlacementButton.setVisible(false);
 		refreshRailBlockPlacement();
 
@@ -668,7 +664,14 @@ public class TrackGui extends TrackGuiBase {
 		};
 	}
 
+	private void showBranchButtons(boolean visible) {
+		branchIndexButton.setVisible(visible && settings.type == TrackItems.MULTISWITCH);
+		insertBranchButton.setVisible(visible && currentType().canRoll() && multiSwitchInfo.multiSwitchBranches.size() < SwitchState.MAX_BRANCHES);
+		removeBranchButton.setVisible(visible && multiSwitchBranchSelected > 0);
+	}
+
 	private void refreshRailBlockPlacement() {
+		showBranchButtons(true);
 		RailBlockPlacementSetting placement = selectedWaySettings.railBlockPlacementSetting;
 		railBlockPlacementButton.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(placement.placeRailGag()));
 		railPositionSlider.setValue(placement.railPosition());
@@ -727,9 +730,7 @@ public class TrackGui extends TrackGuiBase {
 		trackSelector.setVisible(false);
 		railBedSelector.setVisible(false);
 		railBedFillSelector.setVisible(false);
-		branchIndexButton.setVisible(false);
-		insertBranchButton.setVisible(false);
-		removeBranchButton.setVisible(false);
+		showBranchButtons(isVisible);
 		railBlockPlacementButton.setVisible(false);
 
 		trackEndPointGuiButton.setVisible(isVisible);

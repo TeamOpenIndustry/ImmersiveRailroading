@@ -2,12 +2,10 @@ package cam72cam.immersiverailroading.util;
 
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.Gauge;
-import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.library.TrackSmoothing;
 import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.track.BuilderBase;
-import cam72cam.immersiverailroading.track.BuilderSwitch;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
@@ -66,10 +64,9 @@ public class TrackSnapUtil {
                                 && rail.info != null
                                 && Math.abs(rail.getTrackGauges()[0] - stackInfo.gauge.value()) <= 1.0E-6) {
 
-                            BuilderBase builder = rail.info.getBuilder(world);
-                            if(builder instanceof BuilderSwitch) {
-                                builder = rail.info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT).getBuilder(world);
-                            }
+                            // A combined switch render ends on the last branch, not the main track.
+                            RailInfo route = rail.info.settings.type.isSwitch() ? rail.info.getSwitchMain() : rail.info;
+                            BuilderBase builder = route.getBuilder(world);
                             List<VecYPR> renderData = builder.getRenderData();
 
                             if (!renderData.isEmpty()) {

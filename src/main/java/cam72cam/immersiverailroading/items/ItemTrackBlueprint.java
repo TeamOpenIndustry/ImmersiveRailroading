@@ -5,6 +5,7 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.GuiText;
 import cam72cam.immersiverailroading.library.GuiTypes;
+import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
 import cam72cam.immersiverailroading.registry.TrackDefinition;
 import cam72cam.immersiverailroading.tile.TileRailPreview;
@@ -67,7 +68,7 @@ public class ItemTrackBlueprint extends CustomItem {
 			return ClickResult.ACCEPTED;
 		}
 
-		if (!stackInfo.supportsBlockPathing()) return ClickResult.REJECTED;
+		if (!stackInfo.supportsBlockPathing(stackInfo.type == TrackItems.MULTISWITCH ? MultiSwitchInfo.from(stack) : null)) return ClickResult.REJECTED;
 
 		ItemStack snappedStack = stack.copy();
 		TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, snappedStack, true, stackInfo.isPreview);
