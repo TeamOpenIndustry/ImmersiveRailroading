@@ -19,10 +19,8 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.ItemStack;
-import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.serialization.StrictTagMapper;
 import cam72cam.mod.serialization.TagField;
-import cam72cam.mod.world.World;
 import de.poizzy.luaj.LuaValue;
 
 import java.util.OptionalDouble;
@@ -626,16 +624,9 @@ public abstract class Locomotive extends FreightTank{
                 * Config.ConfigBalance.tractionMultiplier * adhesionCoefficient();
     }
 	
+	@Override
 	public float adhesionCoefficient() {
-        float adhMult = 1;
-        World world = getWorld();
-        Vec3i blockPos = getBlockPosition();
-        if (world.isPrecipitating() && world.canSeeSky(blockPos)) {
-            if (world.isRaining(blockPos))
-                adhMult *= 0.7f;
-            if (world.isSnowing(blockPos))
-                adhMult *= 0.35f;
-        }
+        float adhMult = super.adhesionCoefficient();
         if (isSanding)
             adhMult *= 3;
         if (slipping)
@@ -715,6 +706,7 @@ public abstract class Locomotive extends FreightTank{
 	public float getThrottle() {
 		return throttle;
 	}
+	
 	public void setThrottle(float newThrottle) {
 		setRealThrottle(newThrottle);
 		if (this.getDefinition().muliUnitCapable) {

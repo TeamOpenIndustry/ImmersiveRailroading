@@ -263,7 +263,7 @@ public class SimulationState {
 
         calculateCouplerPositions();
 
-        calculateBlockCollisions(Collections.emptyList());
+        calculateBlockCollisions(Collections.emptySet());
         blocksToBreak = Collections.emptyList();
 
         consist = stock.consist;
@@ -371,7 +371,7 @@ public class SimulationState {
         return next;
     }
 
-    public SimulationState next(double distance, List<Vec3i> blocksAlreadyBroken) {
+    public SimulationState next(double distance, Set<Vec3i> blocksAlreadyBroken) {
         SimulationState next = new SimulationState(this);
         next.moveAlongTrack(distance);
         if (this.position.equals(next.position)) {

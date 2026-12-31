@@ -473,8 +473,8 @@ public class LocomotiveDiesel extends Locomotive {
 	
 	@Override
     protected void copyBrakeSetting(final EntityRollingStock stock, final boolean direction) {
-        if (stock instanceof LocomotiveDiesel && ((LocomotiveDiesel) stock).getDefinition().muliUnitCapable) {
-            ((LocomotiveDiesel) stock).setRealDynamicBrake(this.getDynamicBrake());
+        if (stock instanceof LocomotiveDiesel diesel && diesel.getDefinition().muliUnitCapable) {
+            diesel.setRealDynamicBrake(this.getDynamicBrake());
         }
         super.copyBrakeSetting(stock, direction);
     }

@@ -173,6 +173,18 @@ public class RemoteOverlay extends GuiBuilder {
 				value = data.engine ? 1 : 0;
 				break;
 			}
+			case SANDING: {
+                value = data.sanding ? 1 : 0;
+                break;
+            }
+            case TRACTIVE_EFFORT: {
+                value = data.tractiveEffort;
+                break;
+            }
+            case BRAKE_CYLINDER_PRESSURE: {
+                value = data.brakeCylPressure;
+                break;
+            }
 			default:
 				value = 0;
 				break;

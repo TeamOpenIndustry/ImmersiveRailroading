@@ -266,12 +266,8 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 		}
 
 		switch (coupler) {
-			case FRONT:
-				coupledFront = id;
-				break;
-			case BACK:
-				coupledBack = id;
-				break;
+			case FRONT -> coupledFront = id;
+			case BACK -> coupledBack = id;
 		}
 	}
 
@@ -313,22 +309,22 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 	
 	public void setCouplerEngaged(CouplerType coupler, boolean engaged) {
 	    switch (coupler) {
-            case FRONT:
+            case FRONT -> {
                 frontCouplerEngaged = engaged;
                 for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.COUPLER_ENGAGED_X)) {
                     if (control.part.pos.contains(ModelPosition.FRONT)) {
                         setControlPosition(control, engaged ? 0 : 1);
                     }
                 }
-                break;
-            case BACK:
+            }
+            case BACK -> {
                 backCouplerEngaged = engaged;
                 for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.COUPLER_ENGAGED_X)) {
                     if (control.part.pos.contains(ModelPosition.REAR)) {
                         setControlPosition(control, engaged ? 0 : 1);
                     }
-                break;
                 }
+            }
 	    }
 		if (!engaged) {
 			//Disengaged, break already exist connection

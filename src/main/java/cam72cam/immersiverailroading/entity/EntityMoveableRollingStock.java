@@ -305,9 +305,7 @@ public abstract class EntityMoveableRollingStock extends EntityRidableRollingSto
     @Override
     public void onTick() {
         super.onTick();
-
         if (getWorld().isServer) {
-            
             if (getDefinition().hasIndependentBrake()) {
                 for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.INDEPENDENT_BRAKE_X)) {
                     if (!getDefinition().isLinearBrakeControl()) {

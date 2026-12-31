@@ -29,7 +29,7 @@ public class RealBB implements IBoundingBox {
     private final float[][] heightMap;
     
     public RealBB(double front, double rear, double width, double height, float yaw) {
-        this(front, rear, width, height, yaw, null);        
+        this(front, rear, width, height, yaw, null);
     }
     
     public RealBB(double front, double rear, double width, double height, float yaw, float[][] heightMap) {
