@@ -14,7 +14,7 @@ import java.util.List;
 
 import static cam72cam.immersiverailroading.gui.ClickListHelper.next;
 
-public class TrackEndPointGui extends TrackGui {
+public class TrackEndPointGui extends TrackGuiBase {
     // Near/Far Label
     private Button nearLabel;
     private Button farLabel;

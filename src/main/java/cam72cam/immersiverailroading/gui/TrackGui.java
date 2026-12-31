@@ -2,10 +2,8 @@ package cam72cam.immersiverailroading.gui;
 
 import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.gui.components.ListSelector;
-import cam72cam.immersiverailroading.items.ItemTrackBlueprint;
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.*;
-import cam72cam.immersiverailroading.net.ItemRailUpdatePacket;
 import cam72cam.immersiverailroading.registry.DefinitionManager;
 import cam72cam.immersiverailroading.registry.TrackDefinition;
 import cam72cam.immersiverailroading.render.rail.RailRender;
@@ -33,18 +31,12 @@ import java.util.stream.Collectors;
 import static cam72cam.immersiverailroading.gui.ClickListHelper.next;
 import static cam72cam.immersiverailroading.gui.components.GuiUtils.fitString;
 
-public class TrackGui implements IScreen {
+public class TrackGui extends TrackGuiBase {
 	private static final int MAX_BRANCHES = SwitchState.values().length - 2;
 
 	long frame;
 
-	private final TileRailPreview te;
-	protected final RailSettings.Mutable settings;
-	protected final MultiSwitchInfo.Mutable multiSwitchInfo;
-	protected RailSettings.Mutable selectedWaySettings;
-	private int multiSwitchBranchSelected;
-	private int targetGuiOpenType;
-	private boolean unlockGuiTurnDegree;
+	private final List<ItemStack> oreDict;
 
 	// Length / Radius
 	private TextField lengthInput;
@@ -118,14 +110,14 @@ public class TrackGui implements IScreen {
 	}
 
 	public TrackGui(TileRailPreview te) {
-		this.te = te;
-		ItemStack stack = (te != null ? te.getItem() : MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY)).copy();
-		settings = RailSettings.from(stack).mutable();
-		multiSwitchInfo = MultiSwitchInfo.from(stack).mutable();
-		ItemTrackBlueprint.Data data = new ItemTrackBlueprint.Data(stack);
-		targetGuiOpenType = data.guiOpenType;
-		unlockGuiTurnDegree = data.unlockGuiTurnDegree;
-		updateSelectedWay(data.multiSwitchBranchSelected);
+		super(te);
+		if (multiSwitchInfo.realShapeType == null) {
+			multiSwitchInfo.realShapeType = settings.type == TrackItems.MULTISWITCH ? TrackItems.STRAIGHT : settings.type;
+		}
+
+		oreDict = new ArrayList<>();
+		oreDict.add(ItemStack.EMPTY);
+		oreDict.addAll(IRFuzzy.IR_RAIL_BED.enumerate());
 	}
 
 	public static String getStackName(ItemStack stack) {
@@ -136,71 +128,8 @@ public class TrackGui implements IScreen {
 	}
 
 	private void updateSelectedWay(int i) {
-		if (i < 0) i = 0;
-		if (i > multiSwitchInfo.multiSwitchBranches.size()) i = multiSwitchInfo.multiSwitchBranches.size();
-		multiSwitchBranchSelected = i;
-		selectedWaySettings = i == 0 ? settings : multiSwitchInfo.multiSwitchBranches.get(i - 1).settings().mutable();
+		selectWay(i);
 		if (branchIndexButton != null) branchIndexButton.setText(branchLabel());
-	}
-
-	protected void applyLocal(Consumer<RailSettings.Mutable> mod) {
-		mod.accept(selectedWaySettings);
-		syncMultiSwitchInfo();
-	}
-
-	private void copyGlobals(RailSettings.Mutable branch) {
-		branch.gauge = settings.gauge;
-		branch.track = settings.track;
-		branch.railBed = settings.railBed;
-		branch.railBedFill = settings.railBedFill;
-		branch.isPreview = settings.isPreview;
-		branch.isGradeCrossing = settings.isGradeCrossing;
-	}
-
-	protected void syncMultiSwitchInfo() {
-		if (multiSwitchBranchSelected <= 0) return;
-		int idx = multiSwitchBranchSelected - 1;
-		if (idx >= multiSwitchInfo.multiSwitchBranches.size()) return;
-		RailSettings merged = selectedWaySettings.immutable().with(this::copyGlobals);
-		multiSwitchInfo.multiSwitchBranches.set(idx,
-				multiSwitchInfo.multiSwitchBranches.get(idx).with(m -> m.settings = merged));
-	}
-
-	private void propagateGlobalsToBranches() {
-		for (int i = 0; i < multiSwitchInfo.multiSwitchBranches.size(); i++) {
-			MultiSwitchBranch branch = multiSwitchInfo.multiSwitchBranches.get(i);
-			multiSwitchInfo.multiSwitchBranches.set(i, branch.with(m -> m.settings = m.settings.with(this::copyGlobals)));
-		}
-	}
-
-	protected void openTrackGui(int guiOpenType) {
-		targetGuiOpenType = guiOpenType;
-		onClose();
-		if (te != null) {
-			GuiTypes.RAIL_PREVIEW.open(MinecraftClient.getPlayer(), te.getPos());
-		} else {
-			GuiTypes.RAIL.open(MinecraftClient.getPlayer());
-		}
-	}
-
-	protected void saveSettings() {
-		propagateGlobalsToBranches();
-		RailSettings railSettings = settings.immutable();
-		MultiSwitchInfo branches = multiSwitchInfo.immutable();
-		new ItemRailUpdatePacket(te != null ? te.getPos() : null, railSettings, branches,
-				targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
-
-		// Update client data here in order to avoid networking lag
-		Player player = MinecraftClient.getPlayer();
-		ItemStack clientStack = te != null ? te.getItem() : player.getHeldItem(Player.Hand.PRIMARY);
-		railSettings.write(clientStack);
-		branches.write(clientStack);
-		ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
-		if (te != null) {
-			te.setItem(clientStack, player);
-		} else {
-			player.setHeldItem(Player.Hand.PRIMARY, clientStack);
-		}
 	}
 
 	private void applyGlobal(Consumer<RailSettings.Mutable> mod) {
@@ -258,14 +187,6 @@ public class TrackGui implements IScreen {
 	}
 
 	public void init(IScreenBuilder screen) {
-		if (multiSwitchInfo.realShapeType == null) {
-			multiSwitchInfo.realShapeType = settings.type == TrackItems.MULTISWITCH ? TrackItems.STRAIGHT : settings.type;
-		}
-
-		List<ItemStack> oreDict = new ArrayList<>();
-		oreDict.add(ItemStack.EMPTY);
-		oreDict.addAll(IRFuzzy.IR_RAIL_BED.enumerate());
-
 		// Left pane
 		int width = 200;
 		int height = 20;
@@ -828,8 +749,7 @@ public class TrackGui implements IScreen {
 
 	@Override
 	public void onEnterKey(IScreenBuilder builder) {
-		// Only the main screen uses Enter to confirm the length.
-		if (lengthInput != null) builder.close();
+		builder.close();
 	}
 
 	@Override

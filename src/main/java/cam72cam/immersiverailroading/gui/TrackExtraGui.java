@@ -22,7 +22,7 @@ import util.Matrix4;
 import java.util.List;
 
 //Advanced settings for the track
-public class TrackExtraGui extends TrackGui {
+public class TrackExtraGui extends TrackGuiBase {
     private double rollMax;
     private double yOffsetMax;
     private double zOffsetMax;
