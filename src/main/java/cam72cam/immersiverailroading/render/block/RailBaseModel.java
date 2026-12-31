@@ -2,7 +2,6 @@ package cam72cam.immersiverailroading.render.block;
 
 import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.library.Augment;
-import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.render.rail.RailRender;
 import cam72cam.immersiverailroading.tile.TileRail;
@@ -28,8 +27,6 @@ public class RailBaseModel {
         Plane bedFace = te.getBedFace();
 		int snow = te.getSnowLayers();
 		Augment augment = te.getAugment();
-		double gauged = te.getRenderGauge();
-		Gauge gauge = Gauge.from(gauged);
 
 		StandardModel model = new StandardModel();
 		if (te instanceof TileRail && ((TileRail) te).info != null) {

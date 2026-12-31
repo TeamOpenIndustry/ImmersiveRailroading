@@ -9,12 +9,14 @@ import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.*;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock.CouplerType;
 import cam72cam.immersiverailroading.entity.physics.SimulationState;
+import cam72cam.immersiverailroading.entity.physics.Simulation;
 import cam72cam.immersiverailroading.items.ItemRailAugment;
 import cam72cam.immersiverailroading.items.ItemTrackBlueprint;
 import cam72cam.immersiverailroading.items.ItemTrackExchanger;
 import cam72cam.immersiverailroading.library.*;
 import cam72cam.immersiverailroading.model.part.Door;
 import cam72cam.immersiverailroading.physics.MovementTrack;
+import cam72cam.immersiverailroading.physics.TickPos;
 import cam72cam.immersiverailroading.thirdparty.trackapi.BlockEntityTrackTickable;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.*;
@@ -38,10 +40,13 @@ import cam72cam.mod.util.Facing;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.mod.util.SingleCache;
+import cam72cam.mod.world.World;
+
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneProvider {
 	@TagField("parent")
@@ -73,7 +78,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	private boolean willBeReplaced = false;
 	@TagField("replaced")
 	private TagCompound replaced;
-	private boolean skipNextRefresh = false;
 	public ItemStack railBedCache = null;
 	private final FluidTank bufferTank = new FluidTank(null, 1000);
 	private final IInventory emptyInventory = new ItemStackHandler(0);
@@ -93,6 +97,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	@TagField("stockTag")
 	private String stockTag;
 	private EntityMoveableRollingStock overhead;
+	private int overheadTick = 0;
 	@TagField("pushPull")
 	private boolean pushPull = true;
 	@TagField("powered")
@@ -624,16 +629,22 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 	@Override
 	public void update() {
+        World world = this.getWorld();
+        if (world.isClient) {
+            return;
+        }
 		ticksExisted += 1;
+		
+		Vec3i pos = getPos();
 
 		if (ConfigBalance.snowAccumulateRate > 0 && ((int) (Math.random() * ConfigBalance.snowAccumulateRate * 10) == 0)) {
-			if (getWorld().isSnowing(getPos()) && getWorld().canSeeSky(getPos().up())) {
+			if (world.isSnowing(pos) && world.canSeeSky(pos.up())) {
 				this.handleSnowTick();
 			}
 		}
 		if (ConfigBalance.snowMeltRate != 0 && this.snowLayers > getMinSnowLayers()) {
 			if ((int) (Math.random() * ConfigBalance.snowMeltRate * 10) == 0) {
-				if (!getWorld().isSnowing(getPos())) {
+				if (!world.isSnowing(pos)) {
 					this.setSnowLayers(this.snowLayers -= 1);
 				}
 			}
@@ -644,25 +655,25 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			// Won't fire on first due to incr above
 			blockUpdate = false;
 
-			if (this.getParent() == null || !getWorld().isBlockLoaded(this.getParent())) {
+			if (this.getParent() == null || !world.isBlockLoaded(this.getParent())) {
 				return;
 			}
 
 			if (this.getParentTile() == null) {
 				// Fire update event
-				if (IRBlocks.BLOCK_RAIL_GAG.tryBreak(getWorld(), getPos(), null)) {
-					getWorld().breakBlock(getPos());
+				if (IRBlocks.BLOCK_RAIL_GAG.tryBreak(world, pos, null)) {
+					world.breakBlock(pos);
 				}
 				return;
 			} else {
 				augmentGauge = getParentTile().info.settings.gauge;
 			}
 			
-			if (Config.ConfigDamage.requireSolidBlocks && this instanceof TileRail && getWorld().isBlock(getPos(), IRBlocks.BLOCK_RAIL)) {
+			if (Config.ConfigDamage.requireSolidBlocks && this instanceof TileRail && world.isBlock(pos, IRBlocks.BLOCK_RAIL)) {
 				double floating = ((TileRail)this).percentFloating();
 				if (floating > ConfigBalance.trackFloatingPercent) {
 					if (this.tryBreak(null)) {
-						getWorld().breakBlock(getPos());
+						world.breakBlock(getPos());
 					}
 					return;
 				}
@@ -673,11 +684,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			return;
 		}
 
-		if (overhead != null && ticksExisted % 5 == 0) {
-			SimulationState state = overhead.getCurrentState();
-			if (state == null || !state.trackToUpdate.contains(getPos())) {
-				overhead = null;
-			}
+		if (overhead != null && ticksExisted - overheadTick > 10) {
+		    overhead = null;
 		}
 
 		if (this.ticksExisted % 20 == 0) {
@@ -697,45 +705,45 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 		try {
 			switch (this.augment) {
-				case ITEM_LOADER:
+				case ITEM_LOADER -> {
 					if (pushPull) {
 						Freight freight = this.getStockNearBy(Freight.class);
 						if (freight == null) {
 							break;
 						}
 						for (Facing side : Facing.values()) {
-							Vec3i pos = getPos().offset(side);
-							if (BlockUtil.isIRRail(getWorld(), pos)) {
+							Vec3i posOff = pos.offset(side);
+							if (BlockUtil.isIRRail(world, posOff)) {
 								// Can't transfer to another rail augment directly
 								continue;
 							}
-							IInventory inventory = getWorld().getInventory(pos);
+							IInventory inventory = world.getInventory(posOff);
 							if (inventory != null) {
 								inventory.transferAllTo(freight.cargoItems);
 							}
 						}
 					}
-					break;
-				case ITEM_UNLOADER:
+				}
+				case ITEM_UNLOADER -> {
 					if (pushPull) {
 						Freight freight = this.getStockNearBy(Freight.class);
 						if (freight == null) {
 							break;
 						}
 						for (Facing side : Facing.values()) {
-							Vec3i pos = getPos().offset(side);
-							if (BlockUtil.isIRRail(getWorld(), pos)) {
+							Vec3i posOff = pos.offset(side);
+							if (BlockUtil.isIRRail(world, posOff)) {
 								// Can't transfer to another rail augment directly
 								continue;
 							}
-							IInventory inventory = getWorld().getInventory(pos);
+							IInventory inventory = world.getInventory(posOff);
 							if (inventory != null) {
 								inventory.transferAllFrom(freight.cargoItems);
 							}
 						}
 					}
-					break;
-				case FLUID_LOADER:
+				}
+				case FLUID_LOADER -> {
 					if (pushPull) {
 						FreightTank stock = this.getStockNearBy(FreightTank.class);
 						if (stock == null) {
@@ -744,19 +752,19 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						stock.theTank.drain(this.bufferTank, 300, TransferContext.EXECUTE);
 
 						for (Facing side : Facing.values()) {
-							Vec3i pos = getPos().offset(side);
-							if (BlockUtil.isIRRail(getWorld(), pos)) {
+							Vec3i posOff = pos.offset(side);
+							if (BlockUtil.isIRRail(world, posOff)) {
 								// Can't transfer to another rail augment directly
 								continue;
 							}
-							List<ITank> tanks = getWorld().getTank(pos);
+							List<ITank> tanks = world.getTank(posOff);
 							if (tanks != null) {
 								tanks.forEach(tank -> this.bufferTank.drain(tank, 100, TransferContext.EXECUTE));
 							}
 						}
 					}
-					break;
-				case FLUID_UNLOADER:
+				}
+				case FLUID_UNLOADER -> {
 					if (pushPull) {
 						FreightTank stock = this.getStockNearBy(FreightTank.class);
 						if (stock == null) {
@@ -765,19 +773,19 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						stock.theTank.fill(this.bufferTank, 300, TransferContext.EXECUTE);
 
 						for (Facing side : Facing.values()) {
-							Vec3i pos = getPos().offset(side);
-							if (BlockUtil.isIRRail(getWorld(), pos)) {
+							Vec3i posOff = pos.offset(side);
+							if (BlockUtil.isIRRail(world, posOff)) {
 								// Can't transfer to another rail augment directly
 								continue;
 							}
-							List<ITank> tanks = getWorld().getTank(pos);
+							List<ITank> tanks = world.getTank(posOff);
 							if (tanks != null) {
 								tanks.forEach(tank -> this.bufferTank.fill(tank, 100, TransferContext.EXECUTE));
 							}
 						}
 					}
-					break;
-				case WATER_TROUGH:
+				}
+				case WATER_TROUGH -> {
 					/*
 					if (this.augmentTank == null) {
 						this.createAugmentTank();
@@ -789,62 +797,52 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						balanceTanks();
 					freight.cargoItems}
                 	*/
-					break;
-				case LOCO_CONTROL: {
+				}
+				case LOCO_CONTROL -> {
 					Locomotive loco = this.getStockNearBy(Locomotive.class);
 					if (loco != null) {
-						int power = getWorld().getRedstone(getPos());
-
+						int power = world.getRedstone(pos);
+						
 						switch (controlMode) {
-							case THROTTLE:
-								loco.setThrottle(power / 15f);
-								break;
-							case REVERSER:
-								loco.setReverser((power / 14f - 0.5f) * 2);
-								break;
-							case BRAKE:
-								loco.setTrainBrake(power / 15f);
-								break;
-							case HORN:
-								loco.setHorn(40, power / 15f);
-								break;
-							case BELL:
-								loco.setBell(10 * power);
-								break;
-							case COMPUTER:
-								//NOP
-								break;
+						    case THROTTLE -> loco.setThrottle(power / 15f);
+						    case REVERSER -> loco.setReverser((power / 14f - 0.5f) * 2);
+						    case BRAKE -> loco.setTrainBrake(power / 15f);
+						    case HORN -> loco.setHorn(40, power / 15f);
+						    case BELL -> loco.setBell(10 * power);
+						    case COMPUTER -> {/*NOP*/}
+						    case DERAILER -> {
+						        if (power != 0) instantStopLocomotive(loco);
+						    }
 						}
 					}
 				}
-				break;
-				case DETECTOR: {
+				case DETECTOR -> {
 					EntityMoveableRollingStock stock = this.getStockNearBy(EntityMoveableRollingStock.class);
 					int currentRedstone = redstoneLevel;
 					int newRedstone = 0;
 
 					switch (this.detectorMode) {
-						case SIMPLE:
+						case SIMPLE -> {
 							newRedstone = stock != null ? 15 : 0;
-							break;
-						case SPEED:
+						}
+						case SPEED -> {
 							newRedstone =
 									stock != null ? (int) Math.floor(Math.abs(stock.getCurrentSpeed().metric()) / 10)
 									              : 0;
-							break;
-						case PASSENGERS:
+						}
+						case PASSENGERS -> {
 							newRedstone = stock != null ? Math.min(15, stock.getPassengerCount()) : 0;
-							break;
-						case CARGO:
+						}
+						case CARGO -> {
 							if (stock instanceof Freight) {
 								newRedstone = ((Freight) stock).getPercentCargoFull() * 15 / 100;
 							}
-							break;
-						case LIQUID:
+						}
+						case LIQUID -> {
 							if (stock instanceof FreightTank) {
 								newRedstone = ((FreightTank) stock).getPercentLiquidFull() * 15 / 100;
 							}
-							break;
+						}
 					}
 
 
@@ -853,32 +851,30 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						this.markDirty(); //TODO overkill
 					}
 				}
-				break;
-				case COUPLER: {
+				case COUPLER -> {
 					EntityCoupleableRollingStock stock = this.getStockNearBy(EntityCoupleableRollingStock.class);
 					if (stock != null) {
 						switch (couplerMode) {
-							case ENGAGED:
+							case ENGAGED -> {
 								for (CouplerType coupler : CouplerType.values()) {
 									stock.setCouplerEngaged(coupler, true);
 								}
-								break;
-							case DISENGAGED:
+							}
+							case DISENGAGED -> {
 								for (CouplerType coupler : CouplerType.values()) {
 									stock.setCouplerEngaged(coupler, false);
 								}
-								break;
+							}
 						}
 						break;
 					}
 				}
-				break;
-				case ACTUATOR: {
+				case ACTUATOR -> {
 					EntityRollingStock stock = this.getStockNearBy(EntityRollingStock.class);
 					if (stock != null) {
 						float value = getWorld().getRedstone(getPos()) / 15f;
 						if (actuatorFilter == null || actuatorFilter.isEmpty()) {
-							for (Door d : stock.getDefinition().getModel().getDoors()) {
+							for (Door<?> d : stock.getDefinition().getModel().getDoors()) {
 								if (d.type == Door.Types.EXTERNAL) {
 									stock.setControlPosition(d, value);
 								}
@@ -897,14 +893,50 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						}
 					}
 				}
-				break;
-				default:
-					break;
 			}
 		} catch (Exception ex) {
 			ImmersiveRailroading.catching(ex);
 		}
 	}
+	
+    private void instantStopLocomotive(Locomotive loco) {
+        loco.setThrottle(0);
+        loco.setTrainBrake(1);
+
+        if (loco.getCurrentSpeed().isZero()) {
+            return;
+        }
+        SimulationState current = loco.getCurrentState();
+        if (current == null) {
+            return;
+        }
+        for (SimulationState state : loco.states) {
+            state.update(loco);
+            
+            state.position = current.position;
+            state.velocity = 0;
+            state.brakePressure = 1;
+
+            state.yaw = current.yaw;
+            state.pitch = current.pitch;
+            state.roll = current.roll;
+
+            state.yawFront = current.yawFront;
+            state.yawRear = current.yawRear;
+            state.rollFront = current.rollFront;
+            state.rollRear = current.rollRear;
+
+            state.atRest = true;
+            state.dirty = false;
+
+            state.calculateCouplerPositions();
+            state.bounds = state.config.bounds.apply(state);
+        }
+        loco.positions = loco.states.stream().map(TickPos::new).collect(Collectors.toList());
+        loco.setCurrentSpeed(Speed.ZERO);
+
+        Simulation.forceQuickUpdates = true;
+    }
 
 	@Override
 	public int getStrongPower(Facing facing) {
@@ -1030,13 +1062,14 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 	@Override
 	public boolean onClick(Player player, Player.Hand hand, Facing facing, Vec3d hit) {
-		if (this.getWorld().isClient && this.augment != null
+		World world = getWorld();
+	    if (world.isClient && this.augment != null
 				&& player.hasPermission(Permissions.AUGMENT_TRACK)
 				&& !player.getHeldItem(Player.Hand.PRIMARY).is(IRItems.ITEM_ROLLING_STOCK)) {
 			//If player is trying to remove this augment, don't open gui
 			if (!player.getHeldItem(Player.Hand.PRIMARY).is(IRItems.ITEM_LARGE_WRENCH)
 					&& !player.getHeldItem(Player.Hand.SECONDARY).is(IRItems.ITEM_LARGE_WRENCH)) {
-				GuiTypes.RAIL_AUGMENT.open(player, this.getPos());
+				GuiTypes.RAIL_AUGMENT.open(player, getPos());
 				return true;
 			}
 		}
@@ -1054,7 +1087,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 					b.railBed = railBed;
 					b.gauge = gauge;
 				});
-				Audio.playSound(getWorld(), getPos(), StandardSound.BLOCK_ANVIL_PLACE, SoundCategory.BLOCKS, 0.3f, 0.2f);
+				Audio.playSound(world, getPos(), StandardSound.BLOCK_ANVIL_PLACE, SoundCategory.BLOCKS, 0.3f, 0.2f);
 				if (!player.isCreative()) {
 					List<ItemStack> drops = tileRail.getDrops();
 					List<ItemStack> newDrops = info.build(player, tileRail.getPos(), false);
@@ -1063,7 +1096,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 						if (drops != null) {
 							for (ItemStack drop : drops) {
-								getWorld().dropItem(drop, player.getPosition());
+								world.dropItem(drop, player.getPosition());
 							}
 						}
 						tileRail.setDrops(newDrops);
@@ -1076,28 +1109,20 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			}
 			return true;
 		}
-
-		if (stack.is(Fuzzy.SNOW_LAYER)) {
-			if (this.getWorld().isServer) {
-				this.handleSnowTick();
-			}
-			return true;
-		}
-		if (stack.is(Fuzzy.SNOW_BLOCK)) {
-			if (this.getWorld().isServer) {
-				for (int i = 0; i < 8; i ++) {
-					this.handleSnowTick();
-				}
-			}
-			return true;
-		}
-		if (stack.isValidTool(ToolType.SHOVEL)) {
-			if (this.getWorld().isServer) {
-				this.cleanSnow(0);
-				this.setSnowLayers(0);
-				stack.damageItem(1, player);
-			}
-			return true;
+		
+		if (world.isServer) {
+		    if (stack.is(Fuzzy.SNOW_LAYER)) {
+		        this.handleSnowTick();
+		    } else if (stack.is(Fuzzy.SNOW_BLOCK)) {
+		        for (int i = 0; i < 8; i ++) {
+                    this.handleSnowTick();
+                }
+		    } else if (stack.isValidTool(ToolType.SHOVEL)) {
+		        this.cleanSnow(0);
+	            this.setSnowLayers(0);
+	            stack.damageItem(1, player);
+		    }
+		    return true;
 		}
 		return false;
 	}
@@ -1228,5 +1253,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
     public void stockOverhead(EntityMoveableRollingStock stock) {
 		this.overhead = stock;
+		this.overheadTick = this.ticksExisted;
     }
 }

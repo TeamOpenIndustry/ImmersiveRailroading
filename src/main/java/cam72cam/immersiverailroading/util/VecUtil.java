@@ -69,13 +69,15 @@ public class VecUtil {
 		float yaw = (float) Math.toDegrees(FastMath.atan2(-delta.x, delta.z));
 		return (yaw + 360f) % 360f;
 	}
+	
 	public static float toWrongYaw(float yaw) {
 		return (-yaw + 360f) % 360f;
 	}
-	public static float toPitch(Vec3d delta) {
-		float yaw = (float) Math.toDegrees(FastMath.atan2(Math.sqrt(delta.z * delta.z + delta.x * delta.x), delta.y));
-		return (yaw + 360f) % 360f;
-	}
+	
+    public static float toPitch(Vec3d delta) {
+        double horizontalSq = delta.x * delta.x + delta.z * delta.z;
+        return (float) Math.toDegrees(FastMath.atan2(delta.y, Math.sqrt(horizontalSq)));
+    }
 
 	public static Vec3d rotateWrongYaw(Vec3d pos, float rotationYaw) {
 		return fromWrongYaw(pos.x, rotationYaw).add(fromWrongYaw(pos.z, rotationYaw + 90).add(0, pos.y, 0));

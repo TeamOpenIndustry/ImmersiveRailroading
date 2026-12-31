@@ -26,6 +26,7 @@ public enum Stat {
     CARGO_FILL,
     MAX_CARGO_FILL,
     UNITS_CARGO_FILL,
+    BRAKE_CYLINDER_PRESSURE,
     ;
 
     protected static final String[] formats = {"%.0f", "%.1f", "%.2f", "%.3f", "%.4f", "%.5f"};
@@ -82,7 +83,7 @@ public enum Stat {
 
             case BOILER_PRESSURE:
                 return stock instanceof LocomotiveSteam ?
-                        String.format(format, ConfigGraphics.pressureUnit.convertFromPSI(((LocomotiveSteam) stock).getBoilerPressure())) : "";
+                        String.format(format, ConfigGraphics.pressureUnit.convertFromBar(((LocomotiveSteam) stock).getBoilerPressureBar())) : "";
             case MAX_BOILER_PRESSURE:
                 return stock instanceof LocomotiveSteam ?
                         String.format(format, ConfigGraphics.pressureUnit.convertFromPSI(((LocomotiveSteam) stock).getDefinition().getMaxPSI(stock.gauge)))
@@ -109,9 +110,14 @@ public enum Stat {
             case UNITS_TEMPERATURE:
                 return ConfigGraphics.temperatureUnit.toUnitString();
             case BRAKE_PRESSURE:
-                if (stock instanceof EntityMoveableRollingStock) {
-                    return String.format("%s", (int)(((EntityMoveableRollingStock) stock).getBrakePressure() * 100));
-                }
+                if (stock instanceof EntityMoveableRollingStock)
+                    return String.format("%s",
+                            (int) (((EntityMoveableRollingStock) stock).getBrakePressure() * 100));
+                return "";
+            case BRAKE_CYLINDER_PRESSURE:
+                if (stock instanceof EntityMoveableRollingStock)
+                    return String.format("%s",
+                            (int) (((EntityMoveableRollingStock) stock).getBrakeCylinderPressure() * 100));
                 return "";
             case MAX_BRAKE_PRESSURE:
                 return "100";

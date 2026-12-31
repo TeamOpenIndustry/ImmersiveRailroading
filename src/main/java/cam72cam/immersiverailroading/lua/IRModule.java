@@ -4,6 +4,7 @@ import cam72cam.immersiverailroading.ConfigSound;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.*;
 import cam72cam.immersiverailroading.gui.overlay.Readouts;
+import cam72cam.immersiverailroading.gui.overlay.Stat;
 import cam72cam.immersiverailroading.library.unit.PressureDisplayType;
 import cam72cam.immersiverailroading.library.unit.SpeedDisplayType;
 import cam72cam.immersiverailroading.library.unit.TemperatureDisplayType;
@@ -70,6 +71,36 @@ public class IRModule implements LuaModule {
         float value = readouts.getValue(stock);
         return LuaValue.valueOf(value);
     }
+    
+    @LuaFunction
+    public LuaValue getStat(LuaValue stat) {
+        Stat stats = Stat.valueOf(stat.tojstring().toUpperCase());
+        String value = stats.getValue(stock);
+        return LuaValue.valueOf(value);
+    }
+    
+    @LuaFunction
+    public LuaValue getStat(LuaValue stat, LuaValue digit) {
+        Stat stats = Stat.valueOf(stat.tojstring().toUpperCase());
+        String value = stats.getValue(stock, digit.toint());
+        return LuaValue.valueOf(value);
+    }
+    
+    @LuaFunction
+    public LuaValue setPerformance(LuaValue performanceType, LuaValue val) {
+        if (stock instanceof Locomotive loco) {
+            loco.setPerformance(performanceType, val);
+        }
+        return NIL;
+    }
+
+    @LuaFunction
+    public LuaValue getPerformance(LuaValue type) {
+        if (stock instanceof Locomotive loco) {
+            return loco.getPerformance(type);
+        }
+        return LuaValue.valueOf(0);
+    }
 
     @LuaFunction
     public LuaValue couplerEngaged(LuaValue position, LuaValue engaged) {
@@ -80,51 +111,50 @@ public class IRModule implements LuaModule {
 
     @LuaFunction
     public LuaValue setThrottle(LuaValue value) {
-        if (stock instanceof Locomotive) {
-            ((Locomotive) stock).setThrottle(value.tofloat());
+        if (stock instanceof Locomotive loco) {
+            loco.setThrottle(value.tofloat());
         }
         return NIL;
     }
 
     @LuaFunction
     public LuaValue getThrottle() {
-        if (stock instanceof Locomotive) {
-            return LuaValue.valueOf(((Locomotive) stock).getThrottle());
+        if (stock instanceof Locomotive loco) {
+            return LuaValue.valueOf(loco.getThrottle());
         }
         return LuaValue.valueOf(0);
     }
 
     @LuaFunction
     public LuaValue setReverser(LuaValue value) {
-        if (stock instanceof Locomotive) {
-            ((Locomotive) stock).setReverser(value.tofloat());
+        if (stock instanceof Locomotive loco) {
+            loco.setReverser(value.tofloat());
         }
         return NIL;
     }
 
     @LuaFunction
     public LuaValue getReverser() {
-        if (stock instanceof Locomotive) {
-            return LuaValue.valueOf(((Locomotive) stock).getReverser());
+        if (stock instanceof Locomotive loco) {
+            return LuaValue.valueOf(loco.getReverser());
         }
         return LuaValue.valueOf(0);
     }
 
     @LuaFunction
     public LuaValue setTrainBrake(LuaValue value) {
-        if (stock instanceof Locomotive) {
-           ((Locomotive) stock).setTrainBrake(value.tofloat());
+        if (stock instanceof Locomotive loco) {
+           loco.setTrainBrake(value.tofloat());
         }
         return NIL;
     }
 
     @LuaFunction
     public LuaValue getTrainBrake() {
-        if (stock instanceof Locomotive) {
-            float brake = ((Locomotive) stock).getTrainBrake();
+        if (stock instanceof Locomotive loco) {
+            float brake = loco.getTrainBrakePos();
             return LuaValue.valueOf(brake);
         }
-
         return (LuaValue.valueOf(0));
     }
 
@@ -134,8 +164,8 @@ public class IRModule implements LuaModule {
         return NIL;
     }
 
-    @LuaFunction(name = "getIndependentBrake")
-    public LuaValue getIndependentBrakeLua() {
+    @LuaFunction
+    public LuaValue getIndependentBrake() {
         return LuaValue.valueOf(stock.getIndependentBrake());
     }
 
@@ -144,6 +174,66 @@ public class IRModule implements LuaModule {
         stock.mapTrain(stock, false, stock -> stock.setControlPosition(control.tojstring(), value.tofloat()));
         return NIL;
     }
+    
+    @LuaFunction
+    public LuaValue setDynamicBrake(LuaValue value) {
+        if (stock instanceof LocomotiveDiesel diesel) {
+            diesel.setDynamicBrake(value.tofloat());
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getDynamicBrake() {
+        if (stock instanceof LocomotiveDiesel diesel) {
+            return LuaValue.valueOf(diesel.getDynamicBrake());
+        }
+        return LuaValue.valueOf(0);
+    }
+    
+    @LuaFunction
+    public LuaValue setHandBrake(LuaValue value) {
+        stock.setHandBrake(value.tofloat());
+        return NIL;
+    }
+
+    @LuaFunction
+    public LuaValue getHandBrake() {
+        return LuaValue.valueOf(stock.getHandBrake());
+    }
+    
+    @LuaFunction
+    public LuaValue setSanding(LuaValue value) {
+        if (stock instanceof Locomotive loco) {
+            loco.setSanding(value.toboolean());
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue isSanding() {
+        if (stock instanceof Locomotive loco) {
+            return LuaValue.valueOf(loco.isSanding);
+        }
+        return LuaValue.valueOf(false);
+    }
+
+    @LuaFunction
+    public LuaValue setTractiveEffort(LuaValue value) {
+        if (stock instanceof Locomotive loco) {
+            loco.setCurrentTractiveEffort(value.tofloat());
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getTractiveEffort() {
+        if (stock instanceof Locomotive loco) {
+            return LuaValue.valueOf(loco.getCurrentTractiveEffort());
+        }
+        return LuaValue.valueOf(0);
+    }
+
 
     @LuaFunction
     public LuaValue setTag(LuaValue tag) {
@@ -174,19 +264,39 @@ public class IRModule implements LuaModule {
 
         return consist;
     }
+    
+    @LuaFunction
+    public LuaTable getTrain() {
+        Collection<EntityCoupleableRollingStock.DirectionalStock> train = stock.getDirectionalTrain(false);
+
+        LuaTable consist = new LuaTable();
+
+        int i = 1;
+        for (EntityCoupleableRollingStock.DirectionalStock rollingStock : train) {
+            LuaTable stockTable = new LuaTable();
+
+            stockTable.set("UUID", LuaValue.valueOf(rollingStock.stock().getUUID().toString()));
+            //stockTable.set("stock", ((EntityScriptableRollingStock) rollingStock.stock()).getGlobals()); // TODO replacement
+            stockTable.set("ID", LuaValue.valueOf(rollingStock.stock().getDefinitionID()));
+            stockTable.set("coupledFront", rollingStock.stock().coupledFront != null ? LuaValue.valueOf(rollingStock.stock().coupledFront.toString()) : LuaValue.NIL);
+            stockTable.set("coupledBack", rollingStock.stock().coupledBack != null ? LuaValue.valueOf(rollingStock.stock().coupledBack.toString()) : LuaValue.NIL);
+            stockTable.set("flipped", LuaValue.valueOf(!rollingStock.direction()));
+
+            consist.set(i++, stockTable);
+        }
+
+        return consist;
+    }
 
     @LuaFunction
     public LuaValue isTurnedOn() {
-        if (stock instanceof LocomotiveDiesel diesel) {
-            return LuaValue.valueOf(diesel.isTurnedOn());
-        }
-        return LuaValue.valueOf(false);
+        return LuaValue.valueOf(stock.getEngineState());
     }
 
     @LuaFunction
     public LuaValue engineStartStop(LuaValue bool) {
-       if (stock instanceof LocomotiveDiesel) {
-           ((LocomotiveDiesel) stock).setTurnedOn(bool.toboolean());
+       if (stock instanceof LocomotiveDiesel diesel) {
+           diesel.setTurnedOn(bool.toboolean());
        }
        return NIL;
     }
@@ -205,6 +315,13 @@ public class IRModule implements LuaModule {
 //    public LuaValue getStockMatrix() {
 //        return ScriptVectorUtil.constructMatrix4Table(stock.getModelMatrix());
 //    }
+    
+    @LuaFunction
+    public LuaValue isCoupled(LuaValue position) { //IR.isCoupled("front"/"back")
+        EntityCoupleableRollingStock.CouplerType positionType = EntityCoupleableRollingStock.CouplerType.valueOf(position.tojstring().toUpperCase());
+
+        return LuaValue.valueOf(stock.isCoupled(positionType));
+    }
 
     @LuaFunction
     public LuaTable getCoupled(LuaValue type) {
@@ -212,6 +329,9 @@ public class IRModule implements LuaModule {
         String sType = type.tojstring();
 
         EntityCoupleableRollingStock rollingStock = stock.getCoupled(EntityCoupleableRollingStock.CouplerType.valueOf(sType.toUpperCase()));
+        if (rollingStock == null) {
+            return LuaValue.tableOf(LuaValue.NILS); // Rolling Stock is null which makes me return NIL
+        }
         EntityCoupleableRollingStock.CouplerType coupler = stock.getCouplerFor(rollingStock);
         UUID uuid = rollingStock.getUUID();
         String defID = rollingStock.getDefinitionID();
@@ -221,6 +341,15 @@ public class IRModule implements LuaModule {
         table.set("uuid", uuid.toString());
         table.set("defID", defID);
         table.set("tag", tag);
+        /*
+        TODO replacement
+        Globals globals = ((EntityScriptableRollingStock) rollingStock).getGlobals();
+        if (globals == null) {
+            table.set("stock", LuaValue.NIL); // Fill "stock" with Lua NIL to avoid Cascaded NPE
+        } else {
+            table.set("stock", globals);
+        }
+        */
         return table;
     }
 
@@ -267,7 +396,7 @@ public class IRModule implements LuaModule {
     }
 
     @LuaFunction
-    public LuaValue getPassengerCountLua() {
+    public LuaValue getPassengerCount() {
         return LuaValue.valueOf(stock.getPassengerCount());
     }
 
@@ -312,6 +441,24 @@ public class IRModule implements LuaModule {
         TemperatureDisplayType type = TemperatureDisplayType.valueOf(unit.tojstring());
         return valueOf(type.convertFromCelcius(temp));
     }
+    
+    // TODO consider unit
+    @LuaFunction
+    public LuaValue setBoilerTemperature(LuaValue temp) {
+        if (stock instanceof LocomotiveSteam steam) {
+            steam.setBoilerTemperature(temp.tofloat());
+        }
+        return NIL;
+    }
+    
+    // TODO consider unit
+    @LuaFunction
+    public LuaValue getBoilerTemperature() {
+        if (stock instanceof LocomotiveSteam steam) {
+            LuaValue.valueOf(steam.getBoilerTemperature());
+        }
+        return LuaValue.valueOf(0);
+    }
 
     @LuaFunction
     public LuaValue getBoilerPressure(LuaValue unit) {
@@ -328,6 +475,46 @@ public class IRModule implements LuaModule {
 
         return valueOf(type.convertFromPSI(pressure));
     }
+    
+    @LuaFunction
+    public LuaValue setLiquidCargoAmount(LuaValue amount, LuaValue liquid) {
+        if (stock instanceof FreightTank tank) {
+            tank.setLiquidAmount(amount.toint(), liquid.toString());
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue setBoilerPressure(LuaValue value) {
+        if (stock instanceof LocomotiveSteam steam) {
+            steam.setBoilerPressureBar(value.tofloat());  
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getBoilerPressure() {
+        if (stock instanceof LocomotiveSteam steam) {
+            return LuaValue.valueOf(steam.getBoilerPressure());
+        }
+        return LuaValue.valueOf(0);
+    }
+    
+    @LuaFunction
+    public LuaValue setMaxBoilerPressure(LuaValue value) {
+        if (stock instanceof LocomotiveSteam steam) {
+            steam.setMaxBoilerPressure(value.tofloat());
+        }
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getMaxBoilerPressure() {
+        if (stock instanceof LocomotiveSteam steam) {
+            return LuaValue.valueOf(steam.getMaxBoilerPSI());
+        }
+        return LuaValue.valueOf(0);
+    }
 
     @LuaFunction
     public LuaValue isSliding() {
@@ -338,9 +525,87 @@ public class IRModule implements LuaModule {
     public LuaValue getBrakePressure() {
         return LuaValue.valueOf(stock.getBrakePressure());
     }
+    
+    @LuaFunction
+    public LuaValue setBrakeCylinderPressure(LuaValue value) {
+        stock.setBrakeCylinderPressure(value.tofloat());
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getBrakeCylinderPressure() {
+        return LuaValue.valueOf(stock.getBrakeCylinderPressure());
+    }
+    
+    @LuaFunction
+    public LuaValue getCargoPercent() {
+        if (stock instanceof Freight freight) {
+            return LuaValue.valueOf(freight.getPercentCargoFull());
+        }
+        return LuaValue.valueOf(0);
+    }
+    
+    @LuaFunction
+    public LuaValue getLiquidCargoAmount() {
+        if (stock instanceof FreightTank tank) {
+            return LuaValue.valueOf(tank.getLiquidAmount());
+        }
+        return LuaValue.valueOf(0);
+    }
+    
+    @LuaFunction
+    public LuaValue getMaxLiquidCargoAmount() {
+        if (stock instanceof FreightTank tank) {
+            return LuaValue.valueOf(tank.getTankCapacity().MilliBuckets());
+        }
+        return LuaValue.valueOf(0);
+    }
+    
+    @LuaFunction
+    public LuaValue getLiquidCargoType() {
+        if (stock instanceof FreightTank tank) {
+            String type = tank.getLiquidType();
+            return LuaValue.valueOf(type != null ? type : "");
+        }
+        return LuaValue.valueOf("");
+    }
 
     @LuaFunction
     public LuaValue getWeight() {
         return LuaValue.valueOf(stock.getWeight());
     }
+    
+    @LuaFunction
+    public LuaValue setBrakingWeight(LuaValue value) {
+        stock.setBrakingWeight(value.todouble());
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue getBrakingWeight() {
+        return LuaValue.valueOf(stock.getBrakingWeight());
+    }
+    
+    @LuaFunction
+    public LuaValue setBrakeCylinderRate(LuaValue value) {
+        stock.setBrakeCylRate(value.tofloat());
+        return NIL;
+    }
+    
+    @LuaFunction
+    public LuaValue setBrakeCylinderRate() {
+        return LuaValue.valueOf(stock.getBrakeCylRate());
+    }
+    
+    @LuaFunction
+    public LuaValue getDistanceTraveled() {
+        return LuaValue.valueOf(stock.distanceTraveledReal);
+    }
+    
+    @LuaFunction
+    public LuaValue setGuiText(LuaValue identifier, LuaValue value) {
+        stock.setGuiText(identifier.tostring(), value.tostring());
+        return NIL; 
+    }
+
 }

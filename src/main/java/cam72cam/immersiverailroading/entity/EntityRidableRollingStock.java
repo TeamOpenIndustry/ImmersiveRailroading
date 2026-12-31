@@ -25,10 +25,6 @@ import java.util.stream.Collectors;
 public abstract class EntityRidableRollingStock extends EntityBuildableRollingStock implements IRidable {
 	private static final double SITTING_OFFSET = 0.6;
 
-	public float getRidingSoundModifier() {
-		return getDefinition().dampeningAmount;
-	}
-
 	@TagField(value = "payingPassengerPositions", mapper = PassengerMapper.class)
 	private Map<UUID, Vec3d> payingPassengerPositions = new HashMap<>();
 
@@ -44,7 +40,9 @@ public abstract class EntityRidableRollingStock extends EntityBuildableRollingSt
 	// next tick's floor query.
 	private final Map<UUID, Vec3d> standingFloorOffsets = new HashMap<>();
 
-
+	public float getRidingSoundModifier() {
+		return getDefinition().dampeningAmount;
+	}
 
 	@Override
 	public ClickResult onClick(Player player, Player.Hand hand) {

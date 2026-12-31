@@ -59,7 +59,7 @@ public class PaintBrushPicker implements IScreen {
             }
         }.setVisible(true);
 
-        Slider zoom_slider = new Slider(screen, xtop + width, (int) (GUIHelpers.getScreenHeight()*0.75 - height),
+        new Slider(screen, xtop + width, (int) (GUIHelpers.getScreenHeight()*0.75 - height),
                                         GuiText.SLIDER_ZOOM.toString(), 0.1, 2, 1, true) {
             @Override
             public void onSlider() {
@@ -68,7 +68,7 @@ public class PaintBrushPicker implements IScreen {
         };
 
         width = 120;
-        Button random = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, ytop, width, height,
+        new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, ytop, width, height,
                                    GuiText.SELECTOR_PAINTBRUSH_RANDOM.toString()) {
             @Override
             public void onClick(Player.Hand hand) {
@@ -76,7 +76,7 @@ public class PaintBrushPicker implements IScreen {
             }
         };
 
-        Button apply = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, (int) (GUIHelpers.getScreenHeight()*0.75 - height*2),
+        new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, (int) (GUIHelpers.getScreenHeight()*0.75 - height*2),
                                   width, height, GuiText.SELECTOR_PAINTBRUSH_TO_STOCK.toString()) {
             @Override
             public void onClick(Player.Hand hand) {
@@ -84,7 +84,7 @@ public class PaintBrushPicker implements IScreen {
                 screen.close();
             }
         };
-        Button apply_connected = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, (int) (GUIHelpers.getScreenHeight()*0.75 - height),
+        new Button(screen, GUIHelpers.getScreenWidth() / 2 - width, (int) (GUIHelpers.getScreenHeight()*0.75 - height),
                                             width, height, GuiText.SELECTOR_PAINTBRUSH_TO_TRAIN.toString()) {
             @Override
             public void onClick(Player.Hand hand) {

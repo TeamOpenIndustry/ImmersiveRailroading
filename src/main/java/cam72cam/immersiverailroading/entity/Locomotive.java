@@ -18,18 +18,17 @@ import cam72cam.mod.entity.Entity;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.item.ClickResult;
+import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.serialization.StrictTagMapper;
 import cam72cam.mod.serialization.TagField;
-import cam72cam.mod.world.World;
+import de.poizzy.luaj.LuaValue;
 
 import java.util.OptionalDouble;
 import java.util.UUID;
 
-import static cam72cam.immersiverailroading.library.PhysicalMaterials.*;
-
-public abstract class Locomotive extends FreightTank {
-	private static final float trainBrakeNotch = 0.04f;
-
+public abstract class Locomotive extends FreightTank{
+	public int brakeCooldown;
+	
 	@TagField("deadMansSwitch")
 	private boolean deadMansSwitch;
 	private int deadManChangeTimeout;
@@ -44,11 +43,29 @@ public abstract class Locomotive extends FreightTank {
 
 	@TagSync
 	@TagField("AIR_BRAKE")
-	private float trainBrake = 0;
-
+	private float trainBrakePosition = 0;
+	private float trainBrakeInternal = 0;
+	public boolean trainBrakeDelta = false;
+	
+	private boolean fullBrake = false;
+	private boolean emergencyBrake = false;
+	
 	@TagSync
 	@TagField("EMERGENCY")
 	private boolean emergency = false;
+	
+	// TODO How many decimal places?
+    @TagSync(floatPrecision = 5)
+    @TagField("MAIN_AIR_RESERVOIR")
+    private float mainAirReservoir = !Config.ImmersionConfig.brakeMode.equals(BrakeMode.REALISTIC) ? 1 : 0;
+    
+    @TagSync
+    @TagField("COMPRESSOR")
+    private boolean isLowAir = false;
+
+    @TagSync
+    @TagField("COMPRESSOR_ACTIVE")
+    public boolean compressorActive = true;
 
 	@TagSync
 	@TagField("HORN")
@@ -57,9 +74,14 @@ public abstract class Locomotive extends FreightTank {
 	@TagSync
 	@TagField(value = "HORN_PLAYER", mapper = StrictTagMapper.class)
 	protected UUID hornPlayer = null;
+	
 	@TagSync
 	@TagField(value = "HORN_PULL")
 	public float hornPull;
+	
+	@TagSync
+	@TagField("HORN_LOW")
+	protected boolean hornLow = false;
 
 	@TagSync
 	@TagField("BELL")
@@ -72,7 +94,44 @@ public abstract class Locomotive extends FreightTank {
 	@TagField("cogging")
 	private boolean cogging = false;
 
-	protected boolean slipping = false;
+	@TagSync
+    @TagField("slipping")
+    public boolean slipping = false;
+	
+    @TagSync
+    @TagField("sanding")
+    public boolean isSanding = false;
+    private boolean sandingKey = false;
+    private int sandingKeyTimeout = 0;
+    private int sandTime = 0;
+    
+    //Lua Start  
+    @TagSync
+    @TagField("localMaxSpeed")
+    public double localMaxSpeed = -1;
+
+    @TagSync
+    @TagField("localTraction")
+    public double localTraction = -1;
+
+    @TagSync
+    @TagField("localHorsepower")
+    public double localHorsepower = -1;
+    
+    @TagSync
+    @TagField("localWatt")
+    public double localWatt = -1;
+    
+    // TODO Steam rework
+    //@TagSync
+    //@TagField("localPowerMultiplier")
+    //public double localPowerMultiplier = -1;
+    
+    @TagSync
+    @TagField("localTractiveEffort")
+    public double localTractiveEffort = -1;
+    
+    //Lua End
 
 	/*
 	 * 
@@ -114,34 +173,35 @@ public abstract class Locomotive extends FreightTank {
 				case REVERSER_DOWN:
 					return;
 			}
-		} else if (getDefinition().isLinkedBrakeThrottle()) {
-			switch (key) {
-				case THROTTLE_UP:
-					if (getTrainBrake() > 0) {
-						key = KeyTypes.TRAIN_BRAKE_DOWN;
-					}
-					break;
-				case THROTTLE_ZERO:
-					setTrainBrake(0);
-					break;
-				case THROTTLE_DOWN:
-					if (getThrottle() == 0) {
-						key = KeyTypes.TRAIN_BRAKE_UP;
-					}
-					break;
-				case TRAIN_BRAKE_UP:
-				case TRAIN_BRAKE_ZERO:
-				case TRAIN_BRAKE_DOWN:
-					return;
-			}
-		}
+        } else if (getDefinition().isLinkedBrakeThrottle()) {
+            switch (key) {
+                case THROTTLE_UP:
+                    if (getTrainBrakePos() > 0) {
+                        key = KeyTypes.TRAIN_BRAKE_DOWN;
+                    }
+                    break;
+                case THROTTLE_ZERO:
+                    setTrainBrake(0);
+                    break;
+                case THROTTLE_DOWN:
+                    if (getThrottle() == 0) {
+                        key = KeyTypes.TRAIN_BRAKE_UP;
+                    }
+                    break;
+                case TRAIN_BRAKE_UP:
+                case TRAIN_BRAKE_ZERO:
+                case TRAIN_BRAKE_DOWN:
+                    return;
+            }
+        }
 
 		boolean linkThrottleReverser = forceLinkThrottleReverser() || disableIndependentThrottle;
 
 		switch(key) {
 			case HORN:
-				setHorn(10, source.getUUID());
-				break;
+			case HORN_LOW:
+			    setHorn(10, source.getUUID(), key == KeyTypes.HORN_LOW);
+			    break;
 			case BELL:
 				if (this.getDefinition().toggleBell) {
 					if (bellKeyTimeout == 0) {
@@ -196,13 +256,49 @@ public abstract class Locomotive extends FreightTank {
 			}
 			break;
 		case TRAIN_BRAKE_UP:
-			setTrainBrake(getTrainBrake() + trainBrakeNotch);
-			break;
+		    if (emergencyBrake) {
+		        break;
+		    }
+
+		    float current = getTrainBrakePos() + getBrakeDelta();
+		    if (!fullBrake) {
+		        if (current >= 1.0f) {
+		            setTrainBrake(0.99f);
+		            fullBrake = true;
+		            brakeCooldown = 20;
+		            break;
+		        }
+                if (hasBrakeNotches()) {
+                    if (brakeCooldown > 0) {
+                        break;
+                    }
+                    brakeCooldown = 3;
+                }
+		        setTrainBrake(current);
+		        break;
+		    }
+            if (brakeCooldown > 0) {
+                break;
+            }
+		    setTrainBrake(1f);
+		    fullBrake = false;
+		    emergencyBrake = true;
+		    break;
 		case TRAIN_BRAKE_ZERO:
 			setTrainBrake(0f);
+			emergencyBrake = false;
+			fullBrake = false;
 			break;
 		case TRAIN_BRAKE_DOWN:
-			setTrainBrake(getTrainBrake() - trainBrakeNotch);
+		    if (hasBrakeNotches()) {
+	            if (brakeCooldown > 0) {
+	                break;
+	            }
+                brakeCooldown = 3;
+            }
+			setTrainBrake(getTrainBrakePos() - getBrakeDelta());
+			fullBrake = false;
+            emergencyBrake = false;
 			break;
 		case DEAD_MANS_SWITCH:
 			if (deadManChangeTimeout == 0 && getWorld().isServer) {
@@ -215,8 +311,16 @@ public abstract class Locomotive extends FreightTank {
 				this.deadManChangeTimeout = 5;
 			}
 			break;
-			default:
-				super.handleKeyPress(source, key, disableIndependentThrottle);
+		case SANDING:
+            if (sandingKeyTimeout == 0) {
+                sandingKey = !sandingKey;
+                sandingKeyTimeout = 5;
+                
+                getDefinition().getModel().getControls(ModelComponentType.SANDING_CONTROL_X).stream().forEach(c -> setControlPosition(c, sandingKey ? 1 : 0));
+            }
+            break;
+		default:
+			super.handleKeyPress(source, key, disableIndependentThrottle);
 		}
 	}
 
@@ -226,7 +330,7 @@ public abstract class Locomotive extends FreightTank {
 
 
 	protected float getReverserDelta() {
-		return 0.04f;
+		return 1f / getDefinition().getReverserNotches();
 	}
 
 	public void onDrag(Control<?> component, double newValue) {
@@ -237,8 +341,32 @@ public abstract class Locomotive extends FreightTank {
 				setThrottle(getControlPosition(component));
 				break;
 			case TRAIN_BRAKE_X:
-				if (getDefinition().isLinearBrakeControl()) {
-					setTrainBrake(getControlPosition(component));
+				if (getDefinition().isLinearTrainBrakeControl()) {
+				    float controlPos = getControlPosition(component);
+                    if (controlPos < 1.0f) {
+                        emergencyBrake = false;
+                        fullBrake = false;
+                    }
+		            if (emergencyBrake) {
+		                break;
+		            }
+
+		            if (!fullBrake) {
+		                if (controlPos >= 1.0f) {
+		                    setTrainBrake(0.99f);
+		                    fullBrake = true;
+		                    brakeCooldown = 20;
+		                    break;
+		                }
+		                setTrainBrake(controlPos);
+		                break;
+		            }
+		            if (brakeCooldown > 0) {
+		                break;
+		            }
+		            setTrainBrake(1f);
+		            fullBrake = false;
+		            emergencyBrake = true;
 				}
 				break;
 			case REVERSER_X:
@@ -251,14 +379,20 @@ public abstract class Locomotive extends FreightTank {
 				setTrainBrake(1 - getControlPosition(component)*2);
 				setThrottle(getControlPosition(component)*2 - 1);
 				break;
+            case COMPRESSOR_CONTROL_X:
+                compressorActive = getControlPosition(component) > 0.5f;
+                break;
 		}
 	}
 
+	// TODO switch case
 	@Override
 	public void onDragRelease(Control<?> control) {
-		super.onDragRelease(control);
-		if (!getDefinition().isLinearBrakeControl() && control.part.type == ModelComponentType.TRAIN_BRAKE_X) {
-			setControlPosition(control, 0.5f);
+	    super.onDragRelease(control);
+		if (control.part.type.equals(ModelComponentType.TRAIN_BRAKE_X) && !getDefinition().isLinearTrainBrakeControl()) {
+		    setControlPosition(control, 0.5f);
+		} else if (control.part.type.equals(ModelComponentType.COMPRESSOR_CONTROL_X)) {
+            compressorActive = getControlPosition(control) > 0.5f;
 		} else if (control.part.type.equals(ModelComponentType.EMERGENCY_X)) {
 			setEmergency(getControlPosition(control) > 0.5);
 		}
@@ -271,7 +405,9 @@ public abstract class Locomotive extends FreightTank {
 			case REVERSER_X:
 				return 0.5f;
 			case TRAIN_BRAKE_X:
-				return getDefinition().isLinearBrakeControl() ? 0 : 0.5f;
+				return getDefinition().isLinearTrainBrakeControl() ? 0 : 0.5f;
+			case COMPRESSOR_CONTROL_X:
+			    return 1;
 			default:
 				return super.defaultControlPosition(control);
 		}
@@ -286,12 +422,13 @@ public abstract class Locomotive extends FreightTank {
 			case THROTTLE_X:
 			case REVERSER_X:
 			case TRAIN_BRAKE_X:
-			case INDEPENDENT_BRAKE_X:
 			case THROTTLE_BRAKE_X:
 			case BELL_CONTROL_X:
 			case WHISTLE_CONTROL_X:
 			case HORN_CONTROL_X:
 			case ENGINE_START_X:
+			case SANDING_CONTROL_X:
+			case COMPRESSOR_CONTROL_X:
 				return player.hasPermission(Permissions.LOCOMOTIVE_CONTROL);
 			default:
 				return true;
@@ -355,10 +492,10 @@ public abstract class Locomotive extends FreightTank {
 		
 		if (getWorld().isServer) {
 			sync.setInterval(5);
-			for (Control<?> control : getDefinition().getModel().getControls()) {
+			for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.TRAIN_BRAKE_X)) {
 				// Logic duplicated in Readouts#setValue
-				if (!getDefinition().isLinearBrakeControl() && control.part.type == ModelComponentType.TRAIN_BRAKE_X) {
-					setTrainBrake(MathUtil.clamp(getTrainBrake() + (getControlPosition(control) - 0.5f) / 8, 0, 1));
+				if (!getDefinition().isLinearTrainBrakeControl()) {
+					setTrainBrake(MathUtil.clamp(getTrainBrakePos() + (getControlPosition(control) - 0.5f) / 8, 0, 1));
 				}
 			}
 
@@ -368,6 +505,9 @@ public abstract class Locomotive extends FreightTank {
 			if (bellKeyTimeout > 0) {
 				bellKeyTimeout--;
 			}
+		    if (brakeCooldown > 0) {
+		        brakeCooldown--;
+		    }
 			
 			if (deadMansSwitch && !this.getCurrentSpeed().isZero()) {
 				boolean hasDriverOnTrain = getTrain().stream()
@@ -391,10 +531,7 @@ public abstract class Locomotive extends FreightTank {
 			if (hornTime == 0) {
 				hornPull = 0;
 			}
-			OptionalDouble control = this.getDefinition().getModel().getControls().stream()
-			                             .filter(x -> x.part.type == ModelComponentType.BELL_CONTROL_X)
-			                             .mapToDouble(this::getControlPosition)
-			                             .max();
+			OptionalDouble control = getDefinition().getModel().getControls(ModelComponentType.BELL_CONTROL_X).stream().mapToDouble(this::getControlPosition).max();
 			if (control.isPresent() && control.getAsDouble() > 0) {
 				bellTime = 10;
 				bellControl = true;
@@ -405,91 +542,134 @@ public abstract class Locomotive extends FreightTank {
 					bellControl = false;
 				}
 			}
+			
+            setControlPosition("REVERSERFORWARD", getReverser() > 0 ? 1 : 0);
+            setControlPosition("REVERSERNEUTRAL", getReverser() == 0 ? 1 : 0);
+            setControlPosition("REVERSERBACKWARD", getReverser() < 0 ? 1 : 0);
+            
+            if (getDefinition().isCog() && getTickCount() % 20 == 0) {
+                SimulationState state = getCurrentState();
+                if (state != null) {
+                    ITrack found = MovementTrack.findTrack(getWorld(), state.couplerPositionFront, state.yaw, gauge.value());
+                    if (found instanceof TileRailBase) {
+                        TileRailBase onTrack = (TileRailBase) found;
+                        cogging = onTrack.isCog();
+                    }
+                }
+            }           
+            
+            // Compressor
+            if (providesElectricalPower()) {
+                raiseMainAirReservoir();
+            }
+            
+            if (!providesElectricalPower() && getTrainBrakePos() == 1 && getMainAirReservoir() > 0) {
+                mainAirReservoir(-0.001f);
+            }
 		}
 
-		this.distanceTraveled += simulateWheelSlip();
-
-		if (getWorld().isServer) {
-			setControlPosition("REVERSERFORWARD", getReverser() > 0 ? 1 : 0);
-			setControlPosition("REVERSERNEUTRAL", getReverser() == 0 ? 1 : 0);
-			setControlPosition("REVERSERBACKWARD", getReverser() < 0 ? 1 : 0);
-		}
-
-		if (getWorld().isServer) {
-			if (getDefinition().isCog() && getTickCount() % 20 == 0) {
-				SimulationState state = getCurrentState();
-				if (state != null) {
-					ITrack found = MovementTrack.findTrack(getWorld(), state.couplerPositionFront, state.yaw, gauge.value());
-					if (found instanceof TileRailBase) {
-						TileRailBase onTrack = (TileRailBase) found;
-						cogging = onTrack.isCog();
-					}
-				}
-			}
-		}
+        this.distanceTraveled += simulateWheelSlip();
+        
+        isSanding = (sandingKey || isSandingWidgetActive()) && !(this instanceof HandCar);
+        if (sandingKeyTimeout > 0) {
+            sandingKeyTimeout--;
+        }
+        
+        if (getWorld().isClient) {
+            if (isSanding) {
+                ItemStack stack = this.cargoItems.get(2);
+                if (sandTime == 0) {
+                    stack.setCount(stack.getCount() - 1);
+                    sandTime = maxSandTime();
+                }
+                if (stack.getCount() > 0 || !Config.isFuelRequired(gauge)) {
+                    sandTime--;
+                }
+            }
+            
+            if (getTickCount() % 10 == 0) {
+                trainBrakeDelta();
+            }
+        }
+	}
+    
+    public float getSandTimePercentage() {
+        return (float) sandTime / maxSandTime();
+    }
+    
+    private int maxSandTime() {
+        return 1000 * Config.ConfigBalance.SandEfficiency;
+    }
+	
+    public double speedPercent(Speed speed) {
+        return Math.abs(speed.metric() / getDefinition().getMaxSpeed(gauge).metric());
+    }
+	@Override
+	public Speed getCurrentSpeed() {
+	    return slipping ? Speed.fromMinecraft((super.getCurrentSpeed().minecraft()
+	            + simulateWheelSlip())) : super.getCurrentSpeed();
+	}
+	
+	@Override
+	public Speed getRealSpeed() {
+		return super.getCurrentSpeed();
 	}
 
 	/** Force applied between the wheels and the rails */
 	public abstract double getAppliedTractiveEffort(Speed speed);
 
 	/** Maximum force that can be between the wheels and the rails before it slips */
-	protected final double getStaticTractiveEffort(Speed speed) {
-		return (Config.ConfigBalance.FuelRequired ? this.getWeight() : this.getMaxWeight()) // KG
-				* 9.8 // M/S/S
-				* (slipping ? STEEL.kineticFriction(STEEL)/2 : STEEL.staticFriction(STEEL))
-				* slipCoefficient(speed)
-				* (4/getDefinition().factorOfAdhesion()) // Physics are tuned to an adhesion factor of 4
-				* Config.ConfigBalance.tractionMultiplier;
-	}
+	protected final double getStaticTractiveEffort() {        
+        return getDefinition().getStartingTractionNewtons(gauge)
+                * Config.ConfigBalance.tractionMultiplier * adhesionCoefficient();
+    }
 	
-	protected double simulateWheelSlip() {
-		if (cogging) {
-			return 0;
-		}
-
-		double adhesionFactor = Math.abs(getAppliedTractiveEffort(getCurrentSpeed())) /
-								getStaticTractiveEffort(getCurrentSpeed());
-		slipping = adhesionFactor > 1;
-		if (slipping) {
-			return Math.copySign((adhesionFactor-1)/5, getReverser());
-		}
-		return 0;
-	}
-
-	public double getTractiveEffortNewtons(Speed speed) {
-		if (!this.isBuilt()) {
-			return 0;
-		}
-
-		if (Math.abs(speed.minecraft()) > this.getDefinition().getMaxSpeed(gauge).minecraft()) {
-			return 0;
-		}
-
-		double appliedTractiveEffort = getAppliedTractiveEffort(speed);
-
-		if (!cogging && Math.abs(appliedTractiveEffort) > 0) {
-			double staticTractiveEffort = getStaticTractiveEffort(speed);
-
-			if (Math.abs(appliedTractiveEffort) > staticTractiveEffort) {
-				// This is a guess, but seems to be fairly accurate
-
-				// Reduce tractive effort to max static translated into kinetic
-				double tractiveEffortNewtons = staticTractiveEffort /
-						STEEL.staticFriction(STEEL) *
-						STEEL.kineticFriction(STEEL);
-
-				// How badly tractive effort is overwhelming static effort
-				tractiveEffortNewtons *= staticTractiveEffort / tractiveEffortNewtons;
-
-				return Math.copySign(tractiveEffortNewtons, appliedTractiveEffort);
-			}
-		}
-
-		return appliedTractiveEffort;
-	}
-
 	@Override
-	public double getBrakeSystemEfficiency() {
+	public float adhesionCoefficient() {
+        float adhMult = super.adhesionCoefficient();
+        if (isSanding)
+            adhMult *= 3;
+        if (slipping)
+            adhMult *= 0.5f;
+        return adhMult;
+    }
+	
+    protected double simulateWheelSlip() {
+        double appliedTractiveEffort = Math.abs(getAppliedTractiveEffort(super.getCurrentSpeed()));
+        double staticTractiveEffort = getStaticTractiveEffort();
+        slipping = appliedTractiveEffort > staticTractiveEffort;
+
+        if (cogging || !slipping)
+            return 0;
+
+        double adhesionFactor = appliedTractiveEffort / staticTractiveEffort;
+        return Math.copySign((adhesionFactor) / 5, getReverser());
+    }
+
+    public double getTractiveEffortNewtons(Speed speed) {
+        if (!this.isBuilt()
+                || Math.abs(speed.minecraft()) > this.getDefinition().getMaxSpeed(gauge).minecraft()
+                        && this.getDefinition().isSpeedLimiter())
+            return 0;
+
+        double appliedTractiveEffort = getAppliedTractiveEffort(speed);
+
+        if (slipping) {
+            appliedTractiveEffort *= 0.5;
+        }
+        return appliedTractiveEffort;
+    }
+    
+    public float getCurrentTractiveEffort() {
+        return (float) Math.min(1, Math.abs((getAppliedTractiveEffort(super.getCurrentSpeed()) / getDefinition().getScriptedStartingTractionNewtons(gauge, this))));
+    }
+    
+    public void setCurrentTractiveEffort(double effort) {
+        localTractiveEffort = effort;
+    }
+    
+	@Override
+	public float getBrakeSystemEfficiency() {
 		if (cogging) {
 			return 10;
 		}
@@ -497,7 +677,7 @@ public abstract class Locomotive extends FreightTank {
 	}
 
 	@Override
-	public double getBrakeAdhesionEfficiency() {
+	public float getBrakeAdhesionEfficiency() {
 		if (cogging) {
 			return 10;
 		}
@@ -508,34 +688,51 @@ public abstract class Locomotive extends FreightTank {
 	 * Misc Helper functions
 	 */
 
-	private void copySettings(EntityRollingStock stock, boolean direction) {
-		if (stock instanceof Locomotive && ((Locomotive)stock).getDefinition().muliUnitCapable) {
-			((Locomotive) stock).setRealThrottle(this.getThrottle());
-			((Locomotive) stock).setRealReverser(this.getReverser() * (direction ? 1 : -1));
-			((Locomotive) stock).setRealTrainBrake(this.getTrainBrake());
-			((Locomotive) stock).setRealIndependentBrake(this.getIndependentBrake());
+	protected void copySettings(EntityRollingStock stock, boolean direction) {
+		if (stock instanceof Locomotive) {
+		    if (((Locomotive)stock).getDefinition().muliUnitCapable) {
+		        ((Locomotive) stock).setRealThrottle(this.getThrottle());
+		        ((Locomotive) stock).setRealReverser(this.getReverser() * (direction ? 1 : -1));
+		    }
 		}
 	}
+	
+   protected void copyBrakeSetting(EntityRollingStock stock, boolean direction) {
+        if (stock instanceof Locomotive) {
+            ((Locomotive) stock).setRealTrainBrake(this.getTrainBrakePos());
+        }
+    }
 
 	public float getThrottle() {
 		return throttle;
 	}
+	
 	public void setThrottle(float newThrottle) {
 		setRealThrottle(newThrottle);
 		if (this.getDefinition().muliUnitCapable) {
 			this.mapTrain(this, true, false, this::copySettings);
 		}
 	}
-	private void setRealThrottle(float newThrottle) {
-		newThrottle = MathUtil.clamp(newThrottle, 0, 1);
+	
+	protected void setRealThrottle(float throttle) {
+		float newThrottle = MathUtil.clamp(throttle, 0, 1);
 		if (this.getThrottle() != newThrottle) {
-			setControlPositions(ModelComponentType.THROTTLE_X, newThrottle);
-			throttle = newThrottle;
-			setControlPositions(ModelComponentType.THROTTLE_BRAKE_X, getThrottle()/2 + (1- getTrainBrake())/2);
+		    getDefinition().getModel().getControls(ModelComponentType.THROTTLE_X).stream().forEach(c -> setControlPosition(c, newThrottle));
+			this.throttle = newThrottle;
+			getDefinition().getModel().getControls(ModelComponentType.THROTTLE_BRAKE_X).stream().forEach(c -> setControlPosition(c, getThrottle() / 2 + (1 - getTrainBrakePos()) / 2));
 		}
 	}
+	
 	public float getThrottleDelta() {
-		return 0.04F;
+	    return 1f / getDefinition().getThrottleNotches();
+	}
+	
+	public float getBrakeDelta() {
+	    return 1f / (hasBrakeNotches() ? (float) getDefinition().getBrakeNotches() : 25f);
+	}
+	
+	public boolean hasBrakeNotches() {
+	    return getDefinition().getBrakeNotches() != 0;
 	}
 
 	public float getReverser() {
@@ -547,16 +744,20 @@ public abstract class Locomotive extends FreightTank {
 			this.mapTrain(this, true, false, this::copySettings);
 		}
 	}
-	private void setRealReverser(float newReverser){
-		newReverser = MathUtil.clamp(newReverser, -1, 1);
+	private void setRealReverser(float reverser){
+		float newReverser = MathUtil.clamp(reverser, -1, 1);
 
 		if (this.getReverser() != newReverser) {
-			setControlPositions(ModelComponentType.REVERSER_X, newReverser/-2 + 0.5f);
-			reverser = newReverser;
+		    getDefinition().getModel().getControls(ModelComponentType.REVERSER_X).stream().forEach(c -> setControlPosition(c, newReverser / -2 + 0.5f));
+			this.reverser = newReverser;
 		}
 	}
-
+	
 	public void setHorn(int val, UUID uuid) {
+	    setHorn(val, uuid, false);
+	}
+
+	public void setHorn(int val, UUID uuid, boolean isLow) {
 		if (uuid == null) {
 			// Legacy API
 			hornPull = 1;
@@ -567,16 +768,27 @@ public abstract class Locomotive extends FreightTank {
 		}
 		if (hornPlayer == null || hornPlayer.equals(uuid)) {
 			hornTime = val;
+			hornLow = isLow;
 		}
 	}
 
 	public void setHorn(int time, float value) {
 		hornTime = time;
 		hornPull = value;
+		hornLow = false;
 	}
+	
+	public void setHorn(int time, float value, boolean isLow) {
+	    setHorn(time, value);
+        hornLow = isLow;
+    }
 
 	public int getHornTime() {
 		return hornTime;
+	}
+	
+	public boolean isHornLow() {
+	    return hornLow;
 	}
 
 	public Entity getHornPlayer() {
@@ -592,73 +804,85 @@ public abstract class Locomotive extends FreightTank {
 		if (getHornPlayer() != null) {
 			return (getHornPlayer().getRotationPitch() + 90) / 180;
 		}
-		double control = this.getDefinition().getModel().getControls().stream()
-		                     .filter(x -> x.part.type == ModelComponentType.WHISTLE_CONTROL_X)
-		                     .mapToDouble(this::getControlPosition)
-		                     .max().orElse(0);
+		double control = getDefinition().getModel().getControls(ModelComponentType.WHISTLE_CONTROL_X).stream()
+		        .mapToDouble(this::getControlPosition).max().orElse(0);
 
 		return Math.max((float)control, hornPull);
 	}
 
-	@Deprecated
-	public float getAirBrake() {
-		return getTrainBrake();
+	public float getTrainBrakePos() {
+		return trainBrakePosition;
 	}
-	public float getTrainBrake() {
-		return trainBrake;
-	}
-	@Deprecated
-	public void setAirBrake(float value) {
-		setTrainBrake(value);
-	}
+	
 	public void setTrainBrake(float newTrainBrake) {
 		setRealTrainBrake(newTrainBrake);
-		if (this.getDefinition().muliUnitCapable) {
-			this.mapTrain(this, true, false, this::copySettings);
-		}
+		this.mapTrain(this, true, false, this::copyBrakeSetting);
 	}
-	private void setRealTrainBrake(float newTrainBrake) {
-		newTrainBrake = MathUtil.clamp(newTrainBrake, 0, 1);
-		if (this.getTrainBrake() != newTrainBrake) {
-			if (getDefinition().isLinearBrakeControl()) {
-				setControlPositions(ModelComponentType.TRAIN_BRAKE_X, newTrainBrake);
+	
+	private void setRealTrainBrake(float trainBrake) {
+		float newTrainBrake = MathUtil.clamp(trainBrake, 0, 1);
+		if (this.getTrainBrakePos() != newTrainBrake) {
+			if (getDefinition().isLinearTrainBrakeControl()) {
+			    getDefinition().getModel().getControls(ModelComponentType.TRAIN_BRAKE_X).stream().forEach(c -> setControlPosition(c, newTrainBrake));
 			}
-			trainBrake = newTrainBrake;
-			setControlPositions(ModelComponentType.THROTTLE_BRAKE_X, getThrottle()/2 + (1- getTrainBrake())/2);
+			this.trainBrakePosition = newTrainBrake;
+            getDefinition().getModel().getControls(ModelComponentType.THROTTLE_BRAKE_X).stream().forEach(c -> setControlPosition(c, getThrottle() / 2 + (1 - getTrainBrakePos()) / 2));
 		}
 	}
+	
+	public float getMainAirReservoir() {
+        return mainAirReservoir;
+    }
 
-	@Override
-	public void setIndependentBrake(float newIndependentBrake) {
-		setRealIndependentBrake(newIndependentBrake);
-		if (this.getDefinition().muliUnitCapable) {
-			this.mapTrain(this, true, false, this::copySettings);
-		}
-	}
-	private void setRealIndependentBrake(float newIndependentBrake) {
-		super.setIndependentBrake(newIndependentBrake);
-	}
+    public boolean isLowAir() {
+        return isLowAir;
+    }
 
+    private void raiseMainAirReservoir() {
+        if (getDefinition().isCabCar()) {
+            return;
+        }
+        if (!getDefinition().hasCompressor()) {
+            mainAirReservoir = 1;
+            return;
+        }
+        if (!compressorActive) {
+            return;
+        }
+        if (!isLowAir() && getMainAirReservoir() < 0.85) {
+            isLowAir = true;
+        } else if (isLowAir() && getMainAirReservoir() >= 1.0) {
+            isLowAir = false;
+        }
+        if (!isLowAir()) {
+            return;
+        }
+        mainAirReservoir(0.0005f);
+    }
+    
+    public void mainAirReservoir(float pressureDelta) {
+        float newMainReservoir = getMainAirReservoir() + pressureDelta;
+        newMainReservoir = Math.min(1, Math.max(0, newMainReservoir));
+        mainAirReservoir = newMainReservoir;
+    }
+    
+    // Client-side only
+    public void trainBrakeDelta() {
+        float brakePressure = getBrakePressure();
+        if (brakePressure < this.trainBrakeInternal) {
+            trainBrakeDelta = true;
+        } else {
+            trainBrakeDelta = false;
+        }
+        this.trainBrakeInternal = brakePressure;
+    }
 
 	public int getBell() {
 		return bellTime;
 	}
+	
 	public void setBell(int newBell) {
 		this.bellTime = newBell;
-	}
-
-	public double slipCoefficient(Speed speed) {
-		double slipMult = 0.5; //TODO Assumes dirty rails.  Set this back to 1.0 and adjust physics coefficients
-		World world = getWorld();
-		if (world.isPrecipitating() && world.canSeeSky(getBlockPosition())) {
-			if (world.isRaining(getBlockPosition())) {
-				slipMult *= 0.6;
-			}
-			if (world.isSnowing(getBlockPosition())) {
-				slipMult *= 0.4;
-			}
-		}
-		return slipMult;
 	}
 
 	public abstract boolean providesElectricalPower();
@@ -672,24 +896,86 @@ public abstract class Locomotive extends FreightTank {
 	    // null during registration
 		return internal != null ? getWorld().getTemperature(getBlockPosition()) : 0f;
 	}
+	
+    public boolean isSandingWidgetActive() {
+        return getDefinition().getModel().getControls(ModelComponentType.SANDING_CONTROL_X).stream().anyMatch(c -> getControlPosition(c) > 0.5f);
+    }
 
+    public void setSanding(boolean sanding) {
+        isSanding = sanding;
+    }
+    
     public void setEmergency(boolean emergency) {
         this.emergency = emergency;
-    }
+    	if (emergency) {
+        	setThrottle(0);
+        	setTrainBrake(1);
+        	if (!getCurrentSpeed().isZero()) {
+        		setSanding(true);
+        	} else {
+        		setSanding(false);
+        	}
+    	}
+	}
     
     public boolean getEmergency() {
     	return emergency;
     }
     
+    public LuaValue getPerformance(LuaValue type) {
+        String strType = type.tojstring();
+        switch (strType) {
+            case "max_speed_kmh":
+                return LuaValue.valueOf(this.localMaxSpeed == -1 ? getDefinition().getMaxSpeed(gauge).metric() : this.localMaxSpeed);
+            case "watt":
+                return LuaValue.valueOf(this.localWatt == -1 ? getDefinition().getWatt(gauge) : this.localWatt);
+            case "traction":
+                return LuaValue.valueOf(this.localTraction == -1 ? getDefinition().getStartingTractionNewtons(gauge) : this.localTraction);
+            // TODO Steam Rework
+            //case "power_multiplier":
+            //    return LuaValue.valueOf(this.localPowerMultiplier == -1 ? this.getDefinition().getPowerMultiplier() : this.localPowerMultiplier);
+            default:
+                return LuaValue.valueOf(0);
+        }
+    }
+
+    public void setPerformance(LuaValue performanceType, LuaValue val) {
+        String type = performanceType.tojstring();
+        double newValue = val.todouble();
+        switch (type) {
+            case "max_speed_kmh":
+                this.localMaxSpeed = newValue;
+                break;
+            case "watt":
+                this.localWatt = newValue;
+                break;
+            case "tractive_effort_lbf":
+                this.localTraction = newValue;
+                break;
+            case "horsepower":
+                this.localHorsepower = newValue;
+                break;
+            // TODO Steam rework
+            //case "power_multiplier":
+            //    this.localPowerMultiplier = newValue;
+            //    break;
+        }
+    }
+    
 	public RemoteControlData getRemoteControlData() {
-		RemoteControlData data = new RemoteControlData();	    
-	    data.throttle = getThrottle();
-	    data.brakePressure = getBrakePressure();
-	    data.indBrake = getIndependentBrake();
-	    data.reverser = getReverser();
-	    data.speed = getCurrentSpeed();
-	    data.emergency = getEmergency();
-	    data.horn = hornPull;
+		RemoteControlData data = new RemoteControlData();
+		
+        data.throttle = getThrottle();
+        data.brakePressure = getBrakePressure();
+        data.indBrake = getIndependentBrake();
+        data.reverser = getReverser();
+        data.speed = getCurrentSpeed();
+        data.emergency = getEmergency();
+        data.horn = hornPull;
+        data.sanding = sandingKey;
+        data.tractiveEffort = getCurrentTractiveEffort();
+        data.brakeCylPressure = getBrakeCylinderPressure();
+        data.engine = getEngineState();
 
 	    return data;
 	}

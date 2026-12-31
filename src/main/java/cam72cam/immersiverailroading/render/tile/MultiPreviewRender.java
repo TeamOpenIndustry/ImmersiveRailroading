@@ -1,6 +1,7 @@
 package cam72cam.immersiverailroading.render.tile;
 
 import cam72cam.mod.util.collection.ExpireableMap;
+import cam72cam.immersiverailroading.ConfigGraphics;
 import cam72cam.immersiverailroading.render.rail.RailRender;
 import cam72cam.immersiverailroading.tile.TileRailPreview;
 import cam72cam.immersiverailroading.track.BuilderBase;
@@ -25,7 +26,12 @@ public class MultiPreviewRender {
 
     private static void render(RenderState state, float partialTicks) {
         state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
+        Vec3d cameraPos = GlobalRender.getCameraPos(partialTicks);
         for (TileRailPreview preview : previews.values()) {
+            if (cameraPos.distanceTo(new Vec3d(preview.getPos())) > ConfigGraphics.TrackRenderDistance) {
+                // TODO: remove this workaround-if-statement
+                return;
+            }
             List<BuilderBase> subBuilders = ((IIterableTrack) preview.getRailRenderInfo()
                                                                      .getBuilder(preview.getWorld(), preview.isAboveRails()
                                                                                                      ? preview.getPos().down()
@@ -35,7 +41,7 @@ public class MultiPreviewRender {
                 RailInfo info = builder.info;
                 Vec3d placementPosition = info.placementInfo.placementPosition.add(builder.pos);
 
-                if (GlobalRender.getCameraPos(partialTicks).distanceTo(placementPosition) < GlobalRender.getRenderDistance() + 50) {
+                if (cameraPos.distanceTo(placementPosition) < GlobalRender.getRenderDistance() + 50) {
                     RenderState placementState = state.clone().translate(placementPosition);
 
                     placementState.translate(0, -preview.getOriginPlacementInfoPos().y, 0);// TODO: is this enough?

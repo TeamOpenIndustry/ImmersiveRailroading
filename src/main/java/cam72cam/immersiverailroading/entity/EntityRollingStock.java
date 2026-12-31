@@ -51,6 +51,8 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 			.rotate(Math.toRadians(-90), 0, 1, 0)
 			.scale(this.gauge.scale(), this.gauge.scale(), this.gauge.scale())
 	);
+	
+	private EntityRollingStockDefinition cachedDefinition;
 
 	public void setup(EntityRollingStockDefinition def, Gauge gauge, String texture) {
 		this.defID = def.defID;
@@ -96,14 +98,19 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 	public EntityRollingStockDefinition getDefinition() {
 		return this.getDefinition(EntityRollingStockDefinition.class);
 	}
-	public <T extends EntityRollingStockDefinition> T getDefinition(Class<T> type) {
-		EntityRollingStockDefinition def = DefinitionManager.getDefinition(defID);
-		if (def == null) {
-			// This should not be hit, entity should be removed handled by tryJoinWorld
-			throw new RuntimeException(String.format("Definition %s has been removed!  This stock will not function!", defID));
-		}
-		return (T) def;
-	}
+	
+    @SuppressWarnings("unchecked")
+    public <T extends EntityRollingStockDefinition> T getDefinition(Class<T> type) {
+        if (cachedDefinition == null) {
+            cachedDefinition = DefinitionManager.getDefinition(defID);
+            if (cachedDefinition == null) {
+                // This should not be hit, entity should be removed handled by tryJoinWorld
+                throw new RuntimeException(String.format("Definition %s has been removed! This stock will not function!", defID));
+            }
+        }
+        return (T) cachedDefinition;
+    }
+	
 	public String getDefinitionID() {
 		return this.defID;
 	}
@@ -326,7 +333,7 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 	public float getControlPosition(String control) {
 		return getControlData(control).getRight();
 	}
-
+	
 	public void setControlPosition(Control<?> control, float val) {
 		val = MathUtil.clamp(val, 0, 1);
 		controlPositions.put(control.controlGroup, Pair.of(getControlPressed(control), val));
@@ -337,12 +344,8 @@ public class EntityRollingStock extends CustomEntity implements ITickable, IClic
 		controlPositions.put(control, Pair.of(false, val));
 	}
 
-	public void setControlPositions(ModelComponentType type, float val) {
-		getDefinition().getModel().getControls().stream().filter(x -> x.part.type == type).forEach(c -> setControlPosition(c, val));
-	}
-
 	public boolean playerCanDrag(Player player, Control<?> control) {
-		return control.part.type != ModelComponentType.INDEPENDENT_BRAKE_X || player.hasPermission(Permissions.BRAKE_CONTROL);
+		return true;
 	}
 
 	public void setEntityTag(String tag) {

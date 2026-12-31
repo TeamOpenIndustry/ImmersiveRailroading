@@ -20,13 +20,17 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
     public SoundDefinition idle;
     public SoundDefinition running;
     public SoundDefinition horn;
+    private SoundDefinition hornLow;
     private double fuelCapacity_l;
     private int fuelEfficiency;
     private Map<Fluid, Integer> overriddenFuels;
     private boolean hornSus;
-    private int notches;
     private float enginePitchRange;
     public boolean hasDynamicTractionControl;
+    private int dynamicBrake;
+    private boolean isLinkedDynBrakeThrottle;
+    private boolean isLinkedBrakeDynBrake;
+    private float rpmDelta;
 
     public LocomotiveDieselDefinition(String defID, DataBlock data) throws Exception {
         super(LocomotiveDiesel.class, defID, data);
@@ -69,14 +73,16 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
                 overriddenFuels = Collections.emptyMap();
             }
             hasDynamicTractionControl = properties.getValue("dynamic_traction_control").asBoolean();
+            rpmDelta = properties.getValue("rpm_delta").asFloat(0.01f);
         } else {
             fuelCapacity_l = 0;
             overriddenFuels = Collections.emptyMap();
         }
-        notches = properties.getValue("throttle_notches").asInteger();
-
         hornSus = properties.getValue("horn_sustained").asBoolean();
-
+        dynamicBrake = properties.getValue("dynamic_brake_newton").asInteger(0);
+        isLinkedDynBrakeThrottle = properties.getValue("isLinkedDynamicBrakeThrottle").asBoolean(false);
+        isLinkedBrakeDynBrake = properties.getValue("isLinkedBrakeDynamicBrake").asBoolean(false);
+        
         DataBlock sounds = data.getBlock("sounds");
         boolean hasCustom = sounds.getValue("file").asIdentifier() != null;
 
@@ -84,7 +90,7 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
         running = SoundDefinition.getOrDefault(sounds, "running");
         enginePitchRange = sounds.getValue("engine_pitch_range").asFloat();
         horn = SoundDefinition.getOrDefault(sounds, "horn");
-        bell = SoundDefinition.getOrDefault(sounds, "bell");
+        hornLow = SoundDefinition.getOrDefault(sounds, "horn_low");
     }
 
     @Override
@@ -123,15 +129,31 @@ public class LocomotiveDieselDefinition extends LocomotiveDefinition {
         return super.getValveGear() == null ? new ValveGearConfig(ValveGearConfig.ValveGearType.CONNECTING, null) : super.getValveGear();
     }
 
-    public int getThrottleNotches() {
-        return notches;
-    }
-
     public float getEnginePitchRange() {
         return enginePitchRange;
     }
+    
+    public int getDynamicBrakeNewton() {
+        return (int) (dynamicBrake * cubic_inv_scale);
+    }
+    
+    public boolean isLinkedDynBrakeThrottle() {
+        return isLinkedDynBrakeThrottle;
+    }
 
+    public boolean isLinkedBrakeDynBrake() {
+        return isLinkedBrakeDynBrake;
+    }
+    
     public Map<Fluid, Integer> getOverriddenFuels() {
         return overriddenFuels;
+    }
+    
+    public SoundDefinition getHornLow() {
+        return hornLow;
+    }
+    
+    public float getRPMDelta() {
+        return rpmDelta;
     }
 }

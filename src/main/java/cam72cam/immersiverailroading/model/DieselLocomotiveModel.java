@@ -19,6 +19,7 @@ public class DieselLocomotiveModel extends LocomotiveModel<LocomotiveDiesel, Loc
     private List<ModelComponent> components;
     private DieselExhaust exhaust;
     private Horn horn;
+    private PartSound hornLow;
     private final PartSound idle;
     private final PartSound running;
 
@@ -34,8 +35,15 @@ public class DieselLocomotiveModel extends LocomotiveModel<LocomotiveDiesel, Loc
     protected void parseControllable(ComponentProvider provider, LocomotiveDieselDefinition def) {
         super.parseControllable(provider, def);
         addGauge(provider, ModelComponentType.GAUGE_TEMPERATURE_X, Readouts.TEMPERATURE);
+        addGauge(provider, ModelComponentType.GAUGE_ENGINE_RPM_X, Readouts.ENGINE_RPM);
         addControl(provider, ModelComponentType.ENGINE_START_X);
         addControl(provider, ModelComponentType.HORN_CONTROL_X);
+        addControl(provider, ModelComponentType.HORN_LOW_CONTROL_X);
+        
+        if (def.getDynamicBrakeNewton() != 0) {
+            addControl(provider, ModelComponentType.DYNAMIC_BRAKE_X);
+            addGauge(provider, ModelComponentType.GAUGE_DYNAMIC_BRAKE_X, Readouts.DYNAMIC_BRAKE);
+        }
     }
 
     @Override
@@ -63,18 +71,22 @@ public class DieselLocomotiveModel extends LocomotiveModel<LocomotiveDiesel, Loc
 
         exhaust = DieselExhaust.get(provider);
         horn = Horn.get(provider, rocking, def.horn, def.getHornSus());
+        hornLow = new PartSound(def.getHornLow() != null ? def.getHornLow() : def.horn, def.getHornSus(),
+                100, ConfigSound.SoundCategories.Locomotive.Diesel::horn);
 
         super.parseComponents(provider, def);
     }
 
     @Override
-    protected void effects(LocomotiveDiesel stock) {
-        super.effects(stock);
+    protected void tick(LocomotiveDiesel stock) {
+        super.tick(stock);
         exhaust.effects(stock);
-        horn.effects(stock,
-                stock.getHornTime() > 0 && (stock.isRunning() || stock.getDefinition().isCabCar())
-                        ? stock.getDefinition().getHornSus() ? stock.getHornTime() / 10f : 1
-                        : 0);
+        float hornVolume = stock.getHornTime() > 0 && (stock.isRunning() || stock.getDefinition().isCabCar())
+                ? stock.getDefinition().getHornSus() ? stock.getHornTime() / 10f : 1
+                : 0;
+        horn.effects(stock, stock.isHornLow() ? 0 : hornVolume);
+        hornLow.effects(stock, stock.isHornLow() ? hornVolume : 0);
+        
         if (idle != null) {
             if (stock.isRunning()) {
                 float volume = Math.max(0.1f, stock.getRelativeRPM());
@@ -107,6 +119,7 @@ public class DieselLocomotiveModel extends LocomotiveModel<LocomotiveDiesel, Loc
     protected void removed(LocomotiveDiesel stock) {
         super.removed(stock);
         horn.removed(stock);
+        hornLow.removed(stock);
         if (idle != null) {
             idle.removed(stock);
         }

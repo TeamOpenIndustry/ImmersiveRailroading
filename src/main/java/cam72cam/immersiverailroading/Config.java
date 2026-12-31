@@ -1,5 +1,6 @@
 package cam72cam.immersiverailroading;
 
+import cam72cam.immersiverailroading.library.BrakeMode;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.mod.config.ConfigFile.Comment;
 import cam72cam.mod.config.ConfigFile.File;
@@ -83,6 +84,9 @@ public class Config {
 		
 		@Comment("Trains getContents destroyed by Mob explosions")
 		public static boolean trainMobExplosionDamage = true;
+		
+		@Comment("Advanced stock damage system, not just simple explode and remove stock")
+        public static boolean advancedStockDamage = false;
 	}
 
 	@Name("Immersion Level")
@@ -91,9 +95,9 @@ public class Config {
 		@Name("Disable Independent Throttle")
 		public static boolean disableIndependentThrottle = true;
 
-		@Comment("Old style brake control")
-		@Name("Instant Brake Pressure")
-		public static boolean instantBrakePressure = false;
+		@Comment("Change brake mode. Possible: instant (old style), default, realistic")
+        @Name("Brake Mode")
+        public static BrakeMode brakeMode = BrakeMode.DEFAULT;
 
 		@Comment("Enable coupler slack")
 		public static boolean slackEnabled = true;
@@ -122,6 +126,10 @@ public class Config {
 		@Comment("Traction Multiplier: Higher numbers decreases wheel slip, lower numders increase wheel slip")
 		@Range(min = 0, max = 10)
 		public static double tractionMultiplier = 1.0;
+		
+		@Comment("Power Multiplier: Higher numbers increase the locomotive power, lower numbers decrease the power")
+        @Range(min = 0, max = 10)
+        public static double powerMultiplier = 1.0;
 		
 		@Comment( "How heavy is a single block in Kg" )
 		@Range(min = 0, max = 100)
@@ -247,6 +255,25 @@ public class Config {
 
 		@Comment("Round to nearest bucket")
 		public static boolean RoundStockTankToNearestBucket = true;
+		
+        @Comment("Sand Efficiency")
+        @Range(min = 1, max = 10)
+        public static int SandEfficiency = 1;
+        
+        @Comment("Drag resistance exponent. Default: 1.6")
+        @Range(min = 0, max = 10)
+        public static float dragResistanceExponent = 1.6f;
+        
+        @Comment("Drag resistance multiplier. Default: 1.0")
+        @Range(min = 0, max = 10)
+        public static float dragResistanceMultiplier = 1.0f;
+        
+        @Comment("Curve resistance multiplier. Default: 1.0")
+        @Range(min = 0, max = 10)
+        public static float curveResistanceMultiplier = 1.0f;
+        
+        @Comment("Enable or disable weather effects on driving physics.")
+        public static boolean weatherEffect = true;
 	}
 
 	@Name("performance")

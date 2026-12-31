@@ -149,7 +149,7 @@ public abstract class ValveGear {
         public void effects(EntityMoveableRollingStock stock) {
             boolean drains_enabled = isEndStroke(stock) && stock instanceof LocomotiveSteam && ((LocomotiveSteam) stock).cylinderDrainsEnabled();
 
-            if (stock instanceof Locomotive && (((LocomotiveSteam)stock).getBoilerPressure() <= 0 && Config.ConfigBalance.FuelRequired)) {
+            if (stock instanceof Locomotive && (((LocomotiveSteam)stock).getBoilerPressureBar() <= 0 && Config.ConfigBalance.FuelRequired)) {
                 return;
             }
 
@@ -184,9 +184,8 @@ public abstract class ValveGear {
             float delta = 0.03f;
             if (stock instanceof LocomotiveSteam) {
                 LocomotiveSteam loco = (LocomotiveSteam) stock;
-                if (Math.abs(loco.getThrottle() * loco.getReverser()) <= 0.01) {
+                if (Math.abs(loco.getThrottle() * loco.getReverser()) <= 0.01)
                     return false;
-                }
 
                 delta = Math.abs(loco.getReverser())/4;
             }
@@ -237,7 +236,7 @@ public abstract class ValveGear {
                     if (maxSpeed == 0) {
                         maxSpeed = 200;
                     }
-                    float volume = (float) Math.max(1-speed/maxSpeed, 0.3) * Math.abs(stock.getThrottle() * stock.getReverser());
+                    float volume = (float) Math.max(1 - speed / maxSpeed, 0.3) * Math.abs(stock.getThrottle() * stock.getReverser());
                     volume = (float) Math.sqrt(volume);
                     double fraction = 3;
                     float pitch = 0.8f + (float) (speed/maxSpeed/fraction * 0.2);

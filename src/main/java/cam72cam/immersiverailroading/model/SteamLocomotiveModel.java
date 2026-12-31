@@ -9,7 +9,6 @@ import cam72cam.immersiverailroading.model.components.ComponentProvider;
 import cam72cam.immersiverailroading.model.components.ModelComponent;
 import cam72cam.immersiverailroading.model.part.*;
 import cam72cam.immersiverailroading.registry.LocomotiveSteamDefinition;
-
 import java.util.List;
 
 public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, LocomotiveSteamDefinition> {
@@ -21,7 +20,7 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
     private ModelComponent firebox;
 
     private final PartSound idleSounds;
-
+    
     public SteamLocomotiveModel(LocomotiveSteamDefinition def) throws Exception {
         super(def);
         idleSounds = new PartSound(def.idle, true, 40, ConfigSound.SoundCategories.Locomotive.Steam::idle);
@@ -63,6 +62,8 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
 
         chimney = SteamChimney.get(provider);
         pressureValve = PressureValve.get(provider, def.pressure);
+        
+        VanillaParticle.get(provider, ModelComponentType.FIRE_PARTICLE_X);
 
         super.parseComponents(provider, def);
     }
@@ -73,8 +74,8 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
     }
 
     @Override
-    protected void effects(LocomotiveSteam stock) {
-        super.effects(stock);
+    protected void tick(LocomotiveSteam stock) {
+        super.tick(stock);
 
         if (drivingWheels != null) {
             drivingWheels.effects(stock);
@@ -91,9 +92,9 @@ public class SteamLocomotiveModel extends LocomotiveModel<LocomotiveSteam, Locom
                     (drivingWheelsRear != null && drivingWheelsRear.isEndStroke(stock));
             chimney.effects(stock, isEndStroke);
         }
-        pressureValve.effects(stock, stock.isOverpressure() && Config.isFuelRequired(stock.gauge));
+        pressureValve.effects(stock, stock.isOverpressure());
         idleSounds.effects(stock, stock.getBoilerTemperature() > stock.ambientTemperature() + 5 ? 0.1f : 0);
-        whistle.effects(stock, stock.getBoilerPressure() > 0 || !Config.isFuelRequired(stock.gauge) ? stock.getHornTime() : 0, stock.getHornPull());
+        whistle.effects(stock, stock.getBoilerPressureBar() > 0 || !Config.isFuelRequired(stock.gauge) ? stock.getHornTime() : 0, stock.getHornPull());
     }
 
     @Override

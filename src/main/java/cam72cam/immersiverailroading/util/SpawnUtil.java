@@ -16,7 +16,6 @@ import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.mod.entity.Player;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
-import cam72cam.mod.util.DegreeFuncs;
 import cam72cam.mod.world.World;
 import cam72cam.mod.item.ClickResult;
 import cam72cam.mod.item.ItemStack;
@@ -24,6 +23,9 @@ import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 
 public class SpawnUtil {
+    
+    private static final double MIN_DELTA_SQ = 1e-4;
+    
 	public static ClickResult placeStock(Player player, Player.Hand hand, World worldIn, Vec3i pos, EntityRollingStockDefinition def, List<ItemComponentType> list) {
 		ItemRollingStock.Data data = new ItemRollingStock.Data(player.getHeldItem(hand));
 
@@ -66,15 +68,16 @@ public class SpawnUtil {
 					centerte.getNextPosition(rearTemp, VecUtil.fromWrongYaw(rearDistance, yaw), spawnGauge);
 					Vec3d front = frontTemp.getUMCPos();
 					Vec3d rear = rearTemp.getUMCPos();
-
-					moveable.setRotationYaw(VecUtil.toWrongYaw(front.subtract(rear)));
-					float pitch = (-VecUtil.toPitch(front.subtract(rear)) - 90);
-					if (DegreeFuncs.delta(pitch, 0) > 90) {
-						pitch = 180 - pitch;
+					Vec3d delta = front.subtract(rear);
+					
+					if (!isDirectionValid(delta)) {
+					    player.sendMessage(ChatText.STOCK_WRONG_PLACEMENT.getMessage());
+					    return ClickResult.REJECTED;
 					}
-					moveable.setRotationPitch((front != null && rear != null) ? pitch(front, rear, moveable.getRotationPitch()) : pitch);
-
-					moveable.setPosition(rear.add(front.subtract(rear).scale(frontDistance / (frontDistance - rearDistance))));
+					
+					moveable.setRotationYaw(VecUtil.toWrongYaw(delta));
+					moveable.setRotationPitch(VecUtil.toPitch(delta));
+					moveable.setPosition(rear.add(delta.scale(frontDistance / (frontDistance - rearDistance))));
 
 					ITrack frontte = ITrack.get(worldIn, front, true);
 					if (frontte != null) {
@@ -112,13 +115,10 @@ public class SpawnUtil {
 		}
 		return ClickResult.ACCEPTED;
 	}
-
-	private static float pitch(Vec3d front, Vec3d rear, float fallback) {
-		Vec3d chord = front.subtract(rear);
-		double horizontal = Math.hypot(chord.x, chord.z);
-		if (!Double.isFinite(horizontal) || !Double.isFinite(chord.y) || horizontal < 1e-6) {
-			return fallback;
-		}
-		return (float) Math.toDegrees(Math.atan2(chord.y, horizontal));
+	
+	private static boolean isDirectionValid(Vec3d delta) {
+	    double lenSq = delta.x * delta.x + delta.z * delta.z;
+	    return lenSq >= MIN_DELTA_SQ && !Double.isInfinite(lenSq);
 	}
+	
 }

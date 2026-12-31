@@ -9,6 +9,7 @@ import cam72cam.mod.entity.Player;
 import cam72cam.mod.entity.sync.TagSync;
 import cam72cam.mod.fluid.ITank;
 import cam72cam.mod.fluid.Fluid;
+import cam72cam.mod.fluid.FluidStack;
 import cam72cam.mod.fluid.FluidTank;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.resource.TransferContext;
@@ -67,6 +68,18 @@ public abstract class FreightTank extends Freight {
 	public int getLiquidAmount() {
 		return fluidAmount;
 	}
+	
+	public String getLiquidType() {
+        return fluidType;
+    }
+    
+    public void setLiquidAmount(int fluidAmount, String fluidType) {
+        int diff = fluidAmount - this.fluidAmount;
+        if (diff > 0)
+            this.theTank.fill(new FluidStack((fluidType != null ? Fluid.getFluid(fluidType) : getLiquid()), diff), TransferContext.EXECUTE);
+        else if (diff < 0)
+            this.theTank.drain(new FluidStack((fluidType != null ? Fluid.getFluid(fluidType) : getLiquid()), diff * (-1)), TransferContext.EXECUTE);
+    }
 	
 	public Fluid getLiquid() {
 		if (fluidType == null) {

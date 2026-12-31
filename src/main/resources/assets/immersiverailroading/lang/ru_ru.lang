@@ -31,7 +31,7 @@ chat.immersiverailroading:stock.dissasembled=%s разобран!
 chat.immersiverailroading:stock.missing=Недостает следующих частей подвижного состава: %s
 chat.immersiverailroading:stock.invalid=Ошибка В02: невозможно разместить подвижной состав, данный тип подвижного состава не существует на сервере, так как пакет, в котором он состоит, не установлен на сервере. Проверьте, установили ли Вы этот пакет на сервер
 chat.immersiverailroading:stock.wrong_gauge=Ошибка А07: данный подвижной состав не предназначен для данной колеи!
-chat.immersiverailroading:stock.placement=Ошибка А04: подвижной состав должен быть установлен на прямом участке пути!
+chat.immersiverailroading:stock.wrong_placement=Ошибка А08: невозможно разместить подвижной состав! Измените угол обзора!
 chat.immersiverailroading:stock.deadmans_switch_enabled=Переключатель питания ТСКБМ: включен
 chat.immersiverailroading:stock.deadmans_switch_disabled=Переключатель питания ТСКБМ: отключен
 chat.immersiverailroading:coupler.front=Передняя
@@ -180,6 +180,33 @@ track.immersiverailroading:direction.none=Нет
 track.immersiverailroading:direction.left=Заблокировано вправо
 track.immersiverailroading:direction.right=Заблокировано влево
 
+gui.immersiverailroading:loco.works=Эксплуатируется: %s
+gui.immersiverailroading:loco.horse_power=Мощность %s лошадиных сил 
+gui.immersiverailroading:loco.tractive_effort=Тяговое усилие: %s ньютонов
+gui.immersiverailroading:loco.max_speed=Максимальная скорость: %s
+gui.immersiverailroading:stock.gauge=Колея: %s
+gui.immersiverailroading:stock.texture=Окрас: %s
+gui.immersiverailroading:cast.raw=Необходима обработка в паровом молоте перед использованием!
+gui.immersiverailroading:stock.tank_capacity=Вместимость жидкости: %s вёдер
+gui.immersiverailroading:stock.freight_capacity=Вместимость груза: %s слотов
+gui.immersiverailroading:stock.weight=Вес: %s кг
+gui.immersiverailroading:stock.modeler=Создатель: %s
+gui.immersiverailroading:stock.pack=Пакет моделей: %s
+
+gui.immersiverailroading:label.brake=Тормоз
+gui.immersiverailroading:label.throttle=Тяга
+
+immersiverailroading:gauge.brunel=Сверхширокая (3000/≈2,88)
+immersiverailroading:gauge.standard=Стандартная советская (1524/≈1,55)
+immersiverailroading:gauge.narrow=Узкая (1196/≈1,25)
+immersiverailroading:gauge.minecraft=Метровая (1000/1,00)
+immersiverailroading:gauge.model=Модельная (25/0,25)
+
+immersiverailroading:plate.small=Малая стандартная пластина
+immersiverailroading:plate.medium=Средняя стандартная пластина
+immersiverailroading:plate.large=Большая стандартная пластина
+immersiverailroading:plate.boiler=Универсальная котловая пластина
+
 part.immersiverailroading:component.frame=Рама
 part.immersiverailroading:component.front_frame=Передняя рама
 part.immersiverailroading:component.rear_frame=Задняя рама
@@ -241,6 +268,8 @@ part.immersiverailroading:controls.throttle=Дроссель
 part.immersiverailroading:controls.reverser=Реверсор
 part.immersiverailroading:controls.throttle_brake=Моторный тормоз
 part.immersiverailroading:controls.engine_start=Пуск двигателя
+part.immersiverailroading:controls.sanding_control=пескование
+part.immersiverailroading:controls.compressor_control=управление компрессором
 
 multiblock.immersiverailroading:boiler_machine=Котловой вальцовочный стан
 multiblock.immersiverailroading:casting=Литейный бассейн
@@ -277,6 +306,7 @@ immersiverailroading:loco_control_mode.brake=Пневматический тор
 immersiverailroading:loco_control_mode.horn=Гудок
 immersiverailroading:loco_control_mode.computer=Компьютер
 immersiverailroading:loco_control_mode.bell=Колокол
+immersiverailroading:loco_control_mode.derailer=Устройство схода с рельсов
 immersiverailroading:coupler_augment_mode.engaged=Сцепка
 immersiverailroading:coupler_augment_mode.disengaged=Расцепка
 immersiverailroading:redstone_mode.enabled=Включён

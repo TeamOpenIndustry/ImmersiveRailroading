@@ -4,6 +4,7 @@ import cam72cam.immersiverailroading.ConfigGraphics;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock;
 import cam72cam.immersiverailroading.entity.EntityRollingStock;
+import cam72cam.immersiverailroading.entity.EntityScriptableRollingStock;
 import cam72cam.immersiverailroading.entity.LocomotiveDiesel;
 import cam72cam.immersiverailroading.library.GuiText;
 import cam72cam.immersiverailroading.registry.EntityRollingStockDefinition;
@@ -45,6 +46,9 @@ public class GuiBuilder {
 
     protected final String text;
     protected final float textHeight;
+    
+    private final String luaTextID;
+    private final float luaTextHeight;
 
     protected final Readouts readout;
     private final String control;
@@ -154,6 +158,16 @@ public class GuiBuilder {
             text = null;
             textHeight = 0;
         }
+        
+        // Lua Text stuff
+        DataBlock luaTxt = data.getBlock("lua_text");
+        if (luaTxt != null) {
+            luaTextID = luaTxt.getValue("key").asString();
+            luaTextHeight = luaTxt.getValue("height").asFloat(0f);
+        } else {
+            luaTextID = null;
+            luaTextHeight = 0;
+        }
 
         // Image stuff
         this.image = data.getValue("image").asIdentifier(null);
@@ -166,10 +180,15 @@ public class GuiBuilder {
         } else if (text != null) {
             width = (int) (textHeight/4 * text.length()); // Guesstimate
             height = (int) textHeight;
+        } else if (luaTextID != null) {
+            width = (int) (luaTextHeight/4 * luaTextID.length()); // TODO Get real text
+            height = (int) luaTextHeight;
         } else {
             width = 0;
             height = 0;
         }
+        
+
 
         // Controls
         String readout = data.getValue("readout").asString();
@@ -411,6 +430,18 @@ public class GuiBuilder {
             mat.scale(scale, scale, scale);
             GUIHelpers.drawCenteredString(out, 0, 0, baseColor, mat);
         }
+        if (luaTextID != null && stock instanceof EntityScriptableRollingStock) {        
+            Map<String, String> texts = ((EntityScriptableRollingStock) stock).getLuaGuiText();
+            String out = texts.get(luaTextID);
+            if (out != null) {
+             // Text is 8px tall
+                float scale = luaTextHeight / 8f;
+                Matrix4 mat = state.model_view().copy();
+                mat.scale(scale, scale, scale);
+                //GUIHelpers.drawString(out, 0, 0, baseColor, mat);
+                GUIHelpers.drawCenteredString(out, 0, 0, baseColor, mat);
+            }
+        }
         for (GuiBuilder element : elements) {
             element.render(stock, state, maxx, maxy, baseColor);
         }
@@ -431,7 +462,7 @@ public class GuiBuilder {
             }
         }
 
-        if (interactable() && (image != null || text != null)) {
+        if (interactable() && (image != null || text != null || luaTextID != null)) {
             if (control == null && setting == null && texture_variant == null) {
                 if (readout == null) {
                     return null;
@@ -447,6 +478,7 @@ public class GuiBuilder {
                     case BELL:
                     case WHISTLE:
                     case HORN:
+                    case HORN_LOW:
                     case ENGINE:
                     case EMERGENCY:
                         break;
@@ -479,6 +511,9 @@ public class GuiBuilder {
     protected void onMouseClick(EntityRollingStock stock) {
         if (sound != null) {
             sound.effects(stock, true, getValue(stock), MinecraftClient.getPlayer().getPosition());
+        }
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW) {
+            new ControlChangePacket(stock, readout, control, global, texture_variant, 1).sendToServer();
         }
     }
 
@@ -600,7 +635,7 @@ public class GuiBuilder {
             }
         }
 
-        if (readout == Readouts.HORN || readout == Readouts.WHISTLE) {
+        if (readout == Readouts.HORN || readout == Readouts.HORN_LOW || readout == Readouts.WHISTLE) {
             value = 0;
         }
 

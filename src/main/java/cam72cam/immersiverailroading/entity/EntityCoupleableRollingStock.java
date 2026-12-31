@@ -8,7 +8,6 @@ import java.util.function.Function;
 import cam72cam.immersiverailroading.entity.physics.Consist;
 import cam72cam.immersiverailroading.entity.physics.Simulation;
 import cam72cam.immersiverailroading.entity.physics.SimulationState;
-import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.library.ModelComponentType.ModelPosition;
 import cam72cam.immersiverailroading.library.Permissions;
 import cam72cam.immersiverailroading.model.part.Control;
@@ -25,6 +24,7 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.immersiverailroading.Config.ConfigDebug;
 import cam72cam.immersiverailroading.IRItems;
 import cam72cam.immersiverailroading.library.ChatText;
+import cam72cam.immersiverailroading.library.ModelComponentType;
 import cam72cam.immersiverailroading.util.VecUtil;
 
 public abstract class EntityCoupleableRollingStock extends EntityMoveableRollingStock {
@@ -160,33 +160,24 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 		World world = getWorld();
 
 		if (world.isClient) {
-			// Only couple server side
-
-			//ParticleUtil.spawnParticle(internal, EnumParticleTypes.REDSTONE, this.getCouplerPosition(CouplerType.FRONT));
-			//ParticleUtil.spawnParticle(internal, EnumParticleTypes.SMOKE_NORMAL, this.getCouplerPosition(CouplerType.BACK));
-
 			if (!hadElectricalPower && hasElectricalPower()) {
 				gotElectricalPowerTick = getTickCount();
 			}
-
+			// Only couple server side
 			return;
 		}
-
-		for (Control<?> control : getDefinition().getModel().getControls()) {
-			if (control.part.type == ModelComponentType.COUPLER_ENGAGED_X) {
-				if (control.part.pos.contains(ModelPosition.FRONT)) {
-					if (isCouplerEngaged(CouplerType.FRONT) ^ (getControlPosition(control) < 0.5)) {
-						setCouplerEngaged(CouplerType.FRONT, getControlPosition(control) < 0.5);
-					}
-				}
-				if (control.part.pos.contains(ModelPosition.REAR)) {
-					if (isCouplerEngaged(CouplerType.BACK) ^ (getControlPosition(control) < 0.5)) {
-						setCouplerEngaged(CouplerType.BACK, getControlPosition(control) < 0.5);
-					}
-				}
-			}
-		}
-
+        for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.COUPLER_ENGAGED_X)) {
+            if (control.part.pos.contains(ModelPosition.FRONT)) {
+                if (isCouplerEngaged(CouplerType.FRONT) ^ (getControlPosition(control) < 0.5)) {
+                    setCouplerEngaged(CouplerType.FRONT, getControlPosition(control) < 0.5);
+                }
+            }
+            if (control.part.pos.contains(ModelPosition.REAR)) {
+                if (isCouplerEngaged(CouplerType.BACK) ^ (getControlPosition(control) < 0.5)) {
+                    setCouplerEngaged(CouplerType.BACK, getControlPosition(control) < 0.5);
+                }
+            }
+        }
 
 		if (this.getTickCount() % 5 == 0) {
 			hasElectricalPower = false;
@@ -242,6 +233,9 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 	public void keepLoaded() {
 		World world = getWorld();
 		world.keepLoaded(getBlockPosition());
+		//TODO Debugging
+		if (ConfigDebug.debugLog && getTickCount() % 200 == 0)
+		    System.out.println("Loaded Chunk at: " + getBlockPosition().x + ", " + getBlockPosition().y + ", " + getBlockPosition().z);
 		if (getCurrentState() != null && !getCurrentState().atRest) {
 			world.keepLoaded(new Vec3i(this.guessCouplerPosition(CouplerType.FRONT)));
 			world.keepLoaded(new Vec3i(this.guessCouplerPosition(CouplerType.BACK)));
@@ -272,12 +266,8 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 		}
 
 		switch (coupler) {
-			case FRONT:
-				coupledFront = id;
-				break;
-			case BACK:
-				coupledBack = id;
-				break;
+			case FRONT -> coupledFront = id;
+			case BACK -> coupledBack = id;
 		}
 	}
 
@@ -318,24 +308,24 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 	}
 	
 	public void setCouplerEngaged(CouplerType coupler, boolean engaged) {
-		switch (coupler) {
-		case FRONT:
-			frontCouplerEngaged = engaged;
-			for (Control<?> control : getDefinition().getModel().getControls()) {
-				if (control.part.type == ModelComponentType.COUPLER_ENGAGED_X && control.part.pos.contains(ModelPosition.FRONT)) {
-					setControlPosition(control, engaged ? 0 : 1);
-				}
-			}
-			break;
-		case BACK:
-			backCouplerEngaged = engaged;
-			for (Control<?> control : getDefinition().getModel().getControls()) {
-				if (control.part.type == ModelComponentType.COUPLER_ENGAGED_X && control.part.pos.contains(ModelPosition.REAR)) {
-					setControlPosition(control, engaged ? 0 : 1);
-				}
-			}
-			break;
-		}
+	    switch (coupler) {
+            case FRONT -> {
+                frontCouplerEngaged = engaged;
+                for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.COUPLER_ENGAGED_X)) {
+                    if (control.part.pos.contains(ModelPosition.FRONT)) {
+                        setControlPosition(control, engaged ? 0 : 1);
+                    }
+                }
+            }
+            case BACK -> {
+                backCouplerEngaged = engaged;
+                for (Control<?> control : getDefinition().getModel().getControls(ModelComponentType.COUPLER_ENGAGED_X)) {
+                    if (control.part.pos.contains(ModelPosition.REAR)) {
+                        setControlPosition(control, engaged ? 0 : 1);
+                    }
+                }
+            }
+	    }
 		if (!engaged) {
 			//Disengaged, break already exist connection
 			EntityCoupleableRollingStock coupled = getCoupled(coupler);
@@ -345,6 +335,7 @@ public abstract class EntityCoupleableRollingStock extends EntityMoveableRolling
 			this.setCoupledUUID(coupler, null);
 		}
 	}
+	    
 
 	/*
 	 * Checkers

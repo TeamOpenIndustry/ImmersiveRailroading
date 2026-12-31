@@ -3,8 +3,9 @@ package cam72cam.immersiverailroading.entity.physics;
 import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.entity.EntityCoupleableRollingStock;
 import cam72cam.immersiverailroading.entity.Locomotive;
-import cam72cam.immersiverailroading.entity.Tender;
+import cam72cam.immersiverailroading.entity.LocomotiveDiesel;
 import cam72cam.immersiverailroading.entity.physics.chrono.ServerChronoState;
+import cam72cam.immersiverailroading.library.BrakeMode;
 import cam72cam.immersiverailroading.library.Gauge;
 import cam72cam.immersiverailroading.library.PhysicalMaterials;
 import cam72cam.immersiverailroading.library.TrackItems;
@@ -12,6 +13,7 @@ import cam72cam.immersiverailroading.physics.MovementTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.util.BlockUtil;
+import cam72cam.immersiverailroading.util.MathUtil;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
 import cam72cam.immersiverailroading.util.Speed;
 import cam72cam.immersiverailroading.util.VecUtil;
@@ -21,7 +23,6 @@ import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.util.DegreeFuncs;
 import cam72cam.mod.util.FastMath;
 import cam72cam.mod.world.World;
-
 import java.util.*;
 import java.util.function.Function;
 
@@ -107,9 +108,32 @@ public class SimulationState {
         private Function<Speed, Double> tractiveEffortNewtons;
 
         public Double desiredBrakePressure;
-        public double independentBrakePosition;
+        public float independentBrake;
+        public double handBrakeNewtons;
+        public double dynamicBrakeNewtons;
+        public double magnetBrakeNewtons;
+        public boolean isSanding;
 
         public boolean hasPressureBrake;
+        
+        public float trainBrakePosition;
+        public float trainBrakePressure;
+        public float brakeCylinderPressure;
+        private boolean brakeLocked;
+        private boolean hasSingleReleaseBrake;
+        public boolean isSingleRelease;
+        private float lastTrainBrake = 0;
+        private float brakeSystemEfficiency;
+        public boolean hasEpBrake;
+        public boolean isLocomotive;
+        public float delta;
+        public float mainAirReservoir;
+        public float mainReservoirSizeFactor;
+        private float angle;
+        private float curveResistanceCoefficient;
+        private float dragCoefficient;
+        private float dragExponent;
+        private float brakeCylRate;
 
         public Configuration(EntityCoupleableRollingStock stock) {
             id = stock.getUUID();
@@ -137,29 +161,57 @@ public class SimulationState {
             couplerSlackRear = stock.getDefinition().getCouplerSlack(EntityCoupleableRollingStock.CouplerType.BACK, gauge);
 
             this.massKg = stock.getWeight();
-            // When FuelRequired is false, most of the time the locos are empty.  Work around that here
-            double designMassKg = !Config.ConfigBalance.FuelRequired && (stock instanceof Locomotive || stock instanceof Tender) ? massKg : stock.getMaxWeight();
 
             if (stock instanceof Locomotive) {
+                trainBrakePosition = ((Locomotive) stock).getTrainBrakePos();
                 Locomotive locomotive = (Locomotive) stock;
                 tractiveEffortNewtons = locomotive::getTractiveEffortNewtons;
                 tractiveEffortFactors = locomotive.getThrottle() + (locomotive.getReverser() * 10);
-                desiredBrakePressure = (double)locomotive.getTrainBrake();
+                desiredBrakePressure = Math.min(locomotive.getMainAirReservoir() * 2 ,Config.ImmersionConfig.brakeMode.equals(BrakeMode.DEFAULT) ?
+                        1 - trainBrakePosition : trainBrakePosition == 1 ? 0 : 1 - 0.31 * (double)trainBrakePosition);
+                isSanding = locomotive.isSanding;
+                this.mainAirReservoir = locomotive.getMainAirReservoir();
+                this.isLocomotive = true;
+                this.mainReservoirSizeFactor = locomotive.getDefinition().getMainReservoirSizeFactor();
             } else {
                 tractiveEffortNewtons = speed -> 0d;
                 tractiveEffortFactors = 0;
                 desiredBrakePressure = null;
+                isSanding = false;
+                this.isLocomotive = false;
+                this.mainReservoirSizeFactor = 1f;
             }
 
 
-            double staticFriction = PhysicalMaterials.STEEL.staticFriction(PhysicalMaterials.STEEL);
+            float staticFriction = PhysicalMaterials.STEEL.staticFriction(PhysicalMaterials.STEEL);
             this.maximumAdhesionNewtons = massKg * staticFriction * 9.8 * stock.getBrakeAdhesionEfficiency();
-            this.designAdhesionNewtons = designMassKg * staticFriction * 9.8 * stock.getBrakeSystemEfficiency();
-            this.independentBrakePosition = stock.getIndependentBrake();
+            this.designAdhesionNewtons = stock.getBrakingWeight() * staticFriction * 9.8 * stock.getBrakeSystemEfficiency();
+            this.independentBrake = stock.getIndependentBrake();
+            this.handBrakeNewtons = stock.getHandBrake() * 9.8 * 0.05 * stock.getDefinition().getWeight(gauge) * stock.getDefinition().getHandBrakeCoefficient();
+            if (stock instanceof LocomotiveDiesel) {
+                this.dynamicBrakeNewtons = ((LocomotiveDiesel) stock).getDynamicBrakeMultiplier() * ((LocomotiveDiesel) stock).getDynamicBrakeNewton();
+            } else {
+                this.dynamicBrakeNewtons = 0;
+            }
+            this.magnetBrakeNewtons = stock.getMagnetBrakeNewton();
             this.directResistanceNewtons = stock::getDirectFrictionNewtons;
             this.hasPressureBrake = stock.getDefinition().hasPressureBrake();
+            this.trainBrakePressure = stock.getBrakePressure();
+            this.brakeCylinderPressure = stock.getBrakeCylinderPressure();
 
             this.rollingResistanceCoefficient = stock.getDefinition().rollingResistanceCoefficient;
+            
+            this.brakeLocked = stock.locked;
+            this.hasSingleReleaseBrake = stock.getDefinition().hasSingleRealseBrake();
+            this.brakeSystemEfficiency = stock.getBrakeSystemEfficiency();
+            this.hasEpBrake = stock.getDefinition().hasEpBrake();
+            this.angle = stock.getAngle();
+            this.curveResistanceCoefficient = stock.getCurveCoefficient();
+            this.dragCoefficient = stock.getDragCoefficient();
+            this.dragExponent = stock.getDragExponent();
+            this.brakeCylRate = stock.getBrakeCylRate();
+            
+            this.isSingleRelease = stock.isSingleRelease;
         }
 
         @Override
@@ -170,8 +222,13 @@ public class SimulationState {
                         couplerEngagedRear == other.couplerEngagedRear &&
                         Math.abs(tractiveEffortFactors - other.tractiveEffortFactors) < 0.01 &&
                         Math.abs(massKg - other.massKg)/massKg < 0.01 &&
-                        (desiredBrakePressure == null || Math.abs(desiredBrakePressure - other.desiredBrakePressure) < 0.001) &&
-                        Math.abs(independentBrakePosition - other.independentBrakePosition) < 0.01;
+                        (desiredBrakePressure == null || Math.abs(desiredBrakePressure - other.desiredBrakePressure) < 0.01) &&
+                        Math.abs(independentBrake - other.independentBrake) < 0.01 &&
+                        Math.abs(handBrakeNewtons - other.handBrakeNewtons) < 0.01 &&
+                        Math.abs(dynamicBrakeNewtons - other.dynamicBrakeNewtons) < 0.01 &&
+                        Math.abs(trainBrakePressure - other.trainBrakePressure) < 0.01 &&
+                        Math.abs(brakeCylinderPressure - other.brakeCylinderPressure) < 0.01 &&
+                        isSingleRelease == other.isSingleRelease;
             }
             return false;
         }
@@ -193,8 +250,6 @@ public class SimulationState {
         interactingFront = stock.getCoupledUUID(EntityCoupleableRollingStock.CouplerType.FRONT);
         interactingRear = stock.getCoupledUUID(EntityCoupleableRollingStock.CouplerType.BACK);
 
-        brakePressure = stock.getBrakePressure();
-
         config = new Configuration(stock);
 
         bounds = config.bounds.apply(this);
@@ -208,7 +263,7 @@ public class SimulationState {
 
         calculateCouplerPositions();
 
-        calculateBlockCollisions(Collections.emptyList());
+        calculateBlockCollisions(Collections.emptySet());
         blocksToBreak = Collections.emptyList();
 
         consist = stock.consist;
@@ -227,8 +282,6 @@ public class SimulationState {
 
         this.interactingFront = prev.interactingFront;
         this.interactingRear = prev.interactingRear;
-
-        this.brakePressure = prev.brakePressure;
 
         this.config = prev.config;
 
@@ -286,8 +339,8 @@ public class SimulationState {
         }
     }
 
-    public void calculateBlockCollisions(List<Vec3i> blocksAlreadyBroken) {
-        this.collidingBlocks = config.world.blocksInBounds(this.bounds);
+    public void calculateBlockCollisions(Set<Vec3i> blocksAlreadyBroken) {
+        this.collidingBlocks = config.world.blocksInBounds(this.bounds.expand(new Vec3d(0, -0.5, 0)));
         this.trackToUpdate = new ArrayList<>();
         this.interferingBlocks = new ArrayList<>();
         this.interferingResistance = 0;
@@ -318,7 +371,7 @@ public class SimulationState {
         return next;
     }
 
-    public SimulationState next(double distance, List<Vec3i> blocksAlreadyBroken) {
+    public SimulationState next(double distance, Set<Vec3i> blocksAlreadyBroken) {
         SimulationState next = new SimulationState(this);
         next.moveAlongTrack(distance);
         if (this.position.equals(next.position)) {
@@ -446,29 +499,79 @@ public class SimulationState {
     public boolean atRest() {
         return velocity == 0 && Math.abs(forcesNewtons()) < frictionNewtons();
     }
+    
+    private float calculateBrakePressure() {
+        if (!config.hasPressureBrake) {
+            return config.brakeCylinderPressure = config.independentBrake;
+        }
+        float cylinderPressure = Math.min(Config.ImmersionConfig.brakeMode.equals(BrakeMode.DEFAULT) ?
+                1 - config.trainBrakePressure : (1 - config.trainBrakePressure) / 0.3f, 1);
+        if (!config.brakeLocked) {
+            cylinderPressure = 0;
+        }
+        if (config.brakeLocked && config.trainBrakePressure == 0) {
+            cylinderPressure = 1;
+        }
+        if (config.hasSingleReleaseBrake) {
+            float currTrainBrake = config.trainBrakePressure;
+
+            if (currTrainBrake > config.lastTrainBrake && !config.isSingleRelease && config.lastTrainBrake != 0) {
+                config.isSingleRelease = true;
+            }
+            if (config.isSingleRelease && config.trainBrakePressure >= 1) {
+                config.isSingleRelease = false;
+            }
+            config.lastTrainBrake = currTrainBrake;
+            if (config.isSingleRelease) {
+                cylinderPressure = 0;
+            }
+        }
+        cylinderPressure = Math.max(cylinderPressure, config.independentBrake);
+        
+        float delta = 0.003f * config.brakeCylRate;
+        config.brakeCylinderPressure += MathUtil.clamp(cylinderPressure - config.brakeCylinderPressure, -delta, delta);
+        
+        return config.brakeCylinderPressure = MathUtil.clamp(config.brakeCylinderPressure, 0, 1);
+    }
 
     public double frictionNewtons() {
+        double defaultNewtons = config.massKg * 9.8;
         // https://evilgeniustech.com/idiotsGuideToRailroadPhysics/OtherLocomotiveForces/#rolling-resistance
-        double rollingResistanceNewtons = config.rollingResistanceCoefficient * (config.massKg * 9.8);
+        double rollingResistanceNewtons = config.rollingResistanceCoefficient * defaultNewtons;
         // https://www.arema.org/files/pubs/pgre/PGChapter2.pdf
         // ~15 lb/ton -> 0.01 weight ratio -> 0.001 uS with gravity
-        double startingFriction = velocity == 0 ? 0.001 * config.massKg * 9.8 : 0;
+        double startingFriction = velocity == 0 ? 0.005 * defaultNewtons : 0;
         // TODO This is kinda directional?
         double blockResistanceNewtons = interferingResistance * 1000 * Config.ConfigDamage.blockHardness;
+        // r = 60 / angle -> R ~= 0.012 [0.005] * angle * c * N
+        double curveResistanceNewtons = 0.005f * config.angle * config.gauge.scale() * config.curveResistanceCoefficient * defaultNewtons;
+        // R = 0.5 * Cd * rho * A * v^2 = 0.5 * Cd * 1.25 * gauge / 1.435 * 10 * v^2 = 4.355 * Cd * gauge * v^2 [^1.6]
+        double dragResistanceNewtons = 0.5f * config.dragCoefficient * 1.25f * (config.gauge.scaleSquare() * 10) * Math.pow(Math.abs(Speed.fromMinecraft(velocity).metric()), config.dragExponent);
 
-        double brakeAdhesionNewtons = config.designAdhesionNewtons * Math.min(1, Math.max(brakePressure, config.independentBrakePosition));
-
+        float brakePressure = calculateBrakePressure();
+        double brakeCylinderNewtons = Math.max(config.designAdhesionNewtons * brakePressure, config.handBrakeNewtons);
+        double dynamicBrakeNewtons = config.dynamicBrakeNewtons;
+        double magnetBrakeNewtons = config.magnetBrakeNewtons;
+        
         this.sliding = false;
-        if (brakeAdhesionNewtons > config.maximumAdhesionNewtons && Math.abs(velocity) > 0.01) {
+        if (brakeCylinderNewtons + dynamicBrakeNewtons> config.maximumAdhesionNewtons && Math.abs(velocity) > 0.01) {
             // WWWWWHHHEEEEE!!! SLIDING!!!!
             double kineticFriction = PhysicalMaterials.STEEL.kineticFriction(PhysicalMaterials.STEEL);
-            brakeAdhesionNewtons = config.massKg * kineticFriction;
+            brakeCylinderNewtons = kineticFriction * defaultNewtons * config.brakeSystemEfficiency * brakePressure;
+            dynamicBrakeNewtons *= kineticFriction;
             this.sliding = true;
         }
 
-        brakeAdhesionNewtons *= Config.ConfigBalance.brakeMultiplier;
-
-        return rollingResistanceNewtons + blockResistanceNewtons + brakeAdhesionNewtons + directResistance + startingFriction;
+        brakeCylinderNewtons *= Config.ConfigBalance.brakeMultiplier;
+        dynamicBrakeNewtons *= Config.ConfigBalance.brakeMultiplier;
+        magnetBrakeNewtons *= Config.ConfigBalance.brakeMultiplier;
+        
+        if (config.trainBrakePressure > 0.9999)
+            config.trainBrakePressure = 1;
+        
+        return rollingResistanceNewtons + blockResistanceNewtons + brakeCylinderNewtons
+                + directResistance + startingFriction + dynamicBrakeNewtons + magnetBrakeNewtons
+                + curveResistanceNewtons + dragResistanceNewtons;
     }
 
     private boolean checkTileType(TileRailBase base, TrackItems type) {
