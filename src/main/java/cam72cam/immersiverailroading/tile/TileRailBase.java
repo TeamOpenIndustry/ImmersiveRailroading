@@ -326,6 +326,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	
 	@Override
 	public void load(TagCompound nbt) {
+		tiles = null;
 		if (!nbt.hasKey("renderBed")) railBedCache = null;
 		int version = 0;
 		if (nbt.hasKey("version")) {
@@ -420,6 +421,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 	public void setReplaced(TagCompound replaced) {
 		this.replaced = replaced;
+		tiles = null;
 	}
 	public TagCompound getReplaced() {
 		return replaced;
@@ -438,7 +440,25 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 	}
 
 	public TileRailBase getReplacedTile() {
-		return replaced != null ? (TileRailBase) getWorld().reconstituteBlockEntity(replaced) : null;
+		if (replaced == null) return null;
+
+		// A replaced gag always occupies this block. Structure moves only relocate the outer tile.
+		Vec3i pos = getPos();
+		Integer x = replaced.getInteger("x");
+		Integer y = replaced.getInteger("y");
+		Integer z = replaced.getInteger("z");
+		if (x != null && y != null && z != null && (x != pos.x || y != pos.y || z != pos.z)) {
+			TagCompound data = replaced.hasKey("instanceData") ? replaced.get("instanceData") : replaced;
+			Integer version = data.getInteger("version");
+			// Before version 2 the parent was absolute. Preserve its offset until load() converts it.
+			if ((version == null || version < 2) && data.hasKey("parent")) {
+				data.setVec3i("parent", data.getVec3i("parent").subtract(x, y, z).add(pos));
+			}
+			replaced.setInteger("x", pos.x);
+			replaced.setInteger("y", pos.y);
+			replaced.setInteger("z", pos.z);
+		}
+		return (TileRailBase) getWorld().reconstituteBlockEntity(replaced);
 	}
 
 	/* TODO HACKS
@@ -1203,8 +1223,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 	@Override
 	public void onNeighborChange(Vec3i neighbor) {
-		TileRailBase te = this;
-
 		if (getWorld().isClient) {
 			return;
 		}
@@ -1212,8 +1230,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		blockUpdate = true;
 		isPowered = getWorld().getRedstone(getPos()) > 0;
 
-		TagCompound data = te.getReplaced();
-		while (true) {
+		for (TileRailBase te = this; te != null; te = te.getReplacedTile()) {
 			TileRail teParent = te.getParentTile();
 			if (teParent != null && teParent.getParentTile() != null) {
 				TileRail switchTile = te.getParentTile();
@@ -1225,14 +1242,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 					switchTile.setSwitchState(state);
 				}
 			}
-			if (data == null) {
-				break;
-			}
-			te = (TileRailBase) getWorld().reconstituteBlockEntity(data);
-			if (te == null) {
-				break;
-			}
-			data = te.getReplaced();
 		}
 	}
 
@@ -1256,12 +1265,9 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 			if (rail.getReplaced() != null) {
 				TileRail switchParent = findSwitchParent();
 				// new object here is important
-				TileRailGag newGag = (TileRailGag) getWorld().reconstituteBlockEntity(rail.getReplaced());
-				if (newGag == null) {
-					return true;
-				}
-
-				while(true) {
+				TileRailGag newGag = (TileRailGag) rail.getReplacedTile();
+				while (newGag != null) {
+					// Only do replacement if parent still exists
 					TileRail owner = newGag.getParentTileWithoutDamage();
 					if (owner != null && canRestoreGag(owner)
 							&& (switchParent == null || owner.findSwitchParent() != switchParent)) {
@@ -1274,17 +1280,7 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 						}
 						return false;
 					}
-					// Only do replacement if parent still exists
-
-					TagCompound data = newGag.getReplaced();
-					if (data == null) {
-						break;
-					}
-
-					newGag = (TileRailGag) getWorld().reconstituteBlockEntity(data);
-					if (newGag == null) {
-						break;
-					}
+					newGag = (TileRailGag) newGag.getReplacedTile();
 				}
 			}
 		} catch (StackOverflowError ex) {
