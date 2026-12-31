@@ -38,13 +38,13 @@ public class TrackGui implements IScreen {
 
 	long frame;
 
-	private TileRailPreview te;
-	private int targetGuiOpenType;
+	private final TileRailPreview te;
+	protected final RailSettings.Mutable settings;
+	protected final MultiSwitchInfo.Mutable multiSwitchInfo;
+	protected RailSettings.Mutable selectedWaySettings;
 	private int multiSwitchBranchSelected;
-	private final List<ItemStack> oreDict;
-	private RailSettings.Mutable settings;
-	private MultiSwitchInfo.Mutable multiSwitchInfo;
-	private RailSettings.Mutable selectedWaySettings;
+	private int targetGuiOpenType;
+	private boolean unlockGuiTurnDegree;
 
 	// Length / Radius
 	private TextField lengthInput;
@@ -60,7 +60,6 @@ public class TrackGui implements IScreen {
 	private ListSelector<TrackItems> branchTypeSelector;
 
 	// Turn Angle
-	boolean unlockGuiTurnDegree;
 	private Slider degreesSlider;
 	private TextField degreesInput;
 	private Button degreesInputTypeButton;
@@ -115,35 +114,18 @@ public class TrackGui implements IScreen {
 	private double zoom = 0.5;
 
 	public TrackGui() {
-		this(MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY));
+		this(null);
 	}
 
 	public TrackGui(TileRailPreview te) {
-		this(te.getItem());
 		this.te = te;
-	}
-
-	private TrackGui(ItemStack stack) {
-		stack = stack.copy();
+		ItemStack stack = (te != null ? te.getItem() : MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY)).copy();
 		settings = RailSettings.from(stack).mutable();
 		multiSwitchInfo = MultiSwitchInfo.from(stack).mutable();
 		ItemTrackBlueprint.Data data = new ItemTrackBlueprint.Data(stack);
 		targetGuiOpenType = data.guiOpenType;
 		unlockGuiTurnDegree = data.unlockGuiTurnDegree;
-		multiSwitchBranchSelected = data.multiSwitchBranchSelected;
-
-		if (multiSwitchBranchSelected < 0) multiSwitchBranchSelected = 0;
-		if (multiSwitchBranchSelected > multiSwitchInfo.multiSwitchBranches.size()) {
-			multiSwitchBranchSelected = multiSwitchInfo.multiSwitchBranches.size();
-		}
-		if (multiSwitchInfo.realShapeType == null) {
-			multiSwitchInfo.realShapeType = settings.type == TrackItems.MULTISWITCH ? TrackItems.STRAIGHT : settings.type;
-		}
-		selectedWaySettings = settings;
-
-		oreDict = new ArrayList<>();
-		oreDict.add(ItemStack.EMPTY);
-		oreDict.addAll(IRFuzzy.IR_RAIL_BED.enumerate());
+		updateSelectedWay(data.multiSwitchBranchSelected);
 	}
 
 	public static String getStackName(ItemStack stack) {
@@ -161,43 +143,63 @@ public class TrackGui implements IScreen {
 		if (branchIndexButton != null) branchIndexButton.setText(branchLabel());
 	}
 
-	private void syncMultiSwitchInfo() {
+	protected void applyLocal(Consumer<RailSettings.Mutable> mod) {
+		mod.accept(selectedWaySettings);
+		syncMultiSwitchInfo();
+	}
+
+	private void copyGlobals(RailSettings.Mutable branch) {
+		branch.gauge = settings.gauge;
+		branch.track = settings.track;
+		branch.railBed = settings.railBed;
+		branch.railBedFill = settings.railBedFill;
+		branch.isPreview = settings.isPreview;
+		branch.isGradeCrossing = settings.isGradeCrossing;
+	}
+
+	protected void syncMultiSwitchInfo() {
 		if (multiSwitchBranchSelected <= 0) return;
 		int idx = multiSwitchBranchSelected - 1;
 		if (idx >= multiSwitchInfo.multiSwitchBranches.size()) return;
-		RailSettings merged = selectedWaySettings.immutable().with(m -> {
-			m.gauge = settings.gauge;
-			m.track = settings.track;
-			m.railBed = settings.railBed;
-			m.railBedFill = settings.railBedFill;
-			m.isPreview = settings.isPreview;
-			m.isGradeCrossing = settings.isGradeCrossing;
-		});
+		RailSettings merged = selectedWaySettings.immutable().with(this::copyGlobals);
 		multiSwitchInfo.multiSwitchBranches.set(idx,
 				multiSwitchInfo.multiSwitchBranches.get(idx).with(m -> m.settings = merged));
 	}
 
 	private void propagateGlobalsToBranches() {
 		for (int i = 0; i < multiSwitchInfo.multiSwitchBranches.size(); i++) {
-			MultiSwitchBranch b = multiSwitchInfo.multiSwitchBranches.get(i);
-			MultiSwitchBranch updated = b.with(m -> m.settings = m.settings.with(s -> {
-				s.gauge = settings.gauge;
-				s.track = settings.track;
-				s.railBed = settings.railBed;
-				s.railBedFill = settings.railBedFill;
-				s.isPreview = settings.isPreview;
-				s.isGradeCrossing = settings.isGradeCrossing;
-			}));
-			multiSwitchInfo.multiSwitchBranches.set(i, updated);
+			MultiSwitchBranch branch = multiSwitchInfo.multiSwitchBranches.get(i);
+			multiSwitchInfo.multiSwitchBranches.set(i, branch.with(m -> m.settings = m.settings.with(this::copyGlobals)));
 		}
 	}
 
-	private void applyLocal(Consumer<RailSettings.Mutable> mod) {
-		if (multiSwitchBranchSelected == 0) {
-			mod.accept(settings);
+	protected void openTrackGui(int guiOpenType) {
+		targetGuiOpenType = guiOpenType;
+		onClose();
+		if (te != null) {
+			GuiTypes.RAIL_PREVIEW.open(MinecraftClient.getPlayer(), te.getPos());
 		} else {
-			mod.accept(selectedWaySettings);
-			syncMultiSwitchInfo();
+			GuiTypes.RAIL.open(MinecraftClient.getPlayer());
+		}
+	}
+
+	protected void saveSettings() {
+		propagateGlobalsToBranches();
+		RailSettings railSettings = settings.immutable();
+		MultiSwitchInfo branches = multiSwitchInfo.immutable();
+		new ItemRailUpdatePacket(te != null ? te.getPos() : null, railSettings, branches,
+				targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
+
+		// Update client data here in order to avoid networking lag
+		Player player = MinecraftClient.getPlayer();
+		ItemStack clientStack = te != null ? te.getItem() : player.getHeldItem(Player.Hand.PRIMARY);
+		railSettings.write(clientStack);
+		branches.write(clientStack);
+		ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
+		if (te != null) {
+			te.setItem(clientStack, player);
+		} else {
+			player.setHeldItem(Player.Hand.PRIMARY, clientStack);
 		}
 	}
 
@@ -256,7 +258,13 @@ public class TrackGui implements IScreen {
 	}
 
 	public void init(IScreenBuilder screen) {
-		updateSelectedWay(multiSwitchBranchSelected);
+		if (multiSwitchInfo.realShapeType == null) {
+			multiSwitchInfo.realShapeType = settings.type == TrackItems.MULTISWITCH ? TrackItems.STRAIGHT : settings.type;
+		}
+
+		List<ItemStack> oreDict = new ArrayList<>();
+		oreDict.add(ItemStack.EMPTY);
+		oreDict.addAll(IRFuzzy.IR_RAIL_BED.enumerate());
 
 		// Left pane
 		int width = 200;
@@ -598,26 +606,14 @@ public class TrackGui implements IScreen {
 		trackEndPointGuiButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4, width / 2, height, GuiText.TRACK_MAIN_TO_END_POINT.toString()) {
 			@Override
 			public void onClick(Player.Hand hand) {
-				targetGuiOpenType = 2;
-				onClose();
-				if (te != null) {
-					GuiTypes.RAIL_PREVIEW.open(MinecraftClient.getPlayer(), te.getPos());
-				} else {
-					GuiTypes.RAIL.open(MinecraftClient.getPlayer());
-				}
+				openTrackGui(2);
 			}
 		};
 
 		trackExtraGuiButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height, width / 2, height, GuiText.TRACK_MAIN_TO_EXTRA.toString()) {
 			@Override
 			public void onClick(Player.Hand hand) {
-				targetGuiOpenType = 1;
-				onClose();
-				if (te != null) {
-					GuiTypes.RAIL_PREVIEW.open(MinecraftClient.getPlayer(), te.getPos());
-				} else {
-					GuiTypes.RAIL.open(MinecraftClient.getPlayer());
-				}
+				openTrackGui(1);
 			}
 		};
 
@@ -832,33 +828,15 @@ public class TrackGui implements IScreen {
 
 	@Override
 	public void onEnterKey(IScreenBuilder builder) {
-		builder.close();
+		// Only the main screen uses Enter to confirm the length.
+		if (lengthInput != null) builder.close();
 	}
 
 	@Override
 	public void onClose() {
 		syncMultiSwitchInfo();
-		propagateGlobalsToBranches();
-
 		if (!this.lengthInput.getText().isEmpty()) {
-			if (this.te != null) {
-				new ItemRailUpdatePacket(te.getPos(), settings.immutable(), multiSwitchInfo.immutable(), targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
-
-				// Update client data here in order to avoid networking lag
-				ItemStack clientStack = te.getItem();
-				settings.immutable().write(clientStack);
-				multiSwitchInfo.immutable().write(clientStack);
-				ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
-				te.setItem(clientStack, MinecraftClient.getPlayer());
-			} else {
-				new ItemRailUpdatePacket(settings.immutable(), multiSwitchInfo.immutable(), targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
-
-				ItemStack clientStack = MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY);
-				settings.immutable().write(clientStack);
-				multiSwitchInfo.immutable().write(clientStack);
-				ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
-				MinecraftClient.getPlayer().setHeldItem(Player.Hand.PRIMARY, clientStack);
-			}
+			saveSettings();
 		}
 	}
 

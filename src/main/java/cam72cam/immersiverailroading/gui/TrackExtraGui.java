@@ -3,16 +3,11 @@ package cam72cam.immersiverailroading.gui;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.gui.util.BezierRenderer;
 import cam72cam.immersiverailroading.gui.util.Color;
-import cam72cam.immersiverailroading.items.ItemTrackBlueprint;
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.GuiText;
-import cam72cam.immersiverailroading.library.GuiTypes;
 import cam72cam.immersiverailroading.library.TrackDirection;
-import cam72cam.immersiverailroading.net.ItemRailUpdatePacket;
 import cam72cam.immersiverailroading.tile.TileRailPreview;
 import cam72cam.immersiverailroading.track.BuilderBase;
 import cam72cam.immersiverailroading.track.VecYPR;
-import cam72cam.immersiverailroading.util.MultiSwitchInfo;
 import cam72cam.immersiverailroading.util.PlacementInfo;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.immersiverailroading.util.RollAndOffsetInfo;
@@ -20,20 +15,14 @@ import cam72cam.mod.MinecraftClient;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.gui.helpers.GUIHelpers;
 import cam72cam.mod.gui.screen.*;
-import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.render.opengl.RenderState;
 import util.Matrix4;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 //Advanced settings for the track
-public class TrackExtraGui implements IScreen {
-    private int targetGuiOpenType;
-    private boolean unlockGuiTurnDegree;
-    private int multiSwitchBranchSelected;
-
+public class TrackExtraGui extends TrackGui {
     private double rollMax;
     private double yOffsetMax;
     private double zOffsetMax;
@@ -44,10 +33,6 @@ public class TrackExtraGui implements IScreen {
     Color handleLineColor;
     Color arrowColor;
 
-    private TileRailPreview te;
-    private RailSettings.Mutable settings;
-    private MultiSwitchInfo.Mutable multiSwitchInfo;
-    private RailSettings.Mutable selectedWaySettings;
     private RollAndOffsetInfo.Mutable rollAndOffsetInfoCache;
 
     private boolean edited;
@@ -99,33 +84,17 @@ public class TrackExtraGui implements IScreen {
 //    private Button wayCircleButton;
     private Button TrackGuiButton;
     public TrackExtraGui() {
-        this(MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY), null);
+        this(null);
     }
+
     public TrackExtraGui(TileRailPreview te) {
-        this(te.getItem(), te);
-    }
-    private TrackExtraGui(ItemStack stack, TileRailPreview te) {
-        stack = stack.copy();
-        this.settings = RailSettings.from(stack).mutable();
-        this.multiSwitchInfo = MultiSwitchInfo.from(stack).mutable();
-        ItemTrackBlueprint.Data data = new ItemTrackBlueprint.Data(stack);
-        this.targetGuiOpenType = data.guiOpenType;
-        this.unlockGuiTurnDegree = data.unlockGuiTurnDegree;
-        this.multiSwitchBranchSelected = data.multiSwitchBranchSelected;
-        this.te = te;
-
-        if (multiSwitchBranchSelected < 0) multiSwitchBranchSelected = 0;
-        if (multiSwitchBranchSelected > multiSwitchInfo.multiSwitchBranches.size()) {
-            multiSwitchBranchSelected = multiSwitchInfo.multiSwitchBranches.size();
-        }
-        this.selectedWaySettings = multiSwitchBranchSelected == 0
-                ? settings
-                : multiSwitchInfo.multiSwitchBranches.get(multiSwitchBranchSelected - 1).settings().mutable();
-
-        if(this.te != null) {//TODO:Switch and multiSwitch support
+        super(te);
+        if(te != null) {//TODO:Switch and multiSwitch support
             referenceInfo = te.getRailInfo();
         }else {
-            referenceInfo = new RailInfo(stack, new PlacementInfo(Vec3d.ZERO, TrackDirection.LEFT, MinecraftClient.getPlayer().getRotationYawHead(), null), null);
+            referenceInfo = new RailInfo(settings.immutable(),
+                    new PlacementInfo(Vec3d.ZERO, TrackDirection.LEFT, MinecraftClient.getPlayer().getRotationYawHead(), null),
+                    null, multiSwitchInfo.immutable());
         }
         BuilderBase referenceInfoBuilder = referenceInfo.getBuilder(MinecraftClient.getPlayer().getWorld());
         referenceRenderData = referenceInfoBuilder.getRenderData();
@@ -153,46 +122,6 @@ public class TrackExtraGui implements IScreen {
 
         edited = false;
         editLeft = true;
-    }
-
-    private void applyLocal(Consumer<RailSettings.Mutable> mod) {
-        if (multiSwitchBranchSelected == 0) {
-            mod.accept(settings);
-        } else {
-            mod.accept(selectedWaySettings);
-            syncMultiSwitchInfo();
-        }
-    }
-
-    private void syncMultiSwitchInfo() {
-        if (multiSwitchBranchSelected <= 0) return;
-        int idx = multiSwitchBranchSelected - 1;
-        if (idx >= multiSwitchInfo.multiSwitchBranches.size()) return;
-        RailSettings merged = selectedWaySettings.immutable().with(m -> {
-            m.gauge = settings.gauge;
-            m.track = settings.track;
-            m.railBed = settings.railBed;
-            m.railBedFill = settings.railBedFill;
-            m.isPreview = settings.isPreview;
-            m.isGradeCrossing = settings.isGradeCrossing;
-        });
-        multiSwitchInfo.multiSwitchBranches.set(idx,
-                multiSwitchInfo.multiSwitchBranches.get(idx).with(m -> m.settings = merged));
-    }
-
-    private void propagateGlobalsToBranches() {
-        for (int i = 0; i < multiSwitchInfo.multiSwitchBranches.size(); i++) {
-            var b = multiSwitchInfo.multiSwitchBranches.get(i);
-            var updated = b.with(m -> m.settings = m.settings.with(s -> {
-                s.gauge = settings.gauge;
-                s.track = settings.track;
-                s.railBed = settings.railBed;
-                s.railBedFill = settings.railBedFill;
-                s.isPreview = settings.isPreview;
-                s.isGradeCrossing = settings.isGradeCrossing;
-            }));
-            multiSwitchInfo.multiSwitchBranches.set(i, updated);
-        }
     }
 
     public void init(IScreenBuilder screen) {
@@ -257,13 +186,7 @@ public class TrackExtraGui implements IScreen {
 
         TrackGuiButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width + 50 * 3, ytop, 50, height,
                 GuiText.TRACK_EXTRA_TO_MAIN.toString(), (_, _) -> {
-            targetGuiOpenType = 0;
-            onClose();
-            if (te != null) {
-                GuiTypes.RAIL_PREVIEW.open(MinecraftClient.getPlayer(), te.getPos());
-            } else {
-                GuiTypes.RAIL.open(MinecraftClient.getPlayer());
-            }
+            openTrackGui(0);
         });
 
         //Back to top
@@ -593,27 +516,7 @@ public class TrackExtraGui implements IScreen {
                 m.pickRollAndOffsetInfo = rollAndOffsetInfoCache.immutable();
             });
         }
-        propagateGlobalsToBranches();
-
-        if (this.te != null) {
-            new ItemRailUpdatePacket(te.getPos(), settings.immutable(), multiSwitchInfo.immutable(), targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
-
-            //Also update client Item to update Rail information
-            ItemStack clientStack = te.getItem();
-            settings.immutable().write(clientStack);
-            multiSwitchInfo.immutable().write(clientStack);
-            ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
-            te.setItem(clientStack, MinecraftClient.getPlayer());
-        } else {
-            new ItemRailUpdatePacket(settings.immutable(), multiSwitchInfo.immutable(), targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected).sendToServer();
-
-            //Also update client Item to update Rail information
-            ItemStack clientStack = MinecraftClient.getPlayer().getHeldItem(Player.Hand.PRIMARY);
-            settings.immutable().write(clientStack);
-            multiSwitchInfo.immutable().write(clientStack);
-            ItemTrackBlueprint.Data.writeTo(clientStack, targetGuiOpenType, unlockGuiTurnDegree, multiSwitchBranchSelected);
-            MinecraftClient.getPlayer().setHeldItem(Player.Hand.PRIMARY, clientStack);
-        }
+        saveSettings();
     }
 
     @Override
