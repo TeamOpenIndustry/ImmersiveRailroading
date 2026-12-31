@@ -14,7 +14,6 @@ import cam72cam.mod.render.opengl.RenderState;
 import cam72cam.mod.world.World;
 
 import java.util.List;
-import java.util.stream.IntStream;
 import java.util.concurrent.*;
 
 public class RailRender {
@@ -26,7 +25,7 @@ public class RailRender {
 
 	private static final ExpireableMap<PlacementKey, RailRender> cache = new ExpireableMap<>();
 	private static final ExpireableMap<PlacementKey, RailRender> splitSwitchCache = new ExpireableMap<>();
-	private record PlacedSwitchKey(PlacementKey root, List<PlacementKey> branches, List<Vec3i> positions) {}
+	private record PlacedSwitchKey(PlacementKey root, List<PlacementKey> branches) {}
 	private static final ExpireableMap<PlacedSwitchKey, CompletableFuture<List<SwitchRenderData>>> placedSwitchCache = new ExpireableMap<>();
 
 	private static final ExecutorService pool = new ThreadPoolExecutor(0, Runtime.getRuntime().availableProcessors(),
@@ -104,16 +103,12 @@ public class RailRender {
 		return List.of();
 	}
 
-	public static void renderPlacedSwitch(World world, RailInfo root, List<RailInfo> branches,
-										  List<Vec3i> positions, Vec3i rootPos, RenderState state) {
-		int count = branches == null || positions == null ? 0 : Math.min(branches.size(), positions.size());
-		List<RailInfo> branchInfos = count == 0 ? List.of() : List.copyOf(branches.subList(0, count));
-		List<Vec3i> offsets = IntStream.range(0, count).mapToObj(i -> positions.get(i).subtract(rootPos)).toList();
-		PlacedSwitchKey key = new PlacedSwitchKey(new PlacementKey(root),
-				branchInfos.stream().map(PlacementKey::new).toList(), offsets);
+	public static void renderPlacedSwitch(World world, RailInfo root, List<RailInfo> branches, RenderState state) {
+		PlacedSwitchKey key = new PlacedSwitchKey(new PlacementKey(root), branches.stream().map(PlacementKey::new).toList());
 		CompletableFuture<List<SwitchRenderData>> sections = placedSwitchCache.get(key);
 		if (sections == null) {
-			sections = CompletableFuture.supplyAsync(() -> SwitchRenderData.forPlacedSwitch(world, root, branchInfos, offsets), pool);
+			List<RailInfo> branchInfos = List.copyOf(branches);
+			sections = CompletableFuture.supplyAsync(() -> SwitchRenderData.forPlacedSwitch(world, root, branchInfos), pool);
 			placedSwitchCache.put(key, sections);
 		}
 		for (SwitchRenderData section : sections.getNow(List.of())) {

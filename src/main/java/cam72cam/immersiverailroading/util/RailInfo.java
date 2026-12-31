@@ -510,7 +510,7 @@ public class RailInfo {
 		}
 	}
 
-	public static class subInfosMapper implements cam72cam.mod.serialization.TagMapper<List<RailInfo>> {
+	public static class SubInfosMapper implements cam72cam.mod.serialization.TagMapper<List<RailInfo>> {
 		@Override
 		public TagAccessor<List<RailInfo>> apply(Class<List<RailInfo>> type, String fieldName, TagField tag) {
 			return new TagAccessor<>(

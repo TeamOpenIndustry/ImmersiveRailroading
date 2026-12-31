@@ -34,7 +34,7 @@ public class RailBaseModel {
 					RailInfo info = ((TileRail) te).info;
 					if (info.settings.type.isSwitch()) {
 						TileRail rail = (TileRail) te;
-						RailRender.renderPlacedSwitch(rail.getWorld(), info, rail.subInfos, rail.subInfoPos, rail.getPos(), state);
+						RailRender.renderPlacedSwitch(rail.getWorld(), info, rail.subInfos, state);
 						return;
 					}
 					if (info.settings.type.isTable()) {

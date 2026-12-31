@@ -29,11 +29,9 @@ public class TileRail extends TileRailBase {
 	@TagField("info")
 	public RailInfo info;
 
-	@TagField(value = "subInfos", mapper = RailInfo.subInfosMapper.class)
-	public List<RailInfo> subInfos;
-
-	@TagField(value = "subInfoPos", mapper = Vec3iListMapper.class)
-	public List<Vec3i> subInfoPos;
+	// First segment of each diverging route, relative to this switch's main tile.
+	@TagField(value = "subInfos", mapper = RailInfo.SubInfosMapper.class)
+	public List<RailInfo> subInfos = List.of();
 
 	@TagField("tableIndex")
 	private int tableIndex;
@@ -66,6 +64,12 @@ public class TileRail extends TileRailBase {
 		return ConfigGraphics.TrackRenderDistance;
 	}
 
+	void updateSwitchBranch(TileRail branch) {
+		int index = branch.info.switchBranchIndex - 2;
+		if (index < 0 || index >= subInfos.size()) return;
+		subInfos.set(index, branch.info.offset(branch.getPos().subtract(getPos())));
+	}
+
 	public void setSwitchState(SwitchState state) {
 		if (state != info.switchState) {
 			info = info.with(b -> b.switchState = state);
@@ -74,9 +78,7 @@ public class TileRail extends TileRailBase {
 			TileRail parent = getParentTileWithoutDamage();
 			if (parent != null && parent != this) {
 				parent.info = parent.info.with(b -> b.switchState = state);
-				if (info.switchBranchIndex > 1 && parent.subInfos != null && !parent.subInfos.isEmpty()) {
-					parent.subInfos.set(info.switchBranchIndex - 2, info);
-				}
+				parent.updateSwitchBranch(this);
 				parent.markDirty();
 			}
 		}
@@ -162,8 +164,7 @@ public class TileRail extends TileRailBase {
 			Vec3d firstPos = new Vec3d(getPos()).add(info.placementInfo.placementPosition);
 			if (parentFirstPos.distanceTo(firstPos) < 0.25 * info.settings.gauge.scale()) {
 				info = info.with(m -> m.switchBranchIndex = 2);
-				parent.subInfos = new ArrayList<>(List.of(info));
-				parent.subInfoPos = new ArrayList<>(List.of(getPos()));
+				parent.subInfos = new ArrayList<>(List.of(info.offset(getPos().subtract(parentPos))));
 				parent.markDirty();
 				markDirty();
 			}
@@ -328,34 +329,4 @@ public class TileRail extends TileRailBase {
 		return info.settings.railBed;
 	}
 
-	public static class Vec3iListMapper implements cam72cam.mod.serialization.TagMapper<List<Vec3i>> {
-		public TagAccessor<List<Vec3i>> apply(Class<List<Vec3i>> t, String fieldname, TagField tag) {
-			return new TagAccessor<>(
-					(nbt, list) -> {
-						if(list == null){
-							nbt.remove(fieldname);
-							return;
-						}
-						TagCompound vec3iListTag = new TagCompound();
-						for (int i = 0; i < list.size(); i++) {
-							vec3iListTag.setVec3i(i + "", list.get(i));
-						}
-						vec3iListTag.setInteger("amount", list.size());
-						nbt.set(fieldname,vec3iListTag);
-					},
-					nbt -> {
-						if(!nbt.hasKey(fieldname)){
-							return null;
-						}
-						TagCompound vec3iListTag = nbt.get(fieldname);
-						int amount = vec3iListTag.getInteger("amount");
-						List<Vec3i> list = new ArrayList<>();
-						for (int i = 0; i < amount; i++) {
-							list.add(vec3iListTag.getVec3i(i + ""));
-						}
-						return list;
-					}
-			);
-		}
-	}
 }

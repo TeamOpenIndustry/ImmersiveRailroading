@@ -376,7 +376,6 @@ public class BuilderCubicCurve extends BuilderIterator {
 
 	void buildSwitch(List<BuilderCubicCurve> branches) {
 		List<RailInfo> branchInfos = new ArrayList<>();
-		List<Vec3i> branchOffsets = new ArrayList<>();
 		for (int i = 0; i < branches.size(); i++) {
 			BuilderCubicCurve branch = branches.get(i);
 			BuilderBase branchStart = branch;
@@ -385,19 +384,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 				int branchIndex = i + 2;
 				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
 			}
-			Vec3i branchPos = branchStart.getParentPos();
-			branchInfos.add(branchStart.info.offset(branchStart.pos.subtract(branchPos)));
-			branchOffsets.add(branchPos.subtract(getParentPos()));
+			branchInfos.add(branchStart.info.offset(branchStart.pos.subtract(getParentPos())));
 		}
 
 		if (subBuilders == null) {
-			super.build(rail -> {
-				rail.subInfos = branchInfos;
-				rail.subInfoPos = new ArrayList<>();
-				for (Vec3i offset : branchOffsets) {
-					rail.subInfoPos.add(rail.getPos().add(offset));
-				}
-			});
+			super.build(rail -> rail.subInfos = branchInfos);
 		} else {
 			// Keep the normal CUSTOM segment build for a split main track.
 			build();

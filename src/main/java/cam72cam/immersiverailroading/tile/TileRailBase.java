@@ -1142,8 +1142,8 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 
 				if(tileRail.info.switchBranchIndex > 1) { // also update parent if is switch
 					TileRail switchParent = tileRail.getParentTileWithoutDamage();
-					if(switchParent != null && switchParent.subInfos != null && !switchParent.subInfos.isEmpty()) {
-						switchParent.subInfos.set(tileRail.info.switchBranchIndex - 2, tileRail.info);
+					if (switchParent != null) {
+						switchParent.updateSwitchBranch(tileRail);
 						switchParent.markDirty();
 					}
 				}

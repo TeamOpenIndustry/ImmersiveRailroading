@@ -40,14 +40,14 @@ public record SwitchRenderData(RailInfo info, Vec3i pos, List<VecYPR> pieces, St
         return pieces;
     }
 
-    public static List<SwitchRenderData> forPlacedSwitch(World world, RailInfo root, List<RailInfo> branches, List<Vec3i> positions) {
+    public static List<SwitchRenderData> forPlacedSwitch(World world, RailInfo root, List<RailInfo> branches) {
         TrackItems shape = root.settings.type == TrackItems.SWITCH || root.multiSwitchInfo == null
                 ? TrackItems.STRAIGHT : root.multiSwitchInfo.realShapeType();
         RailInfo main = root.withSettings(settings -> settings.type = shape != null ? shape : TrackItems.STRAIGHT);
         List<BuilderCubicCurve> routes = new ArrayList<>();
         routes.add((BuilderCubicCurve) main.getBuilder(world));
-        for (int i = 0; i < Math.min(branches.size(), positions.size()); i++) {
-            routes.add((BuilderCubicCurve) branches.get(i).getBuilder(world, positions.get(i)));
+        for (RailInfo branch : branches) {
+            routes.add((BuilderCubicCurve) branch.getBuilder(world));
         }
         // Later segments of a placed branch render at their own TileRail.
         return create(root.switchState, routes, 1);
