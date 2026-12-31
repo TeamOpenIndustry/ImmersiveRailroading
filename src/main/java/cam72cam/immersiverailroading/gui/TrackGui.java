@@ -205,22 +205,8 @@ public class TrackGui implements IScreen {
 		mod.accept(settings);
 	}
 
-	private RailBlockPlacementSetting currentRailBlockPlacement() {
-		if (currentType() == TrackItems.SWITCH && selectedWaySettings.switchTurnPlacementSetting != null) {
-			return selectedWaySettings.switchTurnPlacementSetting;
-		}
-		return selectedWaySettings.railBlockPlacementSetting;
-	}
-
 	private void editRailBlockPlacement(Consumer<RailBlockPlacementSetting.Mutable> edit) {
-		RailBlockPlacementSetting placement = currentRailBlockPlacement().with(edit);
-		applyLocal(m -> {
-			if (currentType() == TrackItems.SWITCH) {
-				m.switchTurnPlacementSetting = placement;
-			} else {
-				m.railBlockPlacementSetting = placement;
-			}
-		});
+		applyLocal(m -> m.railBlockPlacementSetting = m.railBlockPlacementSetting.with(edit));
 	}
 
 	private TrackItems currentType() {
@@ -740,11 +726,11 @@ public class TrackGui implements IScreen {
 			@Override
 			public void onClick(Player.Hand hand) {
 				editRailBlockPlacement(m -> m.placeRailGag = !m.placeRailGag);
-				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(currentRailBlockPlacement().placeRailGag()));
+				this.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(selectedWaySettings.railBlockPlacementSetting.placeRailGag()));
 			}
 		};
 		railPositionSlider = new Slider(screen, placementX, placementY + height, width / 2, height, "", 0, 1,
-				currentRailBlockPlacement().railPosition(), true, slider -> {
+				selectedWaySettings.railBlockPlacementSetting.railPosition(), true, slider -> {
 			double position = slider.getValue();
 			editRailBlockPlacement(m -> m.railPosition = position);
 			slider.setText(GuiText.TRACK_RAIL_POSITION.toString(Math.round(position * 100)));
@@ -766,7 +752,7 @@ public class TrackGui implements IScreen {
 	}
 
 	private void refreshRailBlockPlacement() {
-		RailBlockPlacementSetting placement = currentRailBlockPlacement();
+		RailBlockPlacementSetting placement = selectedWaySettings.railBlockPlacementSetting;
 		railBlockPlacementButton.setText(GuiText.TRACK_PLACE_RAIL_GAG.toString(placement.placeRailGag()));
 		railPositionSlider.setValue(placement.railPosition());
 		railPositionSlider.setText(GuiText.TRACK_RAIL_POSITION.toString(Math.round(placement.railPosition() * 100)));

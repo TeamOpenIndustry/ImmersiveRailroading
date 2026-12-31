@@ -82,7 +82,6 @@ public class RailInfo {
 				this.settings.farPointData,
 				this.settings.trackFaceTransSetting,
 				this.settings.railBlockPlacementSetting.railPosition(),
-				this.settings.switchTurnPlacementSetting,
 				this.settings.railBed,
 				this.settings.gauge,
 				this.settings.track,

@@ -24,12 +24,7 @@ public class BuilderSwitch extends BuilderBase implements IIterableTrack, Switch
 		super(info, world, pos);
 		
 		RailInfo turnInfo = info
-				.withSettings(b -> {
-					b.type = info.customInfo.placementPosition.equals(info.placementInfo.placementPosition) ? TrackItems.TURN : TrackItems.CUSTOM;
-					if (b.switchTurnPlacementSetting != null) {
-						b.railBlockPlacementSetting = b.switchTurnPlacementSetting;
-					}
-				})
+				.withSettings(b -> b.type = info.customInfo.placementPosition.equals(info.placementInfo.placementPosition) ? TrackItems.TURN : TrackItems.CUSTOM)
 				.with(mutable -> mutable.switchBranchIndex = 2);
 		RailInfo straightInfo = info.with(mutable -> mutable.switchBranchIndex = 1);
 
