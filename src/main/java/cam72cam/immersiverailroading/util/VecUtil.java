@@ -82,7 +82,8 @@ public class VecUtil {
 	}
 
 	public static Vec3d fromWrongYawPitch(float distance, float rotationYaw, float rotationPitch) {
-		return fromWrongYaw(distance, rotationYaw).add(0, Math.tan(Math.toRadians(rotationPitch)) * distance, 0);
+		double pitch = Math.toRadians(rotationPitch);
+		return fromWrongYaw(distance * Math.cos(pitch), rotationYaw).add(0, distance * Math.sin(pitch), 0);
 	}
 	
 	public static Vec3d between(Vec3d front, Vec3d rear) {

@@ -241,6 +241,19 @@ public class MovementTrack {
 
 			VecYPR leftPos = positions.get(left);
 			VecYPR rightPos = positions.get(right);
+			Vec3d between = rightPos.subtract(leftPos);
+
+			if (between.y != 0) {
+				// Motion can be horizontal even on a slope. Project the wheel onto the segment
+				// and advance by the requested distance along it, not the distance to the target.
+				Vec3d point = center.add(leftPos);
+				int direction = delta.dotProduct(between) < 0 ? -1 : 1;
+				double t = currentPosition.getUMCPos().subtract(point).dotProduct(between) / between.lengthSquared();
+				t += direction * distance / between.length();
+				double roll = leftPos.getRoll() + (rightPos.getRoll() - leftPos.getRoll()) * t;
+				currentPosition.advanceTo(point.add(between.scale(t)), roll * direction);
+				return;
+			}
 
 			if (leftDistance < 0.000001) {
 				if(VecUtil.delta(
@@ -260,7 +273,6 @@ public class MovementTrack {
 				return ;
 			}
 
-			Vec3d between = rightPos.subtract(leftPos);
 			double t = Math.sqrt(leftDistance) / between.length();
 			Vec3d offset = between.scale(t);
 			// Weird edge case where we need to move in the opposite direction since we are given a position past the end of pathing
