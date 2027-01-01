@@ -428,6 +428,31 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 		return replaced;
 	}
 
+	void removeReplacedGags(Vec3i owner) {
+		// Splice only this owner's gags out of the saved chain. Keep the other tags intact.
+		Vec3i relative = owner.subtract(getPos());
+		TagCompound previous = null;
+		boolean changed = false;
+		for (TagCompound layer = replaced; layer != null; ) {
+			TagCompound data = layer.hasKey("instanceData") ? layer.get("instanceData") : layer;
+			TagCompound next = data.get("replaced");
+			// Older absolute parents may still need rebasing after a structure move.
+			Integer version = data.getInteger("version");
+			if (version != null && version >= 2 && relative.equals(data.getVec3i("parent"))) {
+				if (previous == null) replaced = next;
+				else previous.set("replaced", next);
+				changed = true;
+			} else {
+				previous = data;
+			}
+			layer = next;
+		}
+		if (changed) {
+			tiles = null;
+			markDirty();
+		}
+	}
+
 	public TileRail getParentTileWithoutDamage() {
 		Vec3i parent = this.getParentWithoutDamage();
 		if (parent == null) {

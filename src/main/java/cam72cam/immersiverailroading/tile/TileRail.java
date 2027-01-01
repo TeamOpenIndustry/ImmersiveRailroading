@@ -230,14 +230,7 @@ public class TileRail extends TileRailBase {
 	}
 
 	private List<TrackBase> tracks;
-	public double percentFloating() {
-		int floating = 0;
-		int total = 0;
-
-		if (info.settings == null) {
-			return 0;
-		}
-
+	private List<TrackBase> getTracks() {
 		if (tracks == null) {
 			RailInfo trackInfo = info.settings.type.isSwitch() ? info.getSwitchMain() : info;
 			BuilderBase builder = trackInfo.getBuilder(getWorld(), getPos());
@@ -249,9 +242,18 @@ public class TileRail extends TileRailBase {
 			}
 			tracks = builder.getTracksForFloating();
 		}
+		return tracks;
+	}
 
+	public double percentFloating() {
+		int floating = 0;
+		int total = 0;
 
-		for (TrackBase track : tracks) {
+		if (info.settings == null) {
+			return 0;
+		}
+
+		for (TrackBase track : getTracks()) {
 			// Only the bed, not the upper table hit layer, needs support.
 			if (track.solidNotRequired) continue;
 			Vec3i tpos = track.getPos();
@@ -271,9 +273,8 @@ public class TileRail extends TileRailBase {
 		if (info.settings == null) {
 			return;
 		}
-		percentFloating(); // initialize track cache
 
-		for (TrackBase track : tracks) {
+		for (TrackBase track : getTracks()) {
 			Vec3i tpos = track.getPos();
 			TileRailBase be = getWorld().getBlockEntity(tpos, TileRailBase.class);
 			if (be != null) {
@@ -296,6 +297,15 @@ public class TileRail extends TileRailBase {
 	@Override
 	public void onBreak() {
 		this.spawnDrops();
+		// Buried gags never tick, so they cannot notice that their owner was removed.
+		if (getWorld().isServer && info != null) {
+			for (TrackBase track : getTracks()) {
+				Vec3i pos = track.getPos();
+				if (pos.equals(getPos()) || !getWorld().isBlockLoaded(pos)) continue;
+				TileRailBase rail = getWorld().getBlockEntity(pos, TileRailBase.class);
+				if (rail != null && rail.getReplaced() != null) rail.removeReplacedGags(getPos());
+			}
+		}
 		super.onBreak();
 	}
 
