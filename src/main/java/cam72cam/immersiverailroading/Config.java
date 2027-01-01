@@ -233,6 +233,9 @@ public class Config {
 		@Range(min = 0, max = 10)
 		public static float machinePowerFactor = 1.0f;
 
+		@Comment("MultiSwitch routes for redstone levels 0-15. 0 = main, 1-5 = branches. Higher routes select the last available branch.")
+		public static Integer[] multiSwitchRedstoneMapping = {0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5};
+
 		@Comment("Angles per tick to rotate turntables (used server side)")
 		@Range(min = 0, max = 5)
 		public static double TurnTableSpeed = 0.4;

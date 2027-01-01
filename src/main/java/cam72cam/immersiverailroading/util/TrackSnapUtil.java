@@ -2,13 +2,10 @@ package cam72cam.immersiverailroading.util;
 
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
 import cam72cam.immersiverailroading.library.Gauge;
-import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.library.TrackSmoothing;
-import cam72cam.immersiverailroading.library.TrackYawAlignmentType;
 import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.track.BuilderBase;
-import cam72cam.immersiverailroading.track.BuilderSwitch;
 import cam72cam.immersiverailroading.track.VecYPR;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
@@ -67,10 +64,9 @@ public class TrackSnapUtil {
                                 && rail.info != null
                                 && Math.abs(rail.getTrackGauges()[0] - stackInfo.gauge.value()) <= 1.0E-6) {
 
-                            BuilderBase builder = rail.info.getBuilder(world);
-                            if(builder instanceof BuilderSwitch) {
-                                builder = rail.info.withSettings(mutable -> mutable.type = TrackItems.STRAIGHT).getBuilder(world);
-                            }
+                            // A combined switch render ends on the last branch, not the main track.
+                            RailInfo route = rail.info.settings.type.isSwitch() ? rail.info.getSwitchMain() : rail.info;
+                            BuilderBase builder = route.getBuilder(world);
                             List<VecYPR> renderData = builder.getRenderData();
 
                             if (!renderData.isEmpty()) {
@@ -167,22 +163,21 @@ public class TrackSnapUtil {
     }
 
     //TODO: keep stack info so that we wont lost it after applying snapping
-
+    // Snapping writes the resolved pitch, roll and height to the supplied stack.
     public static SnappedResult applySnapAndAdjust(Player player, World world, Vec3i pos, Vec3d hit, ItemStack stack, boolean isNear, boolean isPreview) {
         RailSettings stackInfo = RailSettings.from(stack);
         boolean succeeded = false;
         float yaw = player.getRotationYawHead();
-        VecYPR snapped = null;
 
         EndPointData pointData = isNear ? stackInfo.nearPointData : stackInfo.farPointData;
 
         if (pointData.trackSnapSettings().snapPos()) {
-            snapped = TrackSnapUtil.getNeighborNode(player, world, pos, hit, stack, isNear);
+            VecYPR snapped = getNeighborNode(player, world, pos, hit, stack, isNear);
             if (snapped != null) {
                 succeeded = true;
 
                 Vec3d snapOffset = pointData.trackSnapSettings().snapOffset();
-                if(snapOffset != Vec3d.ZERO) { // Though using Vec3d, xyz are still controlled separately lol
+                if (snapOffset != Vec3d.ZERO) { // Though using Vec3d, xyz are still controlled separately lol
                     VecYPR wrongYawSnapped = new VecYPR(snapped, VecUtil.toWrongYaw(snapped.getYaw()), snapped.getPitch(), snapped.getRoll());
                     Vec3d forward = wrongYawSnapped.toMatrix3().forward().normalize().scale(snapOffset.x);
                     Vec3d right = wrongYawSnapped.toMatrix3().right().normalize().scale(-snapOffset.z);
@@ -262,45 +257,24 @@ public class TrackSnapUtil {
             }
         }
 
-        if (succeeded) {
-            if(!isPreview) {
-                pos = new Vec3i(snapped);
-                hit = snapped.subtract(pos);
-            } else {// This logic is strongly bind to TilePreview
-                pos = new Vec3i(snapped);
-                pos = pos.up().up();
+        if (!succeeded && hit.y - Math.floor(hit.y) >= 0.5) {
+            hit = hit.add(0, 1, 0);
+        }
 
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                    }
+        if (isPreview) {// This logic is strongly bind to TilePreview
+            Vec3i previewPos = pos.up().up();
+            for (int i = 0; i < 2; i++) {
+                Vec3i below = previewPos.down();
+                if (!BlockUtil.canBeReplaced(world, below, false)) break;
+                if (BlockUtil.isIRRail(world, below)) {
+                    TileRailBase rail = world.getBlockEntity(below, TileRailBase.class);
+                    if (rail == null || rail.getRailHeight() > 0.5) break;
                 }
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                    }
-                }
-
-                hit = snapped.subtract(pos);
+                previewPos = below;
             }
-        } else {
-            if(isPreview) {
-                pos = pos.up().up();
-
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                        hit = hit.add(0, -1, 0);
-                    }
-                }
-                if (BlockUtil.canBeReplaced(world, pos.down(), false)) {
-                    if (!BlockUtil.isIRRail(world, pos.down()) || world.getBlockEntity(pos.down(), TileRailBase.class).getRailHeight() <= 0.5) {
-                        pos = pos.down();
-                        hit = hit.add(0, -1, 0);
-                    }
-                }
-            }
-            if(hit.y - Math.floor(hit.y) >= 0.5) hit = hit.add(0, 1, 0);
+            // Express the same world hit relative to the preview block.
+            hit = hit.subtract(previewPos.subtract(pos));
+            pos = previewPos;
         }
 
         return new SnappedResult(pos, hit, yaw, succeeded);

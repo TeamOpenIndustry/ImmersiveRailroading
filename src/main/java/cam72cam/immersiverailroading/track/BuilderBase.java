@@ -14,9 +14,9 @@ import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
 import cam72cam.mod.world.World;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 //TODO @cam72cam use Vec3i and Vec3i
 
@@ -53,6 +53,10 @@ public abstract class BuilderBase {
 	}
 	
 	public void build() {
+		build(rail -> {});
+	}
+
+	protected void build(Consumer<TileRail> initializeRail) {
 		/*
 		Assume we have already tested.
 		There are a few edge cases which break with overlapping split builders
@@ -60,21 +64,23 @@ public abstract class BuilderBase {
 			return ;
 		}
 		*/
-		Set<Vec3i> allTrackPositions = new HashSet<>();
-		for (TrackBase track : tracks) {
-			allTrackPositions.add(track.getPos());
-		}
-
+		boolean placeRailGag = info.settings.railBlockPlacementSetting.placeRailGag();
 		for (TrackBase track : tracks) {
 			if (!track.isOverTileRail()) {
-				track.placeTrack(true).markDirty();
+				if(track instanceof TrackRail) {
+					TileRail tileRail = (TileRail) track.placeTrack(true);
+					initializeRail.accept(tileRail);
+					tileRail.markDirty();
+					tileRail.onNeighborChange(tileRail.getPos());
+				} else if (placeRailGag) {
+					track.placeTrack(true).markDirty();
+				}
 
 				// TODO: Advanced embankment placer
-				Vec3i bedFillPos = track.getBedFillPos();
-				if (!allTrackPositions.contains(bedFillPos)) {
+				if (!track.solidNotRequired) {
 					track.tryPlaceBedFill();
 				}
-			} else {
+			} else if (placeRailGag) {
 				// Track -> Base?
 				// To
 				// Track -> Placed -> Base?
@@ -118,13 +124,14 @@ public abstract class BuilderBase {
 	}
 
 	public int costFill() {
-		int fillCount = 0;
-		for (TrackBase track : tracks) {
-			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
-				fillCount += 1;
-			}
-		}
-		return (int) Math.ceil(!this.info.settings.railBedFill.isEmpty() ? fillCount : 0);
+		return costFill(tracks.stream());
+	}
+
+	protected int costFill(Stream<TrackBase> tracks) {
+		return info.settings.railBedFill.isEmpty() ? 0 : (int) tracks
+				.filter(track -> !track.solidNotRequired)
+				.map(TrackBase::getBedFillPos).distinct()
+				.filter(pos -> BlockUtil.canBeReplaced(world, pos, false)).count();
 	}
 
 	public void setDrops(List<ItemStack> drops) {
@@ -147,7 +154,7 @@ public abstract class BuilderBase {
 					}
 				}
 			}
-			if (BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
+			if (!track.solidNotRequired && BlockUtil.canBeReplaced(world, track.getPos().down(), false)) {
 				world.setToAir(track.getPos().down());
 			}
 		}

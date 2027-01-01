@@ -279,10 +279,10 @@ public class SimulationState {
             //couplerPositionRear = couplerPositionRear.subtract(position).normalize().scale(Math.abs(config.couplerDistanceRear)).add(position);
         }
         if (Objects.equals(couplerPositionFront, positionFront)) {
-            couplerPositionFront = position.add(VecUtil.fromWrongYaw(config.couplerDistanceFront, yaw));
+            couplerPositionFront = position.add(VecUtil.fromWrongYawPitch(config.couplerDistanceFront, yaw, pitch));
         }
         if (Objects.equals(couplerPositionRear, positionRear)) {
-            couplerPositionRear = position.add(VecUtil.fromWrongYaw(config.couplerDistanceRear, yaw));
+            couplerPositionRear = position.add(VecUtil.fromWrongYawPitch(config.couplerDistanceRear, yaw, pitch));
         }
     }
 
@@ -409,7 +409,7 @@ public class SimulationState {
             Vec3d bogeyDelta = nextFrontPos.subtract(nextRearPos);
             yaw = VecUtil.toWrongYaw(bogeyDelta);
             roll = (float) Simulation.calculateRoll(rollFront, rollRear);
-            pitch = (float) Math.toDegrees(FastMath.atan2(bogeyDelta.y, nextRearPos.distanceTo(nextFrontPos)));
+            pitch = (float) Math.toDegrees(FastMath.atan2(bogeyDelta.y, VecUtil.flatDistance(nextRearPos, nextFrontPos)));
             // TODO Rescale fixes issues with curves losing precision, but breaks when correcting stock positions
             position = position.add(deltaCenter/*.normalize().scale(distance)*/);
         }

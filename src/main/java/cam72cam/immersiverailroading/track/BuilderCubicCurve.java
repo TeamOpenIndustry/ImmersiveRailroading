@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class BuilderCubicCurve extends BuilderIterator {
@@ -61,7 +62,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 					if(subRollAndOffsetInfos != null) {
 						b.rollAndOffsetInfo = subRollAndOffsetInfos.get(finalI);
 					}
-				}), startPos, endPos, SwitchState.NONE, SwitchState.NONE, 0);
+				}), startPos, endPos, SwitchState.NONE, SwitchState.NONE, 0, info.multiSwitchInfo);
 
 				BuilderCubicCurve subBuilder = new BuilderCubicCurve(subInfo, world, sPos);
 				if (!subBuilders.isEmpty()) {
@@ -72,8 +73,18 @@ public class BuilderCubicCurve extends BuilderIterator {
 					}
 				} else {
 					tracks = subBuilder.tracks;
+					setParentPos(subBuilder.getParentPos().subtract(pos));
 				}
 				subBuilders.add(subBuilder);
+			}
+
+			// At a split, the supporting rail block can belong to the adjacent section.
+			Set<Vec3i> trackPositions = subBuilders.stream().flatMap(builder -> builder.tracks.stream())
+					.map(TrackBase::getPos).collect(Collectors.toSet());
+			for (BuilderBase builder : subBuilders) {
+				for (TrackBase track : builder.tracks) {
+					track.solidNotRequired = trackPositions.contains(track.getBedFillPos());
+				}
 			}
 		}
 	}
@@ -341,7 +352,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 		if (subBuilders == null) {
 			return super.costFill();
 		} else {
-			return subBuilders.stream().mapToInt((BuilderBase::costFill)).sum();
+			return costFill(subBuilders.stream().flatMap(builder -> builder.tracks.stream()));
 		}
 	}
 
@@ -371,6 +382,40 @@ public class BuilderCubicCurve extends BuilderIterator {
 		} else {
 			subBuilders.forEach(BuilderBase::build);
 		}
+	}
+
+	void buildSwitch(List<BuilderCubicCurve> branches) {
+		List<RailInfo> branchInfos = new ArrayList<>();
+		for (int i = 0; i < branches.size(); i++) {
+			BuilderCubicCurve branch = branches.get(i);
+			BuilderBase branchStart = branch;
+			if (branch.subBuilders != null) {
+				branchStart = branch.subBuilders.getFirst();
+				int branchIndex = i + 2;
+				branchStart.info = branchStart.info.with(info -> info.switchBranchIndex = branchIndex);
+			}
+			branchInfos.add(branchStart.info.offset(branchStart.pos.subtract(getParentPos())));
+		}
+
+		if (subBuilders == null) {
+			super.build(rail -> rail.subInfos = branchInfos);
+		} else {
+			// Only the first section owns the switch. Later sections remain ordinary CUSTOM tracks.
+			subBuilders.getFirst().build(rail -> {
+				rail.subInfos = branchInfos;
+				if (info.settings.type == TrackItems.SWITCH) {
+					rail.info = info.offset(pos.subtract(rail.getPos()));
+				} else {
+					rail.info = rail.info.with(m -> {
+						m.settings = m.settings.with(settings -> settings.type = TrackItems.MULTISWITCH);
+						m.multiSwitchInfo = m.multiSwitchInfo.with(multi -> multi.realShapeType = TrackItems.CUSTOM);
+						m.switchBranchIndex = 1;
+					});
+				}
+			});
+			subBuilders.subList(1, subBuilders.size()).forEach(BuilderBase::build);
+		}
+		branches.forEach(BuilderBase::build);
 	}
 
 	@Override
@@ -406,8 +451,11 @@ public class BuilderCubicCurve extends BuilderIterator {
 		} else {
 			List<VecYPR> data = new ArrayList<>();
 			for (BuilderBase curve : subBuilders.subList(0, Math.min(subBuilders.size(), 3))) {
-				Vec3d offset = new Vec3d(curve.pos.subtract(pos));
-				curve.getRenderData().stream().map(rd -> rd.add(offset)).forEach(data::add);
+				Vec3d offset = curve.info.placementInfo.placementPosition.add(curve.pos.subtract(pos))
+						.subtract(info.placementInfo.placementPosition);
+				for (VecYPR piece : curve.getRenderData()) {
+					data.add(piece.translateWithChildren(offset));
+				}
 			}
 			return data;
 		}

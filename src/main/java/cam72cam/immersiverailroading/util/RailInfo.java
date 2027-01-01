@@ -14,6 +14,7 @@ import cam72cam.immersiverailroading.track.*;
 import cam72cam.mod.serialization.*;
 import cam72cam.mod.entity.Player;
 import cam72cam.mod.item.ItemStack;
+import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
 import cam72cam.mod.world.World;
 
@@ -28,7 +29,7 @@ public class RailInfo {
 	public final PlacementInfo placementInfo;
 	public final PlacementInfo customInfo;
 
-	// Used for tile rendering only
+	// The switch root supplies the active route for both pathing and rendering.
 	public final SwitchState switchState;
 	public final SwitchState switchForced;
 	public final double tablePos;
@@ -36,12 +37,21 @@ public class RailInfo {
 	public final String uniqueID;
 	public final boolean itemHeld;
 
+	// 0 = normal or continuation section, 1 = switch main, 2 and up = diverging routes
+	public final int switchBranchIndex;
 
-	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, SwitchState switchState, SwitchState switchForced, double tablePos) {
-		this(settings, placementInfo, customInfo, switchState, switchForced, tablePos, false);
+	// multi switch info
+	public final MultiSwitchInfo multiSwitchInfo;
+
+	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, SwitchState switchState, SwitchState switchForced, double tablePos, MultiSwitchInfo multiSwitchInfo) {
+		this(settings, placementInfo, customInfo, switchState, switchForced, tablePos, false, 0, multiSwitchInfo);
 	}
 
-	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, SwitchState switchState, SwitchState switchForced, double tablePos, boolean itemHeld) {
+	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, SwitchState switchState, SwitchState switchForced, double tablePos, boolean itemHeld, MultiSwitchInfo multiSwitchInfo) {
+		this(settings, placementInfo, customInfo, switchState, switchForced, tablePos, itemHeld, 0, multiSwitchInfo);
+	}
+
+	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, SwitchState switchState, SwitchState switchForced, double tablePos, boolean itemHeld, int switchBranchIndex, MultiSwitchInfo multiSwitchInfo) {
 		if (customInfo == null) {
 			customInfo = placementInfo;
 			//#1566: Use customInfo to adjust slope height
@@ -57,6 +67,8 @@ public class RailInfo {
 		this.switchForced = switchForced;
 		this.tablePos = tablePos;
 		this.itemHeld = itemHeld;
+		this.switchBranchIndex = switchBranchIndex;
+		this.multiSwitchInfo = multiSwitchInfo;
 		this.uniqueID = generateID();
 	}
 	private String generateID() {
@@ -69,6 +81,7 @@ public class RailInfo {
 				this.settings.nearPointData,
 				this.settings.farPointData,
 				this.settings.trackFaceTransSetting,
+				this.settings.railBlockPlacementSetting.railPosition(),
 				this.settings.railBed,
 				this.settings.gauge,
 				this.settings.track,
@@ -80,7 +93,8 @@ public class RailInfo {
 				this.placementInfo.yaw,
 				this.placementInfo.direction,
 				this.customInfo.yaw,
-				this.customInfo.direction
+				this.customInfo.direction,
+				this.switchBranchIndex
 		};
 		String id = Arrays.toString(props);
 		if (!placementInfo.placementPosition.equals(customInfo.placementPosition)
@@ -96,12 +110,14 @@ public class RailInfo {
 		}
 		if (settings.type == TrackItems.TURNTABLE) {
 			id += Config.ConfigBalance.AnglePlacementSegmentation;
+			id += getTableCenter().subtract(placementInfo.placementPosition);
 		}
 		if (settings.type == TrackItems.TRANSFERTABLE) {
-			id += this.settings.transfertableEntryCount;
-			id += this.settings.transfertableEntrySpacing;
+			id += ":" + settings.transfertableEntryCount + ":" + settings.transfertableEntrySpacing;
 		}
 		if (settings.type.isTable()) {
+			// Table footprints are cached relative to the builder, not the placement point.
+			id += placementInfo.placementPosition;
 			id += this.itemHeld;
 		}
 		if(this.settings.rollAndOffsetInfo != null){
@@ -110,11 +126,41 @@ public class RailInfo {
 		if(this.settings.pickRollAndOffsetInfo != null){
 			id += this.settings.pickRollAndOffsetInfo;
 		}
+		if(this.multiSwitchInfo != null) {
+			id += this.multiSwitchInfo;
+		}
 		return id;
 	}
 
-	public RailInfo(ItemStack settings, PlacementInfo placementInfo, PlacementInfo customInfo) {
-		this(RailSettings.from(settings), placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0);
+	public RailInfo(ItemStack stack, PlacementInfo placementInfo, PlacementInfo customInfo) {
+		this(RailSettings.from(stack), placementInfo, customInfo, MultiSwitchInfo.from(stack));
+	}
+
+	public RailInfo(RailSettings settings, PlacementInfo placementInfo, PlacementInfo customInfo, MultiSwitchInfo multiSwitchInfo) {
+		this(settings, placementInfo, customInfo, SwitchState.NONE, SwitchState.NONE, 0, multiSwitchInfo);
+	}
+
+	public ItemStack getRailBed(int heightAboveParent) {
+		// The upper table layer is only for track lookup and wrench hits, including the rim.
+		return heightAboveParent == 1 && settings.type.isTable() ? ItemStack.EMPTY : settings.railBed;
+	}
+
+	/** Deck center relative to the builder origin (or the parent block after placement). */
+	public Vec3d getTableCenter() {
+		Vec3d origin = placementInfo.placementPosition;
+		if (settings.type == TrackItems.TURNTABLE) {
+			Vec3d pivot = origin.add(VecUtil.fromYaw(settings.length, placementInfo.yaw));
+			if (settings.nearPointData.posType() != TrackPositionType.FIXED) {
+				return pivot.add(0, 1, 0);
+			}
+			// Ignore trigonometric roundoff at exact block boundaries, including negative coordinates.
+			return new Vec3d(Math.floor(pivot.x + 1e-9) + 0.5, pivot.y + 1, Math.floor(pivot.z + 1e-9) + 0.5);
+		}
+		return origin.add(new Vec3d(-tablePos, 1, (settings.length - 1) / 2d).rotateYaw(placementInfo.yaw));
+	}
+
+	public float getTableYaw() {
+		return settings.type == TrackItems.TURNTABLE ? placementInfo.yaw - (float) tablePos : placementInfo.yaw;
 	}
 
 	public RailInfo withSettings(Consumer<RailSettings.Mutable> mod) {
@@ -141,6 +187,10 @@ public class RailInfo {
 		public SwitchState switchForced;
 		@TagField("tablePos")
 		public double tablePos;
+		@TagField("switchBranchIndex")
+		public int switchBranchIndex;
+		@TagField("multiSwitchInfo")
+		public MultiSwitchInfo multiSwitchInfo;
 
 		// Not serialized
 		public boolean itemHeld;
@@ -153,12 +203,15 @@ public class RailInfo {
 			this.switchForced = info.switchForced;
 			this.tablePos = info.tablePos;
 			this.itemHeld = info.itemHeld;
+			this.switchBranchIndex = info.switchBranchIndex;
+			this.multiSwitchInfo = info.multiSwitchInfo;
 		}
 
 		private Mutable(TagCompound data) throws SerializationException {
 			// Defaults
 			tablePos = 0;
 			itemHeld = false;
+			multiSwitchInfo = null;
 
 			TagSerializer.deserialize(data, this);
 		}
@@ -171,7 +224,9 @@ public class RailInfo {
 					switchState,
 					switchForced,
 					tablePos,
-					itemHeld
+					itemHeld,
+					switchBranchIndex,
+					multiSwitchInfo
 			);
 		}
 	}
@@ -182,6 +237,17 @@ public class RailInfo {
 		return mut.immutable();
 	}
 
+
+	// Use the placed main geometry without rebuilding the entire switch for every path lookup.
+	private RailInfo switchMain;
+	public RailInfo getSwitchMain() {
+		if (switchMain == null) {
+			TrackItems shape = settings.type == TrackItems.MULTISWITCH && multiSwitchInfo != null
+					? multiSwitchInfo.realShapeType() : TrackItems.STRAIGHT;
+			switchMain = withSettings(m -> m.type = shape != null ? shape : TrackItems.STRAIGHT);
+		}
+		return switchMain;
+	}
 
 	public ExpireableMap<Vec3i, BuilderBase> builders = new ExpireableMap<>();
 	public BuilderBase getBuilder(World world, Vec3i pos) {
@@ -214,6 +280,8 @@ public class RailInfo {
 			return new BuilderTransferTable(this, world, pos);
 		case CUSTOM:
 			return new BuilderCubicCurve(this, world, pos);
+		case MULTISWITCH:
+			return new BuilderMultiSwitch(this, world, pos);
 		}
 		return null;
 	}
@@ -445,9 +513,51 @@ public class RailInfo {
 					railBed, cam72cam.mod.item.ItemStack.EMPTY,
 					false,
 					false,
-					1, 1
+					1, 1,
+					new RailBlockPlacementSetting()
 			);
-			return new RailInfo(settings, placementInfo, null, switchState, switchForced, tablePos);
+			return new RailInfo(settings, placementInfo, null, switchState, switchForced, tablePos, null);
+		}
+	}
+
+	public static class SubInfosMapper implements cam72cam.mod.serialization.TagMapper<List<RailInfo>> {
+		@Override
+		public TagAccessor<List<RailInfo>> apply(Class<List<RailInfo>> type, String fieldName, TagField tag) {
+			return new TagAccessor<>(
+					(nbt, infos) -> {
+						if(infos != null && !infos.isEmpty()) {
+							TagCompound infoNBT = new TagCompound();
+							infoNBT.setInteger("count", infos.size());
+							for (int i = 0; i < infos.size(); i++) {
+								TagCompound infoTag = new TagCompound();
+                                try {
+                                    TagSerializer.serialize(infoTag, new Mutable(infos.get(i)));
+									infoNBT.set("subinfo_" + i, infoTag);
+                                } catch (SerializationException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
+							nbt.set(fieldName, infoNBT);
+						} else {
+							nbt.remove(fieldName);
+						}
+					},
+					(nbt, world) -> {
+						List<RailInfo> infos = new ArrayList<>();
+						if (nbt.hasKey(fieldName)) {
+							TagCompound infoNBT = nbt.get(fieldName);
+							int count = infoNBT.getInteger("count");
+							for (int i = 0; i < count; i++) {
+                                try {
+                                    infos.add(new Mutable(infoNBT.get("subinfo_" + i)).immutable());
+                                } catch (SerializationException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
+						}
+						return infos;
+					}
+			);
 		}
 	}
 }

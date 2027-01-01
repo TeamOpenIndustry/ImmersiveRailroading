@@ -8,9 +8,10 @@ import cam72cam.immersiverailroading.tile.TileRail;
 import cam72cam.immersiverailroading.tile.TileRailBase;
 import cam72cam.immersiverailroading.track.IIterableTrack;
 import cam72cam.immersiverailroading.thirdparty.trackapi.IRPathingData;
+import cam72cam.immersiverailroading.util.RailInfo;
+import cam72cam.immersiverailroading.util.SwitchUtil;
 import cam72cam.immersiverailroading.util.VecUtil;
 import cam72cam.immersiverailroading.thirdparty.trackapi.ITrack;
-import cam72cam.mod.math.Rotation;
 import cam72cam.mod.world.World;
 import cam72cam.mod.math.Vec3d;
 import cam72cam.mod.math.Vec3i;
@@ -117,11 +118,16 @@ public class MovementTrack {
 				return;
 			}
 		}
+		RailInfo info = SwitchUtil.getRoute(rail, currentPosition.getUMCPos(), delta);
+		advanceAlongTrack(world, currentPosition, rail, delta, info);
+	}
+
+	public static void advanceAlongTrack(World world, IRPathingData currentPosition, TileRail rail, Vec3d delta, RailInfo info) {
 		int invertRollMultiplier = 1;
 
-		double railHeight = rail.info.getTrackHeight();
+		double railHeight = info.getTrackHeight();
 		double distance = delta.length();
-		double heightOffset = railHeight * rail.info.settings.gauge.scale();
+		double heightOffset = railHeight * info.settings.gauge.scale();
 
 		if (rail.info.settings.type == TrackItems.CROSSING) {
 			delta = VecUtil.fromWrongYaw(distance, Facing.fromAngle(VecUtil.toWrongYaw(delta)).getAngle());
@@ -132,43 +138,19 @@ public class MovementTrack {
 
 			currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 
-			Facing placementFacing = rail.info.placementInfo.facing();
 			Vec3d center, forward, backward;
-			double distanceToCenter;
 			float angle;
 			if (rail.info.settings.type == TrackItems.TURNTABLE) {
-				angle = (float) tablePos + placementFacing.getAngle();
-				center = new Vec3d(rail.getParentTile().getPos()).add(0.5, 1 + heightOffset, 0.5);
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
+				angle = (float) tablePos - rail.info.placementInfo.yaw;
+				center = rail.info.getTableCenter().add(rail.getPos()).add(0, heightOffset, 0);
 			} else {
 				//Must be transfer table
-				int halfGauge = (int) Math.floor((rail.info.settings.gauge.value() * 1.1 + 0.5) / 2);
-				int width = rail.info.settings.transfertableEntrySpacing * (rail.info.settings.transfertableEntryCount - 1) + halfGauge + 2;
-				Vec3i mainOffset = new Vec3i(-width / 2, 1, rail.info.settings.length / 2);
-				center = new Vec3d(rail.getPos().subtract(mainOffset.rotate(Rotation.from(placementFacing))));
-				double xValue;
-				switch (placementFacing) {
-					case SOUTH:
-						xValue = -tablePos - rail.info.placementInfo.placementPosition.x % 1 - 1;
-						break;
-					case NORTH:
-						xValue = -tablePos + rail.info.placementInfo.placementPosition.x % 1;
-						break;
-					case EAST:
-						xValue = -tablePos + rail.info.placementInfo.placementPosition.z % 1;
-						break;
-					case WEST:
-						xValue = -tablePos - rail.info.placementInfo.placementPosition.z % 1 - 1;
-						break;
-					default:
-						//WTH
-						return;
-				}
-				angle = -placementFacing.getAngle() + 180;
-				center = center.add(
-						new Vec3d(xValue, 2 + heightOffset, rail.info.settings.length / 2d).rotateYaw(angle));
-				distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
+				float yaw = rail.info.placementInfo.yaw;
+				angle = -yaw;
+				center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(
+						new Vec3d(-tablePos, 1 + heightOffset, (rail.info.settings.length - 1) / 2d).rotateYaw(yaw));
 			}
+			double distanceToCenter = currentPosition.getUMCPos().distanceTo(center);
 
 			forward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle));
 			backward = center.add(VecUtil.fromWrongYaw(distanceToCenter, angle + 180));
@@ -180,20 +162,20 @@ public class MovementTrack {
 				currentPosition.advanceTo(backward, currentPosition.getRoll());
 				return;
 			}
-		} else if (rail.info.getBuilder(world) instanceof IIterableTrack) {
+		} else if (info.getBuilder(world) instanceof IIterableTrack track) {
 			/*
 			 * Discovery: This is not accurate for distances less than 0.1m
 			 * Since we snap to the line, small distances are snapped to a tangent that's further than they are
 			 * trying to move.  Instead we should probably calculate the vector between the closest pos
 			 * and the current pos and move distance along that.  How would that work for slopes at the ends? just fine?
 			 */
-			List<VecYPR> positions = ((IIterableTrack) rail.info.getBuilder(world)).getPath(0.25 * rail.info.settings.gauge.scale());
-			Vec3d center = rail.info.placementInfo.placementPosition.add(rail.getPos()).add(0, heightOffset, 0);
+			List<VecYPR> positions = track.getPath(0.25 * info.settings.gauge.scale());
+			Vec3d center = info.placementInfo.placementPosition.add(rail.getPos()).add(0, heightOffset, 0);
 			Vec3d target = currentPosition.getUMCPos().add(delta);
 			Vec3d relative = target.subtract(center);
 
 			if (positions.isEmpty()) {
-				ImmersiveRailroading.error("Invalid track path %s", rail.info.uniqueID);
+				ImmersiveRailroading.error("Invalid track path %s", info.uniqueID);
 
 				currentPosition.advanceTo(currentPosition.getUMCPos().add(delta), currentPosition.getRoll());
 				return ; // keep in same place for debugging
@@ -259,6 +241,19 @@ public class MovementTrack {
 
 			VecYPR leftPos = positions.get(left);
 			VecYPR rightPos = positions.get(right);
+			Vec3d between = rightPos.subtract(leftPos);
+
+			if (between.y != 0) {
+				// Motion can be horizontal even on a slope. Project the wheel onto the segment
+				// and advance by the requested distance along it, not the distance to the target.
+				Vec3d point = center.add(leftPos);
+				int direction = delta.dotProduct(between) < 0 ? -1 : 1;
+				double t = currentPosition.getUMCPos().subtract(point).dotProduct(between) / between.lengthSquared();
+				t += direction * distance / between.length();
+				double roll = leftPos.getRoll() + (rightPos.getRoll() - leftPos.getRoll()) * t;
+				currentPosition.advanceTo(point.add(between.scale(t)), roll * direction);
+				return;
+			}
 
 			if (leftDistance < 0.000001) {
 				if(VecUtil.delta(
@@ -278,7 +273,6 @@ public class MovementTrack {
 				return ;
 			}
 
-			Vec3d between = rightPos.subtract(leftPos);
 			double t = Math.sqrt(leftDistance) / between.length();
 			Vec3d offset = between.scale(t);
 			// Weird edge case where we need to move in the opposite direction since we are given a position past the end of pathing

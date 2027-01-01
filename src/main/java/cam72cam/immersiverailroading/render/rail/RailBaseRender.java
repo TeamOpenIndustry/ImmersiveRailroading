@@ -18,6 +18,7 @@ public class RailBaseRender {
 		if (!info.settings.railBed.isEmpty()) {
 			for (TrackBase base : tracks) {
 				Vec3i basePos = base.getPos();
+				if (info.getRailBed(basePos.y - base.builder.getParentPos().y).isEmpty()) continue;
 				float bedHeight = base.getBedHeight();
 				Plane bedFace = base.getBedFace();
 
@@ -37,12 +38,13 @@ public class RailBaseRender {
 		return model;
 	}
 
-	private static final ExpireableMap<String, StandardModel> models = new ExpireableMap<>();
+	private static final ExpireableMap<RailRender.PlacementKey, StandardModel> models = new ExpireableMap<>();
 	public static void draw(RailInfo info, List<TrackBase> tracks, RenderState state) {
-		StandardModel model = models.get(info.uniqueID);
+		RailRender.PlacementKey key = new RailRender.PlacementKey(info);
+		StandardModel model = models.get(key);
 		if (model == null) {
 			model = getModel(info, tracks);
-			models.put(info.uniqueID, model);
+			models.put(key, model);
 		}
 		model.render(state);
 	}
