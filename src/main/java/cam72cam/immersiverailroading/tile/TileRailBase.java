@@ -400,9 +400,6 @@ public class TileRailBase extends BlockEntityTrackTickable implements IRedstoneP
 				});
 			}
 		}
-		if(ConfigDebug.convertNegativeBedHeight && bedHeight < 0) {
-			bedHeight = 0.001f;
-		}
 		this.compileFilter();
 	}
 	@Override
