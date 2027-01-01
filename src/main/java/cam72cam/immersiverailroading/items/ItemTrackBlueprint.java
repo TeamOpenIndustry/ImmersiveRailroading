@@ -68,8 +68,6 @@ public class ItemTrackBlueprint extends CustomItem {
 			return ClickResult.ACCEPTED;
 		}
 
-		if (!stackInfo.supportsBlockPathing(stackInfo.type == TrackItems.MULTISWITCH ? MultiSwitchInfo.from(stack) : null)) return ClickResult.REJECTED;
-
 		ItemStack snappedStack = stack.copy();
 		TrackSnapUtil.SnappedResult result = applySnapAndAdjust(player, world, pos, hit, snappedStack, true, stackInfo.isPreview);
 		pos = result.pos();

@@ -359,7 +359,6 @@ public class RailInfo {
 	}
 
 	public List<ItemStack> build(Player player, Vec3i pos, boolean placeTrack) {
-		if (placeTrack && !settings.supportsBlockPathing(multiSwitchInfo)) return null;
 		BuilderBase builder = getBuilder(player.getWorld(), pos);
 
 		if (!player.hasPermission(Permissions.BUILD_TRACK)) {

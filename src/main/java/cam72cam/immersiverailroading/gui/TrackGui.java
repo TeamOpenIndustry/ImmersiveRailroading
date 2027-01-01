@@ -596,7 +596,7 @@ public class TrackGui extends TrackGuiBase {
 				refreshUI();
 			}
 		};
-		insertBranchButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height * 5, width / 4, height, GuiText.TRACK_INSERT_SWITCH_BRANCH.toString()) {
+		insertBranchButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 4, -GUIHelpers.getScreenHeight() / 4 + height * 5, width / 4, height, GuiText.TRACK_INSERT_SWITCH_BRANCH.toString()) {
 			@Override
 			public void onClick(Player.Hand hand) {
 				syncMultiSwitchInfo();
@@ -615,7 +615,7 @@ public class TrackGui extends TrackGuiBase {
 				refreshUI();
 			}
 		};
-		removeBranchButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 4, -GUIHelpers.getScreenHeight() / 4 + height * 5, width / 4, height,  GuiText.TRACK_REMOVE_SWITCH_BRANCH.toString()) {
+		removeBranchButton = new Button(screen, GUIHelpers.getScreenWidth() / 2 - width / 2, -GUIHelpers.getScreenHeight() / 4 + height * 5, width / 4, height,  GuiText.TRACK_REMOVE_SWITCH_BRANCH.toString()) {
 			@Override
 			public void onClick(Player.Hand hand) {
 				if (multiSwitchBranchSelected == 0) return;
