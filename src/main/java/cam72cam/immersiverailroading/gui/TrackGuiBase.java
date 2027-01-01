@@ -60,15 +60,8 @@ abstract class TrackGuiBase implements IScreen {
         int idx = multiSwitchBranchSelected - 1;
         if (idx >= multiSwitchInfo.multiSwitchBranches.size()) return;
         RailSettings merged = selectedWaySettings.immutable().with(this::copyGlobals);
-        multiSwitchInfo.multiSwitchBranches.set(idx,
-                multiSwitchInfo.multiSwitchBranches.get(idx).with(m -> m.settings = merged));
-    }
-
-    private void propagateGlobalsToBranches() {
-        for (int i = 0; i < multiSwitchInfo.multiSwitchBranches.size(); i++) {
-            MultiSwitchBranch branch = multiSwitchInfo.multiSwitchBranches.get(i);
-            multiSwitchInfo.multiSwitchBranches.set(i, branch.with(m -> m.settings = m.settings.with(this::copyGlobals)));
-        }
+        MultiSwitchBranch branch = multiSwitchInfo.multiSwitchBranches.get(idx);
+        multiSwitchInfo.multiSwitchBranches.set(idx, new MultiSwitchBranch(merged, branch.customInfo()));
     }
 
     protected void openTrackGui(int guiOpenType) {
@@ -82,7 +75,8 @@ abstract class TrackGuiBase implements IScreen {
     }
 
     protected void saveSettings() {
-        propagateGlobalsToBranches();
+        multiSwitchInfo.multiSwitchBranches.replaceAll(branch ->
+                new MultiSwitchBranch(branch.settings().with(this::copyGlobals), branch.customInfo()));
         RailSettings railSettings = settings.immutable();
         MultiSwitchInfo branches = multiSwitchInfo.immutable();
         new ItemRailUpdatePacket(te != null ? te.getPos() : null, railSettings, branches,

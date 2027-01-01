@@ -90,7 +90,7 @@ public class TrackExtraGui extends TrackGuiBase {
     public TrackExtraGui(TileRailPreview te) {
         super(te);
         if(te != null) {//TODO:Switch and multiSwitch support
-            referenceInfo = te.getRailInfo();
+            referenceInfo = te.getRailRenderInfo();
         }else {
             referenceInfo = new RailInfo(settings.immutable(),
                     new PlacementInfo(Vec3d.ZERO, TrackDirection.LEFT, MinecraftClient.getPlayer().getRotationYawHead(), null),

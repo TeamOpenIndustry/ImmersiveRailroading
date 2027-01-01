@@ -1,31 +1,20 @@
 package cam72cam.immersiverailroading.util;
 
-import cam72cam.immersiverailroading.Config;
 import cam72cam.immersiverailroading.items.nbt.RailSettings;
-import cam72cam.immersiverailroading.library.TrackDirection;
-import cam72cam.immersiverailroading.library.TrackItems;
-import cam72cam.immersiverailroading.library.TrackPositionType;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
 import cam72cam.mod.serialization.TagField;
-import cam72cam.mod.serialization.TagMapped;
 import cam72cam.mod.serialization.TagMapper;
 import cam72cam.mod.serialization.TagSerializer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Consumer;
 
-@TagMapped(MultiSwitchBranch.Mapper.class)
 public record MultiSwitchBranch(
         RailSettings settings,
         PlacementInfo customInfo
 ) {
-    public Mutable mutable() {
-        return new Mutable(this);
-    }
-
     public static class Mutable {
         @TagField("settings")
         public RailSettings settings;
@@ -38,50 +27,11 @@ public record MultiSwitchBranch(
         }
 
         public Mutable(TagCompound data) throws SerializationException {
-            // Defaults
             TagSerializer.deserialize(data, this);
         }
 
         public MultiSwitchBranch immutable() {
             return new MultiSwitchBranch(settings, customInfo);
-        }
-    }
-
-    public MultiSwitchBranch with(Consumer<MultiSwitchBranch.Mutable> mod) {
-        MultiSwitchBranch.Mutable mutable = mutable();
-        mod.accept(mutable);
-        return mutable.immutable();
-    }
-
-    public static class Mapper implements TagMapper<MultiSwitchBranch> {
-        @Override
-        public TagAccessor<MultiSwitchBranch> apply(Class<MultiSwitchBranch> type, String fieldName, TagField tag)
-                throws SerializationException {
-            return new TagAccessor<>(
-                    (nbt, o) -> {
-                        if (o == null) {
-                            nbt.remove(fieldName);
-                            return;
-                        }
-                        TagCompound target = new TagCompound();
-                        try {
-                            TagSerializer.serialize(target, o.mutable());
-                        } catch (SerializationException e) {
-                            throw new RuntimeException(e);
-                        }
-                        nbt.set(fieldName, target);
-                    },
-                    nbt -> {
-                        if (!nbt.hasKey(fieldName)) {
-                            return null;
-                        }
-                        try {
-                            return new Mutable(nbt.get(fieldName)).immutable();
-                        } catch (SerializationException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-            );
         }
     }
 
@@ -99,7 +49,7 @@ public record MultiSwitchBranch(
                         for (int i = 0; i < list.size(); i++) {
                             TagCompound elemTag = new TagCompound();
                             try {
-                                TagSerializer.serialize(elemTag, list.get(i).mutable());
+                                TagSerializer.serialize(elemTag, new Mutable(list.get(i)));
                             } catch (SerializationException e) {
                                 throw new RuntimeException(e);
                             }

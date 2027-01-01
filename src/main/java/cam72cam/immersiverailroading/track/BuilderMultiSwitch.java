@@ -2,6 +2,7 @@ package cam72cam.immersiverailroading.track;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.Config.ConfigBalance;
+import cam72cam.immersiverailroading.library.SwitchState;
 import cam72cam.immersiverailroading.library.TrackItems;
 import cam72cam.immersiverailroading.util.MultiSwitchBranch;
 import cam72cam.immersiverailroading.util.RailInfo;
@@ -35,20 +36,14 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack, S
         for(int i = 0; i < info.multiSwitchInfo.multiSwitchBranches().size(); i++) {
             MultiSwitchBranch branch = info.multiSwitchInfo.multiSwitchBranches().get(i);
             RailInfo branchInfo = new RailInfo(
-                    branch.settings(),
+                    branch.settings().with(mutable -> {
+                        mutable.railBed = info.settings.railBed;
+                        mutable.railBedFill = info.settings.railBedFill;
+                    }),
                     info.placementInfo.withDirection(branch.settings().direction),
-                    branch.customInfo(),
-                    null
+                    branch.customInfo(), SwitchState.NONE, SwitchState.NONE, 0, false, i + 2, null
             );
-            int finalI = i;
-            branchInfo = branchInfo.with(mutable -> mutable.switchBranchIndex = finalI + 2);
-            branchInfo = branchInfo.withSettings(mutable -> {
-                mutable.railBed = info.settings.railBed;
-                mutable.railBedFill = info.settings.railBedFill;
-            });
             BuilderCubicCurve branchBuilder = constructBuilder(branchInfo, branchInfo.settings.type, pos);
-
-            branchBuilder.overrideFlexible = true;
 
             placementBuilders(branchBuilder).getFirst().tracks.getFirst().overrideParent(mainBranchBuilder.getParentPos());
 

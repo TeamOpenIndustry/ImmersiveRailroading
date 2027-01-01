@@ -26,14 +26,6 @@ public class ItemRailUpdatePacket extends Packet {
 
 	public ItemRailUpdatePacket() { }
 
-	public ItemRailUpdatePacket(RailSettings settings, MultiSwitchInfo multiSwitchInfo, int guiOpenType, boolean unlockGuiTurnDegree, int multiSwitchBranchSelected) {
-		this.settings = settings;
-		this.multiSwitchInfo = multiSwitchInfo;
-		this.guiOpenType = guiOpenType;
-		this.unlockGuiTurnDegree = unlockGuiTurnDegree;
-		this.multiSwitchBranchSelected = multiSwitchBranchSelected;
-	}
-
 	public ItemRailUpdatePacket(Vec3i tilePreviewPos, RailSettings settings, MultiSwitchInfo multiSwitchInfo, int guiOpenType, boolean unlockGuiTurnDegree, int multiSwitchBranchSelected) {
 		this.pos = tilePreviewPos;
 		this.settings = settings;

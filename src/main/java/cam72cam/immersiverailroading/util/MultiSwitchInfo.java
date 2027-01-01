@@ -1,11 +1,7 @@
 package cam72cam.immersiverailroading.util;
 
 import cam72cam.immersiverailroading.ImmersiveRailroading;
-import cam72cam.immersiverailroading.items.nbt.RailSettings;
-import cam72cam.immersiverailroading.library.Gauge;
-import cam72cam.immersiverailroading.library.TrackDirection;
 import cam72cam.immersiverailroading.library.TrackItems;
-import cam72cam.immersiverailroading.library.TrackSmoothing;
 import cam72cam.mod.item.ItemStack;
 import cam72cam.mod.serialization.SerializationException;
 import cam72cam.mod.serialization.TagCompound;
@@ -52,14 +48,6 @@ public record MultiSwitchInfo(
             return this;
         }
         return with(mutable -> mutable.multiSwitchBranches.replaceAll(branch -> new MultiSwitchBranch(branch.settings(), null)));
-    }
-
-    public MultiSwitchInfo writeBranchWith(Consumer<MultiSwitchBranch.Mutable> mod, int index) {
-        if(index < 0 || index >= multiSwitchBranches.size()) return this;
-        MultiSwitchBranch branch = multiSwitchBranches.get(index);
-        branch = branch.with(mod);
-        multiSwitchBranches.set(index, branch);
-        return this;
     }
 
     public Mutable mutable() {

@@ -279,10 +279,10 @@ public class SimulationState {
             //couplerPositionRear = couplerPositionRear.subtract(position).normalize().scale(Math.abs(config.couplerDistanceRear)).add(position);
         }
         if (Objects.equals(couplerPositionFront, positionFront)) {
-            couplerPositionFront = position.add(VecUtil.fromWrongYaw(config.couplerDistanceFront, yaw));
+            couplerPositionFront = position.add(VecUtil.fromWrongYawPitch(config.couplerDistanceFront, yaw, pitch));
         }
         if (Objects.equals(couplerPositionRear, positionRear)) {
-            couplerPositionRear = position.add(VecUtil.fromWrongYaw(config.couplerDistanceRear, yaw));
+            couplerPositionRear = position.add(VecUtil.fromWrongYawPitch(config.couplerDistanceRear, yaw, pitch));
         }
     }
 

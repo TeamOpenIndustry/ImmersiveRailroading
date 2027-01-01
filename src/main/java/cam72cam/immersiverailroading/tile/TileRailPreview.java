@@ -126,11 +126,8 @@ public class TileRailPreview extends BlockEntityTickable {
 			this.customInfo = endPoint;
 			settings.write(item);
 		} else {
-			RailSettings branchSettings = settings;
-			multiSwitchInfo.writeBranchWith(branch -> {
-				branch.settings = branchSettings;
-				branch.customInfo = endPoint;
-			}, selectedOrder - 1).write(item);
+			multiSwitchInfo.multiSwitchBranches().set(selectedOrder - 1, new MultiSwitchBranch(settings, endPoint));
+			multiSwitchInfo.write(item);
 		}
 		this.markDirty();
 		return true;
@@ -180,7 +177,7 @@ public class TileRailPreview extends BlockEntityTickable {
 		return IBoundingBox.INFINITE;// TODO: return real bounding of curve
 	}
 
-	public RailInfo getRailInfo() {// Not only for render, but also for build!
+	public RailInfo getRailRenderInfo() {// Not only for render, but also for build!
 		if (getWorld() != null && item != null && (info == null || info.settings == null)) {
 			offsetPosition();
 		}
@@ -216,9 +213,9 @@ public class TileRailPreview extends BlockEntityTickable {
 						: Vec3d.ZERO;
 				PlacementInfo branchCustom = branch.customInfo();
 				PlacementInfo branchCustomOffset = branchCustom == null ? null : branchCustom.offset(farOffset);
-				offsetBranches.add(branch.with(m -> m.customInfo = branchCustomOffset));
+				offsetBranches.add(new MultiSwitchBranch(branchSettings, branchCustomOffset));
 			}
-			multiSwitchInfo = multiSwitchInfo.with(m -> m.multiSwitchBranches = offsetBranches);
+			multiSwitchInfo = new MultiSwitchInfo(offsetBranches, multiSwitchInfo.realShapeType());
 		}
 
 		// Found edge case: when placementInfo.placementPosition.y == -1, offset + bedThickness is 1, track is not flat,
@@ -231,14 +228,12 @@ public class TileRailPreview extends BlockEntityTickable {
 			shouldBreakDirect = true;
 		}
 
-		info = new RailInfo(item, placementInfoOffset, customInfoOffset);
-		MultiSwitchInfo finalMultiSwitchInfo = multiSwitchInfo;
-		info = info.with(m -> m.multiSwitchInfo = finalMultiSwitchInfo);
+		info = new RailInfo(settings, placementInfoOffset, customInfoOffset, multiSwitchInfo);
 	}
 
 	public boolean isMulti() {
-		if (getRailInfo().getBuilder(getWorld()) instanceof IIterableTrack) {
-			return ((IIterableTrack) getRailInfo().getBuilder(getWorld())).getSubBuilders() != null;
+		if (getRailRenderInfo().getBuilder(getWorld()) instanceof IIterableTrack) {
+			return ((IIterableTrack) getRailRenderInfo().getBuilder(getWorld())).getSubBuilders() != null;
 		}
 		return false;
 	}
@@ -265,7 +260,7 @@ public class TileRailPreview extends BlockEntityTickable {
 	}
 
 	private boolean buildTrack(Player player) {
-		RailInfo railInfo = getRailInfo();
+		RailInfo railInfo = getRailRenderInfo();
 		if (railInfo == null || !railInfo.build(player, getPos())) {
 			return false;
 		}

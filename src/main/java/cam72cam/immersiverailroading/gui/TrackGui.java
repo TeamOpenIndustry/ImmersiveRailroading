@@ -126,15 +126,6 @@ public class TrackGui extends TrackGuiBase {
 		return stack.getDisplayName();
 	}
 
-	private void updateSelectedWay(int i) {
-		selectWay(i);
-		if (branchIndexButton != null) branchIndexButton.setText(branchLabel());
-	}
-
-	private void applyGlobal(Consumer<RailSettings.Mutable> mod) {
-		mod.accept(settings);
-	}
-
 	private void editRailBlockPlacement(Consumer<RailBlockPlacementSetting.Mutable> edit) {
 		applyLocal(m -> m.railBlockPlacementSetting = m.railBlockPlacementSetting.with(edit));
 	}
@@ -144,21 +135,6 @@ public class TrackGui extends TrackGuiBase {
 			return multiSwitchInfo.realShapeType != null ? multiSwitchInfo.realShapeType : TrackItems.STRAIGHT;
 		}
 		return selectedWaySettings.type;
-	}
-
-	private void setCurrentType(TrackItems option) {
-		if (multiSwitchBranchSelected == 0) {
-			if (settings.type == TrackItems.MULTISWITCH) {
-				multiSwitchInfo.realShapeType = option;
-			} else {
-				settings.type = option;
-				settings.pickType = option;
-			}
-		} else {
-			selectedWaySettings.type = option;
-			selectedWaySettings.pickType = option;
-			syncMultiSwitchInfo();
-		}
 	}
 
 	private MultiSwitchBranch createDefaultBranch() {
@@ -227,7 +203,7 @@ public class TrackGui extends TrackGuiBase {
 		) {
 			@Override
 			public void onClick(Gauge gauge) {
-				applyGlobal(m -> m.gauge = gauge);
+				settings.gauge = gauge;
 				gaugeButton.setText(GuiText.SELECTOR_GAUGE.toString(settings.gauge));
 				if (settings.type.isTable()) {
 					int max = settings.type == TrackItems.TURNTABLE
@@ -275,7 +251,14 @@ public class TrackGui extends TrackGuiBase {
 		) {
 			@Override
 			public void onClick(TrackItems option) {
-				setCurrentType(option);
+				if (multiSwitchBranchSelected == 0) {
+					multiSwitchInfo.realShapeType = option;
+				} else {
+					applyLocal(m -> {
+						m.type = option;
+						m.pickType = option;
+					});
+				}
 				refreshUI();
 			}
 		};
@@ -445,7 +428,7 @@ public class TrackGui extends TrackGuiBase {
 				DefinitionManager.getTracks().stream().collect(Collectors.toMap(t -> t.name, g -> g, (u, v) -> u, LinkedHashMap::new))) {
 			@Override
 			public void onClick(TrackDefinition track) {
-				applyGlobal(m -> m.track = track.trackID);
+				settings.track = track.trackID;
 				trackButton.setText(GuiText.SELECTOR_TRACK.toString(fitString(DefinitionManager.getTrack(settings.track).name, 24)));
 			}
 		};
@@ -462,7 +445,7 @@ public class TrackGui extends TrackGuiBase {
 		) {
 			@Override
 			public void onClick(ItemStack option) {
-				applyGlobal(m -> m.railBed = option);
+				settings.railBed = option;
 				bedTypeButton.setText(GuiText.SELECTOR_RAIL_BED.toString(getStackName(settings.railBed)));
 			}
 		};
@@ -479,7 +462,7 @@ public class TrackGui extends TrackGuiBase {
 		) {
 			@Override
 			public void onClick(ItemStack option) {
-				applyGlobal(m -> m.railBedFill = option);
+				settings.railBedFill = option;
 				bedFillButton.setText(GuiText.SELECTOR_RAIL_BED_FILL.toString(getStackName(settings.railBedFill)));
 			}
 		};
@@ -510,7 +493,7 @@ public class TrackGui extends TrackGuiBase {
 		isPreviewCB = new CheckBox(screen, xtop + 2, ytop + 2, GuiText.SELECTOR_PLACE_BLUEPRINT.toString(), settings.isPreview) {
 			@Override
 			public void onClick(Player.Hand hand) {
-				applyGlobal(m -> m.isPreview = isPreviewCB.isChecked());
+				settings.isPreview = isPreviewCB.isChecked();
 			}
 		};
 //		ytop += height;
@@ -518,7 +501,7 @@ public class TrackGui extends TrackGuiBase {
 		isGradeCrossingCB = new CheckBox(screen, xtop + 102, ytop + 2, GuiText.SELECTOR_GRADE_CROSSING.toString(), settings.isGradeCrossing) {
 			@Override
 			public void onClick(Player.Hand hand) {
-				applyGlobal(m -> m.isGradeCrossing = isGradeCrossingCB.isChecked());
+				settings.isGradeCrossing = isGradeCrossingCB.isChecked();
 			}
 		};
 		ytop += height;
@@ -592,7 +575,7 @@ public class TrackGui extends TrackGuiBase {
 				syncMultiSwitchInfo();
 				int total = multiSwitchInfo.multiSwitchBranches.size() + 1;
 				int step = (hand == Player.Hand.PRIMARY) ? 1 : -1;
-				updateSelectedWay((multiSwitchBranchSelected + step + total) % total);
+				selectWay((multiSwitchBranchSelected + step + total) % total);
 				refreshUI();
 			}
 		};
@@ -611,7 +594,7 @@ public class TrackGui extends TrackGuiBase {
 
 				int insertIdx = multiSwitchBranchSelected;
 				multiSwitchInfo.multiSwitchBranches.add(insertIdx, createDefaultBranch());
-				updateSelectedWay(insertIdx + 1);
+				selectWay(insertIdx + 1);
 				refreshUI();
 			}
 		};
@@ -631,7 +614,7 @@ public class TrackGui extends TrackGuiBase {
 					multiSwitchInfo.realShapeType = null;
 				}
 
-				updateSelectedWay(multiSwitchBranchSelected);
+				selectWay(multiSwitchBranchSelected);
 				refreshUI();
 			}
 		};

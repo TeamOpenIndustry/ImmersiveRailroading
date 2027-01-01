@@ -11,7 +11,7 @@ import util.Matrix4;
 
 public class RailPreviewRender {
     public static StandardModel render(TileRailPreview te) {
-        RailInfo info = te.getRailInfo();
+        RailInfo info = te.getRailRenderInfo();
         if (info == null) {
             // Still loading...
             return null;

@@ -27,7 +27,7 @@ public class MultiPreviewRender {
     private static void render(RenderState state, float partialTicks) {
         state.blend(new BlendMode(BlendMode.GL_CONSTANT_ALPHA, BlendMode.GL_ONE).constantColor(1, 1, 1, 0.7f)).lightmap(1, 1);
         for (TileRailPreview preview : previews.values()) {
-            RailInfo root = preview.getRailInfo();
+            RailInfo root = preview.getRailRenderInfo();
             if (root.settings.type.isSwitch()) {
                 for (SwitchRenderData section : RailRender.getSplitSwitchSections(root)) {
                     Vec3i origin = preview.getPos().add(section.pos());
