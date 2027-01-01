@@ -254,7 +254,7 @@ public class TileRail extends TileRailBase {
 		}
 
 		for (TrackBase track : getTracks()) {
-			// Only the bed, not the upper table hit layer, needs support.
+			// Only count blocks that need support from the world.
 			if (track.solidNotRequired) continue;
 			Vec3i tpos = track.getPos();
 			total++;

@@ -160,6 +160,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 		main.setRailHeight(railHeights.get(mainPos));
 		main.setBedHeight(bedHeights.get(mainPos));
 		main.setBedFace(tileTilt ? planes.get(mainPos) : null);
+		main.solidNotRequired = positions.contains(main.getRelativeBedFillPos());
 
 		for (Vec3i tilePos : positions) {
 			if (tilePos.equals(mainPos)) {
@@ -173,6 +174,7 @@ public abstract class BuilderIterator extends BuilderBase implements IIterableTr
 			tg.setRailHeight(railHeights.get(tilePos));
 			tg.setBedHeight(bedHeights.get(tilePos));
 			tg.setBedFace(tileTilt ? planes.get(tilePos) : null);
+			tg.solidNotRequired = positions.contains(tg.getRelativeBedFillPos());
 			tracks.add(tg);
 		}
 	}

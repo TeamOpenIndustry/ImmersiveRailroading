@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class BuilderCubicCurve extends BuilderIterator {
@@ -75,6 +76,15 @@ public class BuilderCubicCurve extends BuilderIterator {
 					setParentPos(subBuilder.getParentPos().subtract(pos));
 				}
 				subBuilders.add(subBuilder);
+			}
+
+			// At a split, the supporting rail block can belong to the adjacent section.
+			Set<Vec3i> trackPositions = subBuilders.stream().flatMap(builder -> builder.tracks.stream())
+					.map(TrackBase::getPos).collect(Collectors.toSet());
+			for (BuilderBase builder : subBuilders) {
+				for (TrackBase track : builder.tracks) {
+					track.solidNotRequired = trackPositions.contains(track.getBedFillPos());
+				}
 			}
 		}
 	}
@@ -342,7 +352,7 @@ public class BuilderCubicCurve extends BuilderIterator {
 		if (subBuilders == null) {
 			return super.costFill();
 		} else {
-			return subBuilders.stream().mapToInt((BuilderBase::costFill)).sum();
+			return costFill(subBuilders.stream().flatMap(builder -> builder.tracks.stream()));
 		}
 	}
 

@@ -30,7 +30,7 @@ public abstract class TrackBase {
 
 	private Vec3i parent;
 
-	// TODO: Remove with the upper table layer used by block-based pathing.
+	// Another block of this track occupies the support position (stacked bed or table deck).
 	public boolean solidNotRequired;
 
 	public TrackBase(BuilderBase builder, Vec3i rel, BlockRailBase block) {
@@ -49,7 +49,6 @@ public abstract class TrackBase {
 		return
             // Config to bypass solid block requirement
             !Config.ConfigDamage.requireSolidBlocks ||
-            // Turn table override
             solidNotRequired ||
             // Valid block beneath
             world.isTopSolid(pos) ||
@@ -150,6 +149,10 @@ public abstract class TrackBase {
 		} else {
 			return pos.down();
 		}
+	}
+
+	Vec3i getRelativeBedFillPos() {
+		return getBedFillPos(rel, getBedFace());
 	}
 
 	public Vec3i getBedFillPos() {

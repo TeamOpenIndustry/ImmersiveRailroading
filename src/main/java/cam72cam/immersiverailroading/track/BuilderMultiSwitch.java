@@ -3,7 +3,6 @@ package cam72cam.immersiverailroading.track;
 import cam72cam.immersiverailroading.ImmersiveRailroading;
 import cam72cam.immersiverailroading.Config.ConfigBalance;
 import cam72cam.immersiverailroading.library.TrackItems;
-import cam72cam.immersiverailroading.util.BlockUtil;
 import cam72cam.immersiverailroading.util.MultiSwitchBranch;
 import cam72cam.immersiverailroading.util.RailInfo;
 import cam72cam.mod.item.ItemStack;
@@ -123,9 +122,7 @@ public class BuilderMultiSwitch extends BuilderBase implements IIterableTrack, S
 
     @Override
     public int costFill() {
-        return info.settings.railBedFill.isEmpty() ? 0 : (int) trackBlocks()
-                .map(TrackBase::getBedFillPos).distinct()
-                .filter(pos -> BlockUtil.canBeReplaced(world, pos, false)).count();
+        return costFill(trackBlocks());
     }
 
     private Stream<TrackBase> trackBlocks() {
